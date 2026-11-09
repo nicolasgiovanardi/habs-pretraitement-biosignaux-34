@@ -1,12 +1,5 @@
-"""Pupillometry loading, preprocessing, evaluation, and batch analysis.
+"""Pupil preprocessing, raw/processed MI, coverage, and roughness."""
 
-Import specialised functions from the corresponding submodules. Shared
-configuration types and constants are available directly from this package.
-"""
+from .config import EYES, PIPELINES, PupilConfig, SignalInformationConfig, config_dict
 
-from .config import DEFAULT_MI_FEATURES, EYES, PIPELINES, InformationConfig, PupilConfig, config_dict
-
-__all__ = [
-    "DEFAULT_MI_FEATURES", "EYES", "PIPELINES", "InformationConfig",
-    "PupilConfig", "config_dict",
-]
+__all__ = ["EYES", "PIPELINES", "PupilConfig", "SignalInformationConfig", "config_dict"]

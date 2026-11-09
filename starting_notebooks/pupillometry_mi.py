@@ -1,17 +1,10 @@
-"""Compatibility imports for pupillometry information measures."""
+"""Compatibility imports for raw/processed pupil-diameter MI."""
 
 if __package__:
-    from .pupillometry.config import DEFAULT_MI_FEATURES, InformationConfig
-    from .pupillometry.information import cyclic_label_surrogates, feature_information, prediction_information, rating_levels
+    from .pupillometry.config import SignalInformationConfig
+    from .pupillometry.information import raw_processed_information
 else:
-    from pupillometry.config import DEFAULT_MI_FEATURES, InformationConfig
-    from pupillometry.information import cyclic_label_surrogates, feature_information, prediction_information, rating_levels
+    from pupillometry.config import SignalInformationConfig
+    from pupillometry.information import raw_processed_information
 
-__all__ = [
-    "DEFAULT_MI_FEATURES",
-    "InformationConfig",
-    "cyclic_label_surrogates",
-    "feature_information",
-    "prediction_information",
-    "rating_levels"
-]
+__all__ = ["SignalInformationConfig", "raw_processed_information"]

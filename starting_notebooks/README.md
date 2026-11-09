@@ -15,10 +15,10 @@ starting_notebooks/
 │   ├── config.py
 │   ├── io.py
 │   ├── preprocessing.py
-│   ├── features.py
-│   ├── decoding.py
 │   ├── diagnostics.py
 │   ├── information.py
+│   ├── batch_processing.py
+│   ├── batch_reporting.py
 │   └── batch.py
 ├── pupillometry_pipeline.py
 ├── pupillometry_mi.py
@@ -45,74 +45,63 @@ illustrates how gaze samples can be aligned using a `.record_map` sidecar.
 GSR is stored in microvolts (µV) in the BDF. When loading the BDF with
 `load_bdf` from `bdf_loader.py`, GSR values are converted to microsiemens (µS).
 
-## Pupillometry preprocessing and decodability
+## Pupillometry preprocessing metrics
 
-[`notebooks/pupillometry_preprocessing.ipynb`](notebooks/pupillometry_preprocessing.ipynb) is a
-separate workspace for pupil diameter and pupil geometry. It discovers every
-local recording in `sample/CURATED/` (or the selected `PREPROCESSED` layer),
-loads only eye channels, and compares masking, short-gap interpolation, and
-low-pass filtering. It reports retention and reconstruction metrics and uses
-labelled video trials to evaluate arousal prediction on held-out participants,
-removing shared videos from training. Geometry-only, quality-only, and mean
-baselines help interpret decodability. With the current small sample, scores
-are exploratory.
+Open [the pupillometry notebook](notebooks/pupillometry_preprocessing.ipynb)
+to compare raw, masking, short-gap interpolation, and interpolation plus
+low-pass filtering. Only three outputs are used:
 
-The mutual information section measures marginal feature/arousal-band and
-held-out prediction/arousal-band dependence in bits. It includes literature
-references, within-recording cyclic-label controls, common-trial matching,
-sample-size audits, and neighbour-count sensitivity checks. Its estimator is
-implemented in [`pupillometry/information.py`](pupillometry/information.py),
-with compatibility imports in [`pupillometry_mi.py`](pupillometry_mi.py).
+- Raw-versus-processed pupil-diameter MI in bits, at fixed bin widths.
+- Sample coverage: flagged, interpolated, and available fractions.
+- Signal roughness: median absolute pupil-change speed in mm/s.
 
-Use the notebook environment below and run cells in order from the repository
-root, this folder, or `notebooks/`. Reusable functions live in
-[`pupillometry/`](pupillometry/); existing imports from
-[`pupillometry_pipeline.py`](pupillometry_pipeline.py) continue to work.
-Settings, timestamp limitations, and literature references are explained in
-the notebook. Tables, figures, and run metadata are saved to `out/pupillometry/`.
+The workflow uses continuous eye recordings. No labels, trial feature
+extraction, model training, or reconstruction scoring are required. MI uses
+common finite sample pairs per recording and eye; its shifted-sequence values
+are descriptive MI references. High MI can preserve artefacts as well as useful
+variation, so interpret it alongside coverage and roughness.
 
-### Batch runs without a notebook
+Shared modules provide settings (`config.py`), loading (`io.py`), cleaning
+(`preprocessing.py`), coverage/roughness (`diagnostics.py`), raw/processed MI
+(`information.py`), and sequential batch orchestration (`batch.py`,
+`batch_processing.py`, `batch_reporting.py`). Existing imports from
+`pupillometry_pipeline.py` and `pupillometry_mi.py` expose these operations.
 
-With the notebook environment activated, run this from the repository root:
+### Run without a notebook
+
+From the repository root with the notebook environment activated:
 
 ```bash
-python starting_notebooks/pupillometry_pipeline.py \
+python -m starting_notebooks.pupillometry.batch \
   --data-dir ./sample \
   --out-dir ./out/pupillometry_batch
 ```
 
-Replace `./sample` with the dataset root containing `CURATED/` (or use
-`--layer PREPROCESSED`). All matching recordings are processed by default.
-The runner loads one recording at a time, retains small trial-feature tables,
-and writes full quality, reconstruction, decoding, and MI results as CSVs.
-`run_metadata.json` lists the files produced by the current run.
+Replace `./sample` with a dataset root containing `CURATED/` or
+`PREPROCESSED/`, and keep each BDF beside its `.record_map`.
+Add `--layer PREPROCESSED`, `--participants P002 P004`, or
+`--max-recordings 5` to select data. All matching recordings are processed
+one at a time by default.
 
-For a selected group, add `--participants P002 P004`. For an initial pilot,
-add `--max-recordings 5`. To run quality and feature MI without training a
-model, add `--skip-decoding`. `--skip-reconstruction` and `--skip-mi` disable
-those analyses; `--mi-max-surrogates 20` limits the shifted-label reference
-computation. Otherwise the analysis settings match the notebook defaults.
+The outputs are `recordings.csv`, `quality_by_recording_eye.csv`,
+`raw_processed_mutual_information.csv`, `processing_errors.csv`, and
+`run_metadata.json`. The notebook also saves plots.
 
-Missing training labels still allow quality and reconstruction analysis.
-By default, a recording error stops the run. Add `--continue-on-error` to
-process the other files and log failures in `processing_errors.csv`; a run
-with failures returns exit status 1. Use `--help` for all options. The runner
-saves tables, not plots. It also works as
-`python -m starting_notebooks.pupillometry_pipeline` with the same arguments.
+MI defaults use 0.05, 0.1, and 0.2 mm bins, sample pairs approximately every
+0.2 s, and at most 5,000 pairs. Options include
+`--signal-mi-bin-widths-mm 0.1`, `--signal-mi-spacing-s 0.2`,
+`--signal-mi-max-pairs 5000`, and `--signal-mi-max-surrogates 19`.
+Use `--continue-on-error` to log failed recordings and continue; any failures
+produce exit status 1. Use `--help` for all options.
 
-The package entry point is also available as
-`python -m starting_notebooks.pupillometry.batch` with the same arguments.
-For Python code launched from the repository root, import directly from the
-module responsible for the operation:
+Direct Python imports:
 
 ```python
-from starting_notebooks.pupillometry.config import PupilConfig, InformationConfig
-from starting_notebooks.pupillometry.io import discover_recordings, load_pupil_recording
+from starting_notebooks.pupillometry.config import PupilConfig, SignalInformationConfig
+from starting_notebooks.pupillometry.io import load_pupil_recording
 from starting_notebooks.pupillometry.preprocessing import clean_pupil
-from starting_notebooks.pupillometry.features import build_trial_features
-from starting_notebooks.pupillometry.decoding import evaluate_decodability
-from starting_notebooks.pupillometry.diagnostics import quality_summary, reconstruction_check
-from starting_notebooks.pupillometry.information import feature_information, prediction_information
+from starting_notebooks.pupillometry.diagnostics import quality_summary
+from starting_notebooks.pupillometry.information import raw_processed_information
 from starting_notebooks.pupillometry.batch import run_batch
 ```
 

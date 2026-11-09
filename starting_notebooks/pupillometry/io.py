@@ -29,15 +29,7 @@ def discover_recordings(data_dir, layer="CURATED"):
     return sorted(Path(data_dir).glob(f"{layer}/P*/P*_task-*_multimodal.bdf"))
 
 
-def load_pupil_recording(path):
-    """Read just the 16 oculometry channels, restoring names from the sidecar.
-
-    Known terminal export padding is removed. The remaining packed samples are
-    distributed between the documented onset and recording end, following the
-    repository loader's reconstruction convention. Missing original timestamps
-    cannot be recovered; do not interpret this as precise drift correction.
-    """
-    path = Path(path)
+def _recording_metadata(path):
     match = re.fullmatch(r"(P\d+)_day-(\d+)_task-(.+)_multimodal", path.stem)
     if match is None:
         raise ValueError(f"Unexpected recording filename: {path.name}")
@@ -48,18 +40,52 @@ def load_pupil_recording(path):
     if len(specs) != 1:
         raise ValueError(f"Expected one oculometry stream: {path}")
     spec = specs[0]
-    correction = spec["correction"]
     indices = spec.get("channel_indices")
     if indices is None:
         first, last = spec["channel_ranges"]
         indices = list(range(first, last + 1))
-    details = correction["Channels"]
-    effective_rate = float(correction.get("EffectiveSamplingFrequency", correction["SamplingFrequency"]))
+    correction = spec["correction"]
+    rate = float(correction.get("EffectiveSamplingFrequency", correction["SamplingFrequency"]))
     onset = float(correction.get("OnsetSeconds", 0))
-    if not np.isfinite(effective_rate) or effective_rate <= 0 or not np.isfinite(onset) or onset < 0:
+    if not np.isfinite(rate) or rate <= 0 or not np.isfinite(onset) or onset < 0:
         raise ValueError("Invalid eye-stream rate or onset")
     provenance = sidecar.get("export_provenance", {}).get("bdf+", {}).get("channels", [])
-    provenance = {item["source_label"]: item for item in provenance}
+    return match, sidecar, indices, correction, {item["source_label"]: item for item in provenance}
+
+
+def _read_eye_channel(reader, idx, detail, provenance, fallback_count, filler_count, rate):
+    name = detail["name"]
+    label = reader.getSignalLabels()[idx]
+    if label != name and not (len(label) == 16 and name.startswith(label)):
+        raise ValueError(f"Sidecar/header channel mismatch: {name} / {label}")
+    unit = reader.getPhysicalDimension(idx).strip()
+    if name.startswith("pupildiameter") and (detail["units"] != "mm" or unit != "mm"):
+        raise ValueError(f"Verify pupil-diameter units for {name}")
+    stored_count = int(reader.getNSamples()[idx])
+    item = provenance.get(name, {})
+    if "padding_sample_count" in item:
+        count, source = stored_count - int(item["padding_sample_count"]), "export_provenance"
+    elif provenance and name in provenance:
+        count, source = stored_count, "export_provenance (no padding reported)"
+    else:
+        count, source = min(stored_count, fallback_count), "estimated from effective rate"
+    if not filler_count < count <= stored_count:
+        raise ValueError(f"Unexpected eye-stream sample count for {name}")
+    values = reader.readSignal(idx, 0, count)[filler_count:]
+    row = {"name": name, "bdf_label": label, "unit": detail["units"],
+           "stored_rate_hz": reader.getSampleFrequency(idx), "effective_rate_hz": rate,
+           "stored_samples": stored_count, "usable_samples": len(values),
+           "export_padding_removed": stored_count - count,
+           "onset_filler_removed": filler_count, "padding_source": source}
+    return values, row
+
+
+def load_pupil_recording(path):
+    """Read eye channels and annotations; timestamps follow the sidecar estimate."""
+    path = Path(path)
+    match, sidecar, indices, correction, provenance = _recording_metadata(path)
+    rate = float(correction.get("EffectiveSamplingFrequency", correction["SamplingFrequency"]))
+    onset = float(correction.get("OnsetSeconds", 0))
     columns, rows = {}, []
     with pyedflib.EdfReader(str(path)) as reader:
         master_rate = max(reader.getSampleFrequencies())
@@ -69,37 +95,12 @@ def load_pupil_recording(path):
         end_s = (total - 1) / master_rate
         if onset >= end_s:
             raise ValueError("Eye-stream onset is beyond the recording end")
-        labels = reader.getSignalLabels()
-        fallback_count = round(total * effective_rate / master_rate)
-        filler_count = round(onset * effective_rate)
-        for idx, detail in zip(indices, details, strict=True):
-            name = detail["name"]
-            if labels[idx] != name and not (len(labels[idx]) == 16 and name.startswith(labels[idx])):
-                raise ValueError(f"Sidecar/header channel mismatch: {name} / {labels[idx]}")
-            header_unit = reader.getPhysicalDimension(idx).strip()
-            if name.startswith("pupildiameter") and (detail["units"] != "mm" or header_unit != "mm"):
-                raise ValueError(f"Verify pupil-diameter units for {name}")
-            stored_count = int(reader.getNSamples()[idx])
-            item = provenance.get(name, {})
-            if "padding_sample_count" in item:
-                count = stored_count - int(item["padding_sample_count"])
-                padding_source = "export_provenance"
-            elif provenance and name in provenance:
-                # This export omits padding_sample_count when no padding exists.
-                count = stored_count
-                padding_source = "export_provenance (no padding reported)"
-            else:
-                count = min(stored_count, fallback_count)
-                padding_source = "estimated from effective rate"
-            if not filler_count < count <= stored_count:
-                raise ValueError(f"Unexpected eye-stream sample count for {name}")
-            values = reader.readSignal(idx, 0, count)[filler_count:]
-            columns[name] = values
-            rows.append({"name": name, "bdf_label": labels[idx], "unit": detail["units"],
-                         "stored_rate_hz": reader.getSampleFrequency(idx),
-                         "effective_rate_hz": effective_rate, "stored_samples": stored_count,
-                         "usable_samples": len(values), "export_padding_removed": stored_count - count,
-                         "onset_filler_removed": filler_count, "padding_source": padding_source})
+        fallback_count = round(total * rate / master_rate)
+        filler_count = round(onset * rate)
+        for idx, detail in zip(indices, correction["Channels"], strict=True):
+            values, row = _read_eye_channel(reader, idx, detail, provenance, fallback_count, filler_count, rate)
+            columns[detail["name"]] = values
+            rows.append(row)
         times, durations, descriptions = reader.readAnnotations()
     if len({len(v) for v in columns.values()}) != 1:
         raise ValueError("Unequal packed channel lengths; exact sample alignment is unknown")
@@ -111,8 +112,8 @@ def load_pupil_recording(path):
     events = pd.DataFrame({"time_s": times, "duration_s": durations, "description": descriptions})
     events["code"] = pd.to_numeric(events.description, errors="coerce")
     reconstructed_rate = (n - 1) / (end_s - onset)
-    info = {"effective_rate_hz": effective_rate, "reconstructed_rate_hz": reconstructed_rate,
-            "rate_discrepancy_percent": 100 * (reconstructed_rate / effective_rate - 1),
+    info = {"effective_rate_hz": rate, "reconstructed_rate_hz": reconstructed_rate,
+            "rate_discrepancy_percent": 100 * (reconstructed_rate / rate - 1),
             "onset_s": onset, "end_s": end_s, "timestamp_source": "estimated from record map",
             "source_nan_counts": {name: provenance.get(name, {}).get("source_nan_count") for name in columns}}
     return PupilRecording(path, match[1], int(match[2]), match[3], samples, pd.DataFrame(rows), events, info)

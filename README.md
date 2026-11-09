@@ -1,121 +1,302 @@
-# HABS Neuro-AI Hackathon
+# Starting notebooks
 
-**Build advanced AI models on real EEG data and contribute to the next generation of neurotechnology.**
+This folder contains notebooks and reusable Python code for exploring
+the multimodal EEG dataset, inspecting BDF recordings, and developing
+exploratory pupillometry and decoding analyses.
 
-Université Paris-Saclay · 2–30 November 2026 · [hackathon.habs.ai](https://hackathon.habs.ai/)
+## Choose a starting point
 
-You write `process.py`. Run it on your own machine against data you download, or
-send it to one of our H100s when you want one. **The GPU is optional** — a lot of
-good work in this hackathon will never need it.
+| Goal                                                                  | Start here                                   |
+|-----------------------------------------------------------------------|----------------------------------------------|
+| Inspect BDF channels, annotations, signals, and EEG power             | `notebooks/bdf_exploration.ipynb`            |
+| Explore pupil preprocessing, trial features, and arousal decodability | `notebooks/pupillometry_preprocessing.ipynb` |
+| Replay a recorded EEG session through an online-style decoder         | `notebooks/real-time_decoding.ipynb`         |
+| Explore the multimodal workflow                                       | `notebooks/multimodal_ai.ipynb`              |
 
----
+The notebooks use the environment described in [Environment
+setup](#environment-setup). Reusable pupillometry code is in
+`pupillometry/`. The two top-level pupillometry modules remain as
+compatibility entry points for existing imports and command-line use.
 
-## 0 · Three accounts
+## Project layout
 
-All free, all quick. Make them before anything else.
-
-|   |   |
-| - | - |
-| [**GitHub**](https://github.com/signup) | Your team's code lives here, and it is what a GPU run is authorised against. |
-| [**Hugging Face**](https://huggingface.co/join) | Where you download the dataset from. |
-| **Slack** | Mentors, announcements, and where your team key comes back. We email you the invitation — there is no public join link. |
-
-## 1 · Setup, once
-
-|   |   |
-| - | - |
-| **Copy this repo** | **Use this template** → *Create a new repository*. Call it anything, public or private. |
-| **Join Slack** | Accept the invitation we email you. Mentors, announcements and everyone else are there. Nothing to find: if it has not arrived, ask us. |
-| **DM `@HABS Bot` your repo** | Send your repo link, or `your-name/your-repo`. One message per team. Your **team key** and **results link** come back in that DM. Tell us even if you never plan to use a GPU: it is also how we know where your results belong. |
-| **Paste the key** | In [`.github/workflows/submit.yml`](.github/workflows/submit.yml), replace `PASTE-YOUR-TEAM-KEY-HERE`, keeping the quotes. Only needed for GPU runs. |
-
-> **Do not rename or move the repository afterwards.** Your key is bound to its exact
-> address, so renaming it silently breaks GPU runs. If you must, tell `@HABS Bot` and
-> we will issue a new key.
-
-## 2 · The data
-
-📖 **[DATASET.md](DATASET.md)** — 355 participants, three tasks, EEG with ECG, skin
-conductance, respiration, gaze and pupil size, plus trial labels.
-**Read it before you write anything.**
-
-|   |   |
-| - | - |
-| [`sample/`](sample) | P001, day 1 — already here. Enough to write code against. |
-| [🤗 the full dataset](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion) | Pull what you want onto your own machine: one file, one folder, or all 351 GB. |
-| `/data` | The whole dataset, mounted read-only on the GPU. Nothing to download. |
-
-Access is per person. Open the dataset page with a Hugging Face account, accept
-the terms, and HABS approves your request — so ask early, not the night before.
-
-```bash
-pip install huggingface_hub && hf auth login
-
-hf download HABSteam/multimodal-eeg-emotion --repo-type dataset --local-dir ./data \
-    --include "CURATED/P001/*"                 # one participant
-#   --include "CURATED/*/*resting-state*"      # one task, everyone
-#   --include "*.csv"                          # the tables only
-#   (no --include)                             # everything, 351 GB
+``` text
+starting_notebooks/
+├── pupillometry/
+│   ├── __init__.py
+│   ├── config.py
+│   ├── io.py
+│   ├── preprocessing.py
+│   ├── features.py
+│   ├── decoding.py
+│   ├── diagnostics.py
+│   ├── information.py
+│   └── batch.py
+├── notebooks/
+│   ├── bdf_exploration.ipynb
+│   ├── pupillometry_preprocessing.ipynb
+│   ├── real-time_decoding.ipynb
+│   └── multimodal_ai.ipynb
+├── pupillometry_pipeline.py
+├── pupillometry_mi.py
+├── bdf_loader.py
+├── environment.yml
+├── requirements.txt
+├── markers.csv
+└── README.md
 ```
 
-This download is for working on your own machine. A GPU run needs none of it —
-`/data` is already mounted there.
+## Environment setup
 
-## 3 · Your code
+The notebook environment is separate from the repository-root
+`requirements.txt`, which is used for submitted jobs.
 
-[`process.py`](process.py) is the only file you have to change.
+From the repository root, create the notebook environment with Conda:
 
-```python
-def process(data_dir: Path, out_dir: Path) -> None:
+``` bash
+conda env create -f starting_notebooks/environment.yml
+conda activate hackathon-eeg
 ```
 
-We call it once. `data_dir` is the dataset root, read-only and identical for every
-team. Everything you write into `out_dir` is kept and is yours.
+Alternatively, create a Python 3.12 virtual environment (tested with
+Python 3.12.10):
 
-Put dependencies in [`requirements.txt`](requirements.txt) — CUDA and PyTorch are
-already in the image. For examples and setup instructions, see the
-[starting notebooks](starting_notebooks/README.md).
-
-## 4 · Run it on your machine
-
-This is the normal way to work, and for many projects it is the only way you need.
-
-```bash
-pip install -r requirements.txt
-pip install "habs-hack[storage] @ git+https://github.com/HABS-BRAIN/habs-hack@main"
-
-habs run --data ./sample --out ./out
+``` bash
+python -m venv .venv
 ```
 
-Same contract, no queue. Worth doing before every submission.
+Activate `.venv` using the command appropriate for your operating
+system, then install the notebook dependencies:
 
-## 5 · Run it on a GPU — optional
+``` bash
+python -m pip install -r starting_notebooks/requirements.txt
+```
 
-Only if your work needs one: heavy training, or the whole 351 GB at once. Everything
-else belongs on your own machine, where the loop is faster anyway.
+Open a notebook in your IDE and select this environment as its kernel.
+Start the kernel from the repository root, `starting_notebooks/`, or
+`starting_notebooks/notebooks/`, as appropriate for the notebook’s setup
+cells. Run notebook cells in order.
 
-**Actions** → **HABS** → **Run workflow**. That is the submission — pushing does not
-spend GPU time, so commit as often as you like. Jobs share a pool of H100s with every
-other team.
+If you prefer a browser, install Jupyter Notebook into the same
+environment and start it from the repository root:
 
-|   |   |   |
-| - | - | - |
-| **build your image** | red here means `requirements.txt` | seconds |
-| **run on a GPU** | red here means your code; the log is your own output | minutes to an hour |
+``` bash
+python -m pip install notebook
+jupyter notebook
+```
 
+The BDF exploration notebook’s default path points to the included
+curated resting-state sample. Change the path, segment, and marker
+settings to inspect other recordings. Its optional interactive viewer
+opens a separate Qt window and requires a graphical desktop; the static
+plots do not.
 
-## 6 · Your results
+## Explore a BDF recording
 
-Open them with your **results link**:
+[`notebooks/bdf_exploration.ipynb`](notebooks/bdf_exploration.ipynb) is
+a starting point for inspecting a recording. It reads channel metadata
+and annotations, builds a DataFrame, plots a selected segment, and
+estimates EEG power.
 
-- **[Azure Storage Explorer](https://azure.microsoft.com/products/storage/storage-explorer)**
-  → *Connect to a resource* → *Blob container* → *SAS URL* → paste.
-  `out/` holds a folder per job, `logs/` the full output.
-- or `export HABS_SAS='<your link>'`, then `habs status` · `habs watch` · `habs ls` ·
-  `habs logs` · `habs get`.
+The reusable [`bdf_loader.py`](bdf_loader.py) also demonstrates how gaze
+samples can be aligned using a `.record_map` sidecar.
 
----
+**GSR units:** GSR is stored in microvolts (µV) in the BDF. The
+`load_bdf` function in `bdf_loader.py` converts GSR values to
+microsiemens (µS).
 
-**Stuck?** Contact your mentor on Slack.
+## Pupillometry preprocessing and analysis
 
-Good luck!
+Open
+[`notebooks/pupillometry_preprocessing.ipynb`](notebooks/pupillometry_preprocessing.ipynb)
+for the pupil analysis. The notebook discovers recordings in
+`sample/CURATED/` or the selected `PREPROCESSED` layer, loads the eye
+channels, and compares masking, short-gap interpolation, and low-pass
+filtering.
+
+The workflow includes:
+
+- Signal-quality and data-retention summaries.
+- Artificial-gap reconstruction checks.
+- Trial-level pupil and geometry feature extraction.
+- Arousal prediction evaluated on held-out participants, with videos
+  shared with the test participant removed from the training data.
+- Pupil, geometry-only, quality-only, and mean baselines.
+- Exploratory mutual-information analyses for features and held-out
+  predictions.
+
+The current sample is small, so decoding and information estimates
+should be interpreted as exploratory rather than confirmatory.
+
+### Implementation modules
+
+The reusable implementation is split by responsibility:
+
+| Module                          | Responsibility                                            |
+|---------------------------------|-----------------------------------------------------------|
+| `pupillometry/config.py`        | Configuration objects and shared constants                |
+| `pupillometry/io.py`            | Recording discovery and pupil-channel loading             |
+| `pupillometry/preprocessing.py` | Signal cleaning and interpolation                         |
+| `pupillometry/features.py`      | Trial-level feature extraction                            |
+| `pupillometry/decoding.py`      | Held-out prediction and decoder evaluation                |
+| `pupillometry/diagnostics.py`   | Quality summaries and reconstruction checks               |
+| `pupillometry/information.py`   | Mutual-information estimation and cyclic-label surrogates |
+| `pupillometry/batch.py`         | Batch orchestration and CSV output                        |
+
+For code launched from the repository root, import from the module that
+owns the functionality:
+
+``` python
+from starting_notebooks.pupillometry.config import PupilConfig, InformationConfig
+from starting_notebooks.pupillometry.io import discover_recordings, load_pupil_recording
+from starting_notebooks.pupillometry.preprocessing import clean_pupil
+from starting_notebooks.pupillometry.features import build_trial_features
+from starting_notebooks.pupillometry.decoding import evaluate_decodability
+from starting_notebooks.pupillometry.diagnostics import quality_summary, reconstruction_check
+from starting_notebooks.pupillometry.information import feature_information, prediction_information
+from starting_notebooks.pupillometry.batch import run_batch
+```
+
+The top-level `pupillometry_pipeline.py` and `pupillometry_mi.py`
+modules preserve compatibility with earlier notebook imports. New code
+should prefer the package imports above.
+
+### Interpretation and data limitations
+
+The BDF exports do not preserve the original eye-sample timestamps or
+blink labels. The pupil loader reconstructs sample times from the
+recording sidecar; these reconstructed times should not be treated as
+recovered original timestamps or precise drift correction.
+
+Preprocessing thresholds are exploratory settings, not validated
+thresholds for the recording hardware or this dataset. The notebook
+documents the assumptions, settings, and references used in the
+analysis.
+
+The mutual-information analysis estimates marginal dependence in bits
+between continuous features and discretized rating bands, and between
+held-out predictions and rating bands. Rating bands use fixed cut points
+rather than quantile-fitted bins. The analysis uses common complete-case
+trials across variants and reports sample-size and neighbour-count
+sensitivity information.
+
+Cyclic-label shifts provide descriptive reference distributions. They
+are not calibrated hypothesis tests, do not guarantee unbiased MI
+estimates, and do not remove nonstationarity or make irregularly spaced
+trials independent. For prediction MI, shifted labels are compared with
+fixed held-out predictions; the model is not retrained for each shift.
+
+### Run the batch analysis without Jupyter
+
+With the notebook environment activated, run this command from the
+repository root:
+
+``` bash
+python starting_notebooks/pupillometry_pipeline.py \
+  --data-dir ./sample \
+  --out-dir ./out/pupillometry_batch
+```
+
+Replace `./sample` with the dataset root containing `CURATED/`. To
+process the `PREPROCESSED` layer instead, add `--layer PREPROCESSED`. By
+default, all matching recordings are processed.
+
+The batch runner loads one recording at a time and retains only the
+smaller trial-feature tables between recordings. It writes result tables
+as CSV files and records run settings and output filenames in
+`run_metadata.json`. It does not generate plots.
+
+Useful options:
+
+| Option                     | Effect                                                                       |
+|----------------------------|------------------------------------------------------------------------------|
+| `--participants P002 P004` | Process only the selected participants                                       |
+| `--max-recordings 5`       | Limit a run for an initial pilot                                             |
+| `--skip-decoding`          | Skip decoder training; quality, reconstruction, and feature MI can still run |
+| `--skip-reconstruction`    | Skip artificial-gap reconstruction checks                                    |
+| `--skip-mi`                | Skip mutual-information analyses                                             |
+| `--mi-max-surrogates 20`   | Limit the number of cyclic shifts used for MI reference distributions        |
+| `--continue-on-error`      | Log a failed recording and continue with the remaining recordings            |
+
+Missing training labels still allow quality and reconstruction analyses.
+By default, an error stops the batch. With `--continue-on-error`,
+failures are written to `processing_errors.csv`; a run with failures
+exits with status 1. Use `--help` to see all command-line options.
+
+The same runner can be invoked as a module:
+
+``` bash
+python -m starting_notebooks.pupillometry_pipeline --help
+```
+
+The package entry point is also available:
+
+``` bash
+python -m starting_notebooks.pupillometry.batch --help
+```
+
+## Real-time-style decoding from a recording
+
+[`notebooks/real-time_decoding.ipynb`](notebooks/real-time_decoding.ipynb)
+trains a subject-specific EEG classifier to distinguish video-viewing
+periods from rating periods. It uses event markers to label the periods,
+trains on earlier cycles, evaluates on later cycles, and replays the
+held-out recording in chunks to demonstrate causal, online-style
+predictions.
+
+The notebook also examines model performance, spatial patterns, and
+processing times. **This is a replay of a recorded BDF, not a live
+acquisition system.**
+
+### Download the example recording
+
+The notebook uses the preprocessed P001 day-1 emotion-video recording.
+Before running it, download the BDF and its matching `.record_map`
+sidecar from the [Hugging Face
+dataset](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion).
+
+Access is per person. Sign in to Hugging Face, accept the dataset terms,
+and wait for HABS to approve your request. Once access is approved, run
+these commands from the repository root:
+
+``` bash
+pip install huggingface_hub
+hf auth login
+hf download HABSteam/multimodal-eeg-emotion \
+  --repo-type dataset \
+  --local-dir ./sample \
+  --include "PREPROCESSED/P001/P001_day-1_task-emotion-video_multimodal.bdf" \
+            "PREPROCESSED/P001/P001_day-1_task-emotion-video_multimodal.record_map"
+```
+
+This places both files in `sample/PREPROCESSED/P001/`, where the
+notebook expects them. Alternatively, change `BDF` in the notebook to
+the downloaded file’s path, keeping its `.record_map` sidecar next to
+it. See the [main README](../README.md) for other download options.
+
+The notebook loads the full recording into memory and may require
+substantial RAM. Its optional final cell replays one minute of data at
+recording speed and can be interrupted. This is a single-subject
+demonstration; the recorded signal may contain eye or muscle activity as
+well as brain activity.
+
+The dataset includes three relevant tables:
+
+- `markers.csv`: marker-code lookup; this file is included here.
+- `labels_train.csv`: trial annotations.
+- `participants_train.csv`: participant information.
+
+The latter two are part of the dataset, not this folder. Download them
+with `--include "*.csv"` or read them from `/data` inside a job. See
+[`DATASET.md`](../DATASET.md) for dataset details.
+
+## Reuse the BDF loader in a job
+
+To reuse the loader in a submitted job, copy `bdf_loader.py` together
+with its imports and ensure that `mne`, `numpy`, `pandas`, and
+`pyedflib` are available in the job environment.
+
+Times returned by the loader are relative to the start of the BDF. The
+loader reads the full recording into memory, so long recordings can
+require substantial RAM. This is exploratory analysis code, not a
+validated or production-ready preprocessing pipeline.

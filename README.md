@@ -1,5 +1,16 @@
 # Starting notebooks
 
+## HABS submission
+
+The root `process.py` runs the pupil preprocessing comparison on three curated
+recordings as a smoke test. It writes raw/processed MI, coverage, roughness,
+recording inventory, errors, and run metadata into the platform output directory.
+Set `MAX_RECORDINGS = None` in `process.py` to process the full curated dataset.
+
+HABS requires the code on `main`. Commit and push, then open GitHub Actions,
+select **HABS**, and choose **Run workflow** on `main`. A push alone does not
+start a job. The results read-only credential must stay outside the repository.
+
 This folder contains notebooks and reusable Python code for exploring
 the multimodal EEG dataset, inspecting BDF recordings, and developing
 exploratory pupillometry and decoding analyses.

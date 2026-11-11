@@ -2,10 +2,10 @@
 
 ## HABS submission
 
-The root `process.py` runs the pupil preprocessing comparison on three curated
-recordings as a smoke test. It writes raw/processed MI, coverage, roughness,
+The root `process.py` runs the pupil preprocessing comparison on all curated
+recordings. It writes raw/processed MI, coverage, roughness,
 recording inventory, errors, and run metadata into the platform output directory.
-Set `MAX_RECORDINGS = None` in `process.py` to process the full curated dataset.
+`MAX_RECORDINGS = None` processes the full curated dataset; use an integer for a smoke test.
 
 HABS requires the code on `main`. Commit and push, then open GitHub Actions,
 select **HABS**, and choose **Run workflow** on `main`. A push alone does not

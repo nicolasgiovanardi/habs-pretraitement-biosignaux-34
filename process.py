@@ -1,12 +1,12 @@
-"""HABS entry point for a three-recording pupil preprocessing smoke run."""
+"""HABS entry point for full-dataset pupil preprocessing evaluation."""
 
 from pathlib import Path
 
 from starting_notebooks.pupillometry.batch import run_batch
 
 
-# Set to None after the smoke run to process all curated recordings.
-MAX_RECORDINGS = 3
+# None processes all curated recordings; use an integer for a smoke run.
+MAX_RECORDINGS = None
 
 
 def process(data_dir: Path, out_dir: Path) -> None:

@@ -1,13 +1,20 @@
-"""Discover BDF recordings and read eye samples with sidecar metadata."""
-
 from dataclasses import dataclass
-import json
 from pathlib import Path
 import re
 
 import numpy as np
 import pandas as pd
 import pyedflib
+
+if __package__ and __package__.startswith("starting_notebooks."):
+    from ..bdf_loader import (
+        channel_indices,
+        channel_label_matches,
+        read_record_map,
+        record_groups,
+    )
+else:
+    from bdf_loader import channel_indices, channel_label_matches, read_record_map, record_groups
 
 
 @dataclass
@@ -33,17 +40,15 @@ def _recording_metadata(path):
     match = re.fullmatch(r"(P\d+)_day-(\d+)_task-(.+)_multimodal", path.stem)
     if match is None:
         raise ValueError(f"Unexpected recording filename: {path.name}")
-    sidecar = json.loads(path.with_suffix(".record_map").read_text())
-    specs = [spec for stream in sidecar["stream_map"].values()
-             for spec in stream.values()
+    sidecar = read_record_map(path)
+    if sidecar is None:
+        raise FileNotFoundError(f"Record map not found: {path.with_suffix('.record_map')}")
+    specs = [spec for _, spec in record_groups(sidecar)
              if spec.get("correction", {}).get("RecordType", "").lower() == "oculometry"]
     if len(specs) != 1:
         raise ValueError(f"Expected one oculometry stream: {path}")
     spec = specs[0]
-    indices = spec.get("channel_indices")
-    if indices is None:
-        first, last = spec["channel_ranges"]
-        indices = list(range(first, last + 1))
+    indices = channel_indices(spec)
     correction = spec["correction"]
     rate = float(correction.get("EffectiveSamplingFrequency", correction["SamplingFrequency"]))
     onset = float(correction.get("OnsetSeconds", 0))
@@ -56,7 +61,7 @@ def _recording_metadata(path):
 def _read_eye_channel(reader, idx, detail, provenance, fallback_count, filler_count, rate):
     name = detail["name"]
     label = reader.getSignalLabels()[idx]
-    if label != name and not (len(label) == 16 and name.startswith(label)):
+    if not channel_label_matches(name, label):
         raise ValueError(f"Sidecar/header channel mismatch: {name} / {label}")
     unit = reader.getPhysicalDimension(idx).strip()
     if name.startswith("pupildiameter") and (detail["units"] != "mm" or unit != "mm"):

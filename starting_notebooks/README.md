@@ -61,6 +61,10 @@ common finite sample pairs per recording and eye; its shifted-sequence values
 are descriptive MI references. High MI can preserve artefacts as well as useful
 variation, so interpret it alongside coverage and roughness.
 
+Blink intervals are detected with `pymovements` 0.28.0. Non-finite and
+physically implausible pupil diameters are always flagged independently before
+the masking, short-gap interpolation, and low-pass variants are compared.
+
 Shared modules provide settings (`config.py`), loading (`io.py`), cleaning
 (`preprocessing.py`), coverage/roughness (`diagnostics.py`), raw/processed MI
 (`information.py`), and sequential batch orchestration (`batch.py`,
@@ -80,8 +84,9 @@ python -m starting_notebooks.pupillometry.batch \
 Replace `./sample` with a dataset root containing `CURATED/` or
 `PREPROCESSED/`, and keep each BDF beside its `.record_map`.
 Add `--layer PREPROCESSED`, `--participants P002 P004`, or
-`--max-recordings 5` to select data. All matching recordings are processed
-one at a time by default.
+`--max-recordings 5` to select data. Joblib processes recordings in parallel
+using eight workers by default. Use `--n-jobs -1` for all available CPUs or
+`--n-jobs 1` to run sequentially. More workers require more memory.
 
 The outputs are `recordings.csv`, `quality_by_recording_eye.csv`,
 `raw_processed_mutual_information.csv`, `processing_errors.csv`, and

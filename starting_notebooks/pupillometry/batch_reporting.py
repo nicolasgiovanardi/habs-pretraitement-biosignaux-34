@@ -1,5 +1,3 @@
-"""Save the requested metrics and run metadata."""
-
 from dataclasses import asdict
 from importlib.metadata import version
 import json
@@ -8,9 +6,33 @@ import platform
 import pandas as pd
 
 
+TABLE_COLUMNS = {
+    "recordings": [
+        "participant", "day", "task", "samples", "duration_s",
+        "effective_rate_hz", "reconstructed_rate_hz", "rate_discrepancy_percent",
+        "export_padding_removed_per_channel", "events", "recording",
+    ],
+    "quality_by_recording_eye": [
+        "recording", "participant", "task", "pipeline", "eye",
+        "input_present_fraction", "flagged_fraction", "interpolated_fraction",
+        "output_present_fraction", "median_abs_speed_mm_s",
+    ],
+    "raw_processed_mutual_information": [
+        "participant", "recording", "task", "eye", "pipeline", "bin_width_mm",
+        "candidate_samples", "available_common_pairs", "n_pairs",
+        "common_pair_fraction", "sample_spacing_s", "pipeline_finite_fraction",
+        "mi_bits", "status", "surrogate_mean_bits", "surrogate_q025_bits",
+        "surrogate_q975_bits", "n_surrogates", "constant_raw",
+    ],
+}
+
+
 def assemble_tables(collected, errors):
-    names = ("recordings", "quality_by_recording_eye", "raw_processed_mutual_information")
-    tables = {name: pd.concat(collected[name], ignore_index=True) for name in names}
+    tables = {
+        name: (pd.concat(collected[name], ignore_index=True)
+               if collected[name] else pd.DataFrame(columns=columns))
+        for name, columns in TABLE_COLUMNS.items()
+    }
     tables["processing_errors"] = pd.DataFrame(errors, columns=["recording", "error_type", "message"])
     return tables
 

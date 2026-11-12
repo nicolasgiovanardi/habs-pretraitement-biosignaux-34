@@ -1,6 +1,7 @@
-"""Load one recording at a time and collect the requested diagnostics."""
+"""Process recordings in parallel and collect the requested diagnostics."""
 
 from collections import defaultdict
+from joblib import Parallel, delayed, parallel_config
 import pandas as pd
 
 from .config import PIPELINES
@@ -45,20 +46,28 @@ def _recording_tables(path, config, signal_config):
             "raw_processed_mutual_information": raw_processed_information(rec, config, signal_config)}
 
 
-def collect_recordings(paths, data_dir, config, signal_config, continue_on_error):
+def _process_recording(path, data_dir, config, signal_config, continue_on_error):
+    print(f"Processing {path.relative_to(data_dir)}", flush=True)
+    if not continue_on_error:
+        return _recording_tables(path, config, signal_config), None
+    try:
+        return _recording_tables(path, config, signal_config), None
+    except Exception as exc:
+        print(f"  Skipped: {type(exc).__name__}: {exc}", flush=True)
+        return None, {"recording": str(path.relative_to(data_dir)),
+                      "error_type": type(exc).__name__, "message": str(exc)}
+
+
+def collect_recordings(paths, data_dir, config, signal_config, continue_on_error = True, n_jobs=8):
     tables, errors = defaultdict(list), []
-    for index, path in enumerate(paths, 1):
-        print(f"[{index}/{len(paths)}] {path.relative_to(data_dir)}", flush=True)
-        try:
-            result = _recording_tables(path, config, signal_config)
-            for name, frame in result.items():
-                tables[name].append(frame)
-        except Exception as exc:
-            if not continue_on_error:
-                raise
-            errors.append({"recording": str(path.relative_to(data_dir)),
-                           "error_type": type(exc).__name__, "message": str(exc)})
-            print(f"  Skipped: {type(exc).__name__}: {exc}", flush=True)
-    if not tables["recordings"]:
-        raise RuntimeError(f"All {len(paths)} recordings failed: {errors}")
+    with parallel_config(backend="loky", inner_max_num_threads=1):
+        results = Parallel(n_jobs=n_jobs, return_as="generator", batch_size=1)(
+            delayed(_process_recording)(p, data_dir, config, signal_config, continue_on_error)
+            for p in paths)
+        for result, error in results:
+            if error:
+                errors.append(error)
+            else:
+                for name, frame in result.items():
+                    tables[name].append(frame)
     return tables, errors

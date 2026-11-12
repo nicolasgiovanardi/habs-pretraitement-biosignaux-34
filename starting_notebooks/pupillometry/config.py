@@ -12,7 +12,10 @@ class PupilConfig:
     # Exploratory settings, not thresholds validated for Neon or this dataset.
     diameter_min_mm: float = 1.0
     diameter_max_mm: float = 9.0
-    max_speed_mm_s: float = 50.0
+    blink_delta_mm: float | None = None
+    blink_min_duration_s: float = 0.05
+    blink_max_duration_s: float = 0.5
+    blink_merge_gap_s: float = 0.005
     mask_margin_s: float = 0.02
     max_gap_s: float = 0.25
     lowpass_hz: float = 4.0

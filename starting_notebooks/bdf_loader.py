@@ -1,10 +1,36 @@
 import json
 from pathlib import Path
 
-import mne
 import numpy as np
 import pandas as pd
 import pyedflib
+
+
+def read_record_map(bdf_path: str | Path) -> dict | None:
+    """Read the same-name record map when it exists."""
+    map_path = Path(bdf_path).with_suffix(".record_map")
+    return json.loads(map_path.read_text(encoding="utf-8")) if map_path.is_file() else None
+
+
+def record_groups(record_map: dict | None) -> list[tuple[str, dict]]:
+    """Flatten a record map's named stream groups in their stored order."""
+    if record_map is None:
+        return []
+    return [(name, spec) for stream in record_map["stream_map"].values()
+            for name, spec in stream.items()]
+
+
+def channel_indices(spec: dict) -> list[int]:
+    """Expand an inclusive channel range or return explicit channel indices."""
+    if "channel_ranges" in spec:
+        first, last = spec["channel_ranges"]
+        return list(range(int(first), int(last) + 1))
+    return list(spec.get("channel_indices", []))
+
+
+def channel_label_matches(name: str, label: str) -> bool:
+    """Allow the 16-character truncation used by BDF channel labels."""
+    return name == label or (len(label) == 16 and name.startswith(label))
 
 
 def uV_to_uS(voltage, calibration_table=None):
@@ -61,6 +87,8 @@ def load_bdf(bdf_path: str | Path, fallback_eeg: list[str] | None = None):
 
     # MNE provides the annotations; pyEDFlib reads the stored physical units
     # and each channel at its native sampling rate.
+    import mne
+
     raw = mne.io.read_raw_bdf(bdf_path, preload=False, verbose="ERROR")
     with pyedflib.EdfReader(str(bdf_path)) as reader:
         labels = reader.getSignalLabels()
@@ -80,34 +108,15 @@ def load_bdf(bdf_path: str | Path, fallback_eeg: list[str] | None = None):
     channels["mne_type"] = "misc"
 
     map_path = bdf_path.with_suffix(".record_map")
-    record_map: dict | None = (
-        json.loads(map_path.read_text(encoding="utf-8")) if map_path.is_file() else None
-    )
-    stream_map: dict[str, dict[str, dict]] = (
-        record_map["stream_map"] if record_map is not None else {}
-    )
-    groups = (
-        [
-            (name, spec)
-            for stream in stream_map.values()
-            for name, spec in stream.items()
-        ]
-        if record_map
-        else []
-    )
-
-    def indices_for(spec: dict):
-        if "channel_ranges" in spec:
-            first, last = spec["channel_ranges"]
-            return list(range(int(first), int(last) + 1))  # last index is inclusive
-        return spec.get("channel_indices", [])
+    record_map = read_record_map(bdf_path)
+    groups = record_groups(record_map)
 
     if record_map:
         seen = set()
         for group_name, spec in groups:
             if group_name.lower() in {"bdf annotations", "edf annotations"}:
                 continue
-            indices = indices_for(spec)
+            indices = channel_indices(spec)
             correction: dict = spec.get("correction", {})
             details: list[dict[str, str]] = correction.get("Channels", [])
             if len(indices) != len(details):
@@ -130,9 +139,7 @@ def load_bdf(bdf_path: str | Path, fallback_eeg: list[str] | None = None):
                     )
                 seen.add(idx)
                 name, label = detail.get("name", ""), labels[idx]
-                if not name or not (
-                    name == label or (len(label) == 16 and name.startswith(label))
-                ):
+                if not name or not channel_label_matches(name, label):
                     raise ValueError(
                         f"Record map channel {name!r} does not match BDF label {label!r} at index {idx}."
                     )
@@ -253,7 +260,7 @@ def load_bdf(bdf_path: str | Path, fallback_eeg: list[str] | None = None):
     if gaze_specs:
         spec = gaze_specs[0]
         correction = spec["correction"]
-        gaze_indices = indices_for(spec)
+        gaze_indices = channel_indices(spec)
         gaze_rate = float(
             correction.get(
                 "EffectiveSamplingFrequency", correction.get("SamplingFrequency", 0)

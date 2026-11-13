@@ -1,14 +1,17 @@
 """Process recordings in parallel and collect the requested diagnostics."""
 
-from collections import defaultdict
 from joblib import Parallel, delayed, parallel_config
 import pandas as pd
 
-from .config import PIPELINES
-from .diagnostics import quality_summary
-from .information import raw_processed_information
-from .io import discover_recordings, load_pupil_recording
-from .preprocessing import clean_pupil
+from ..config import ReconstructionConfig, PIPELINES
+from ..reconstruction import evaluate_reconstruction
+from ..evaluation.quality import quality_summary
+from ..evaluation.information import raw_processed_information
+from ..data.discovery import discover_recordings
+from ..data.loader import load_pupil_recording
+from ..data.metadata import MissingOculometryError
+from ..processing.pipeline import clean_pupil
+from .reporting import TABLE_COLUMNS
 
 
 def select_recordings(data_dir, layer, participants, max_recordings):
@@ -27,13 +30,12 @@ def select_recordings(data_dir, layer, participants, max_recordings):
     return paths
 
 
-def _recording_tables(path, config, signal_config):
+def recording_tables(path, config, signal_config, reconstruction_config=ReconstructionConfig()):
     rec = load_pupil_recording(path)
     quality = []
     for pipeline in PIPELINES:
         cleaned = clean_pupil(rec.samples, pipeline, config)
-        quality.extend(quality_summary(rec, cleaned, pipeline))
-        del cleaned
+        quality.extend(quality_summary(rec, cleaned, pipeline, config))
     inventory = {"participant": rec.participant, "day": rec.day, "task": rec.task,
                  "samples": len(rec.samples), "duration_s": rec.info["end_s"],
                  "effective_rate_hz": rec.info["effective_rate_hz"],
@@ -41,33 +43,38 @@ def _recording_tables(path, config, signal_config):
                  "rate_discrepancy_percent": rec.info["rate_discrepancy_percent"],
                  "export_padding_removed_per_channel": rec.channels.export_padding_removed.max(),
                  "events": len(rec.events), "recording": path.stem}
-    return {"recordings": pd.DataFrame([inventory]),
+    tables = {"recordings": pd.DataFrame([inventory]),
             "quality_by_recording_eye": pd.DataFrame(quality),
             "raw_processed_mutual_information": raw_processed_information(rec, config, signal_config)}
+    tables["reconstruction_errors"] = evaluate_reconstruction(rec, config, reconstruction_config)
+    return tables
 
 
-def _process_recording(path, data_dir, config, signal_config, continue_on_error):
+def process_recording(path, data_dir, config, signal_config, continue_on_error, reconstruction_config):
     print(f"Processing {path.relative_to(data_dir)}", flush=True)
-    if not continue_on_error:
-        return _recording_tables(path, config, signal_config), None
     try:
-        return _recording_tables(path, config, signal_config), None
-    except Exception as exc:
+        return recording_tables(path, config, signal_config, reconstruction_config), None
+    except MissingOculometryError as exc:
+        if not continue_on_error:
+            raise
         print(f"  Skipped: {type(exc).__name__}: {exc}", flush=True)
         return None, {"recording": str(path.relative_to(data_dir)),
                       "error_type": type(exc).__name__, "message": str(exc)}
 
 
-def collect_recordings(paths, data_dir, config, signal_config, continue_on_error = True, n_jobs=8):
-    tables, errors = defaultdict(list), []
+def collect_recordings(paths, data_dir, config, signal_config, continue_on_error=True,
+                       n_jobs=8, reconstruction_config=ReconstructionConfig()):
+    tables, errors = {name: [] for name in TABLE_COLUMNS}, []
     with parallel_config(backend="loky", inner_max_num_threads=1):
         results = Parallel(n_jobs=n_jobs, return_as="generator", batch_size=1)(
-            delayed(_process_recording)(p, data_dir, config, signal_config, continue_on_error)
+            delayed(process_recording)(p, data_dir, config, signal_config, continue_on_error, reconstruction_config)
             for p in paths)
         for result, error in results:
             if error:
                 errors.append(error)
             else:
+                if result.keys() != tables.keys():
+                    raise ValueError("Recording result tables do not match the required output tables")
                 for name, frame in result.items():
                     tables[name].append(frame)
     return tables, errors

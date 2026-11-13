@@ -26,8 +26,8 @@ exploratory pupillometry and decoding analyses.
 
 The notebooks use the environment described in [Environment
 setup](#environment-setup). Reusable pupillometry code is in
-`pupillometry/`. The two top-level pupillometry modules remain as
-compatibility entry points for existing imports and command-line use.
+`pupillometry/`. Import directly from its implementation modules and use
+`python -m starting_notebooks.pupillometry.batch` for command-line execution.
 
 ## Project layout
 
@@ -36,20 +36,17 @@ starting_notebooks/
 ├── pupillometry/
 │   ├── __init__.py
 │   ├── config.py
-│   ├── io.py
-│   ├── preprocessing.py
-│   ├── diagnostics.py
-│   ├── information.py
-│   ├── batch_processing.py
-│   ├── batch_reporting.py
-│   └── batch.py
+│   ├── batch.py
+│   ├── reconstruction.py
+│   ├── data/           # discovery.py, loader.py, metadata.py
+│   ├── processing/     # masking.py, robust.py, gaps.py, filtering.py, pipeline.py
+│   ├── evaluation/     # quality.py, information.py
+│   └── batch_jobs/     # execution.py, reporting.py, cli.py
 ├── notebooks/
 │   ├── bdf_exploration.ipynb
 │   ├── pupillometry_preprocessing.ipynb
 │   ├── real-time_decoding.ipynb
 │   └── multimodal_ai.ipynb
-├── pupillometry_pipeline.py
-├── pupillometry_mi.py
 ├── bdf_loader.py
 ├── environment.yml
 ├── requirements.txt
@@ -120,27 +117,133 @@ microsiemens (µS).
 
 Open [the pupillometry notebook](starting_notebooks/notebooks/pupillometry_preprocessing.ipynb)
 to compare raw, masking, short-gap interpolation, and interpolation plus
-low-pass filtering. Only three outputs are used:
+low-pass filtering. Diagnostics include:
 
 - Raw-versus-processed pupil-diameter MI in bits, at fixed bin widths.
 - Sample coverage: flagged, interpolated, and available fractions.
-- Signal roughness: median absolute pupil-change speed in mm/s.
+- Missing, rejected-observed, and interpolated sample percentages.
+- Signal roughness: median and 95th-percentile absolute pupil speed in mm/s.
+- Residual speed-outlier percentage using a shared raw-signal threshold.
+
+Missing and interpolated percentages use all samples as the denominator;
+`rejected_observed_pct` counts flagged, originally finite samples divided by
+originally finite samples (zero for raw, which does not reject observations).
+`flagged_fraction` includes pre-existing missing samples and candidate flags,
+even for raw. Undefined ratios or speeds are saved as missing, not zero.
+
+Speed uses adjacent finite samples without bridging gaps. The diagnostic
+threshold is raw median speed + `speed_mad_multiplier` × raw unscaled MAD,
+computed with SciPy and fixed across pipelines for each recording and eye.
+The default multiplier of 6 is exploratory, not a validated cutoff. This follows
+the robust-threshold approach in [Kret & Sjak-Shie (2019)](https://doi.org/10.3758/s13428-018-1075-y).
+When MAD is zero the threshold equals the median. Lower speed alone does not
+establish better cleaning: smoothing can also remove physiological changes.
 
 The workflow uses continuous eye recordings. No labels, trial feature
-extraction, model training, or reconstruction scoring are required. MI uses
+extraction, or model training are required. Every batch includes reconstruction scoring. MI uses
 common finite sample pairs per recording and eye; its shifted-sequence values
 are descriptive MI references. High MI can preserve artefacts as well as useful
 variation, so interpret it alongside coverage and roughness.
+Masking and interpolation MI can equal raw MI on this common observed subset.
+Detection F1, real-blink reconstruction error, physiological fidelity, and
+gaze-correction error require independent references. Artificial-gap MAE/RMSE
+are calculated against held-out observations in every batch (see below).
+
+### Evaluation status and planned objectives
+
+The implemented pipelines are `raw`, `mask_only`, `short_linear`, and
+`short_linear_lowpass`. These compare basic cleaning stages. The proposed
+comparison of raw, standard cleaning, simple gaze regression, and a
+calibration-based correction is not implemented yet. The low-pass pipeline is
+a candidate standard-cleaning baseline; neither gaze-correction method exists.
+
+| Evaluation | Current status | Proposed numerical outputs |
+| --- | --- | --- |
+| Data availability | Recording/eye missingness, rejection, interpolation, and finite-sample fractions implemented | Per-trial observed and reconstructed coverage; excluded-trial fraction; missingness trend over session |
+| Artefact reduction | No block-specific evaluation | Held-out gaze dependence during eye-movement blocks; binocular change disagreement |
+| Calibration transfer | No calibration fitting or correction | Residual angle dependence when applying calibration-derived correction to videos |
+| Signal preservation | No event-aligned or cross-modal evaluation | Baseline-relative video-onset amplitude/latency; pupil–GSR association; changes during jaw/swallow control blocks |
+| Decodability | No ratings integration or decoder | Held-out arousal correlation and prediction error; residual eye-angle prediction performance |
+| Gap reconstruction | MAE/RMSE and reconstructed fraction implemented | Existing artificial-gap results; references may contain noise |
+
+MI and speed remain supplementary diagnostics: high raw–processed MI can
+preserve noise, while low speed can reward excessive smoothing. Neither proves
+artefact reduction or physiological preservation. Finite output samples include
+interpolated values and must not be equated with valid observed measurements.
+
+The next prerequisite is aligning event markers, task blocks, video IDs,
+ratings, and pupil/GSR signals. The loader currently reads annotations but the
+evaluation does not segment trials or use GSR. Eye timestamps are estimated
+from the record map, so temporal alignment must be checked before interpreting
+event-locked or cross-modal results. Comparing jaw activity during videos also
+requires independent annotations or an appropriate measured signal.
+
+The planned protocol should:
+- Fit correction on calibration data and evaluate on separate blocks/trials.
+- Specify whether a new participant's calibration is available at test time.
+- Evaluate unseen participants, unseen videos, and both unseen together as
+  distinct conditions; fit preprocessing models and tuning only within the
+  allowed training/calibration data.
+- Compare methods on identical held-out trials and report coverage and uncertainty.
+- Define a trial missingness rule before evaluation. A 20% cutoff is a candidate
+  protocol choice, not an implemented or universal threshold; keep observed
+  missingness separate from missingness after interpolation.
+- Treat improved GSR agreement and unchanged jaw/swallow responses as hypotheses.
+  Account for luminance when interpreting video-onset pupil responses.
+- Test whether correction improves results, without assuming that our method wins.
+  No arousal result such as `r = 0.65` has been obtained by this code.
+
+Calibration-based angle correction is motivated by
+[Hayes & Petrov (2016)](https://www.alexpetrov.com/pub/brm16/).
+Removing every gaze-associated change can also remove real responses; see
+[Mathôt et al. (2018)](https://pmc.ncbi.nlm.nih.gov/articles/PMC5809553/).
+Consequently, zero eye-angle predictability alone is not a sufficient success criterion.
+
+### Adding a metric or method
+
+- Add quality calculations to `pupillometry/evaluation/quality.py`.
+- Add reconstruction scores to `pupillometry/reconstruction.py`.
+- For a separate evaluation table, call its calculation from
+  `batch_jobs/execution.py::recording_tables` and register its columns in
+  `batch_jobs/reporting.py::TABLE_COLUMNS`. Update metric metadata there too.
+- Add a cleaning method to `config.py::PIPELINES` and
+  `processing/pipeline.py::clean_eye`. Reconstruction currently compares two
+  explicitly named methods; extend `evaluate_reconstruction` if appropriate.
+- Keep model training and held-out evaluation in a separate workflow; the
+  current batch entry point evaluates continuous recordings without training.
+- Reuse external metric implementations where possible and add focused tests
+  under `tests/`.
+
+### References and implementation differences
+
+- Kret, M. E., & Sjak-Shie, E. E. (2019). *Preprocessing pupil size data:
+  Guidelines and code*. Behavior Research Methods, 51, 1336–1342.
+  [doi:10.3758/s13428-018-1075-y](https://doi.org/10.3758/s13428-018-1075-y).
+  Equations 1–3 motivate normalized speed and median + n × MAD thresholds.
+- Mathôt, S., & Vilotijević, A. (2023). *Methods in cognitive pupillometry:
+  Design, preprocessing, and statistical analysis*. Behavior Research Methods,
+  55, 3055–3077. [doi:10.3758/s13428-022-01957-7](https://doi.org/10.3758/s13428-022-01957-7).
+  See the sections on missing/invalid data and verifying/visualizing quality.
+- [PupEyes API documentation](https://pupeyes.readthedocs.io/en/latest/api.html)
+  (`check_missing`, `artifact_rejection`, `interpolate`; accessed 2026-11-12)
+  documents missing, artefact, and interpolation percentages as QC reports.
+
+These sources motivate diagnostic families, not an exact replication. Our speed
+is per adjacent finite pair; Kret & Sjak-Shie use the maximum neighboring speed
+per sample. Our outlier percentage uses evaluated pairs as its denominator.
+The shared raw threshold, multiplier 6, and speed median/95th-percentile summaries
+are project choices. Our rejection percentage uses originally finite samples;
+it is not asserted to match PupEyes' denominator. These diagnostics and raw/processed
+MI are not validated accuracy scores or a standardized composite benchmark.
 
 Blink intervals are detected with `pymovements` 0.28.0. Non-finite and
 physically implausible pupil diameters are always flagged independently before
 the masking, short-gap interpolation, and low-pass variants are compared.
 
-Shared modules provide settings (`config.py`), loading (`io.py`), cleaning
-(`preprocessing.py`), coverage/roughness (`diagnostics.py`), raw/processed MI
-(`information.py`), and sequential batch orchestration (`batch.py`,
-`batch_processing.py`, `batch_reporting.py`). Existing imports from
-`pupillometry_pipeline.py` and `pupillometry_mi.py` expose these operations.
+Settings live in `config.py`; `data/` handles loading, `processing/` handles
+cleaning, `evaluation/` calculates diagnostics, and `batch_jobs/` provides
+execution, reporting, and CLI options. `batch.py` remains the entry point.
+Notebooks import directly from these implementation modules.
 
 ### Run without a notebook
 
@@ -154,30 +257,63 @@ python -m starting_notebooks.pupillometry.batch \
 
 Replace `./sample` with a dataset root containing `CURATED/` or
 `PREPROCESSED/`, and keep each BDF beside its `.record_map`.
+Pupil loading requires `EffectiveSamplingFrequency` and per-channel BDF export
+provenance; missing metadata raises an error rather than guessing sample counts.
 Add `--layer PREPROCESSED`, `--participants P002 P004`, or
 `--max-recordings 5` to select data. Joblib processes recordings in parallel
 using eight workers by default. Use `--n-jobs -1` for all available CPUs or
 `--n-jobs 1` to run sequentially. More workers require more memory.
 
 The outputs are `recordings.csv`, `quality_by_recording_eye.csv`,
-`raw_processed_mutual_information.csv`, `processing_errors.csv`, and
+`raw_processed_mutual_information.csv`, `reconstruction_errors.csv`,
+`processing_errors.csv`, and
 `run_metadata.json`. The notebook also saves plots.
+
+### Artificial-gap reconstruction evaluation
+
+Every batch automatically writes `reconstruction_errors.csv`, locally and on HABS.
+For each recording and eye, the default protocol hides up to 20 nonoverlapping
+gaps per duration (50, 100, 200 ms) within finite, unflagged regions whose
+adjacent speeds pass the raw MAD diagnostic. Each gap retains observed brackets.
+The same gaps are used for short linear interpolation and interpolation plus
+low-pass filtering. Predictions receive the damaged signal, not the hidden values.
+Scikit-learn computes MAE and RMSE in mm on reconstructed hidden samples only.
+Rows report hidden/scored sample counts, gap counts, reconstructed fraction,
+and status; unfilled gaps are not silently treated as zero error.
+
+Durations are rounded to whole samples. The actual bracketing duration is
+reported and must satisfy `PupilConfig.max_gap_s` for interpolation to fill it.
+The seed (CLI `--seed`, default 42) and protocol are saved in run metadata.
+Python callers can customize `ReconstructionConfig` through `run_batch(reconstruction_config=...)`.
+This is a project validation protocol, not a benchmark replicated from the cited
+papers: held-out observations may still contain noise and do not establish true
+reconstruction accuracy during real blinks. HABS jobs include reconstruction evaluation
+automatically through the same `run_batch` entry point.
 
 MI defaults use 0.05, 0.1, and 0.2 mm bins, sample pairs approximately every
 0.2 s, and at most 5,000 pairs. Options include
 `--signal-mi-bin-widths-mm 0.1`, `--signal-mi-spacing-s 0.2`,
 `--signal-mi-max-pairs 5000`, and `--signal-mi-max-surrogates 19`.
-Use `--continue-on-error` to log failed recordings and continue; any failures
-produce exit status 1. Use `--help` for all options.
+Use `--continue-on-error` to log and skip recordings without an eye stream.
+Unexpected errors always raise. The CLI exits 1 when recordings were skipped;
+a run with no processed recordings writes diagnostics and then raises, including
+through the HABS entry point. Use `--help` for all options.
+
+Low-pass runs with at most nine finite samples cannot be filtered using the
+configured padding: they emit a warning and are counted in
+`unfiltered_finite_samples`, with `filtering_status=skipped_short_runs`.
+Other statuses are `applied`, `no_finite_samples`, and `not_requested`.
+MI with insufficient data for shifted controls keeps its MI estimate but reports
+`status=no_surrogate_shifts` and `n_surrogates=0`.
 
 Direct Python imports:
 
 ```python
 from starting_notebooks.pupillometry.config import PupilConfig, SignalInformationConfig
-from starting_notebooks.pupillometry.io import load_pupil_recording
-from starting_notebooks.pupillometry.preprocessing import clean_pupil
-from starting_notebooks.pupillometry.diagnostics import quality_summary
-from starting_notebooks.pupillometry.information import raw_processed_information
+from starting_notebooks.pupillometry.data.loader import load_pupil_recording
+from starting_notebooks.pupillometry.processing.pipeline import clean_pupil
+from starting_notebooks.pupillometry.evaluation.quality import quality_summary
+from starting_notebooks.pupillometry.evaluation.information import raw_processed_information
 from starting_notebooks.pupillometry.batch import run_batch
 ```
 

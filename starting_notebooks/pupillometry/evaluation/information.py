@@ -8,11 +8,11 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import mutual_info_score
 
-from .config import EYES, PIPELINES, PupilConfig, SignalInformationConfig
-from .preprocessing import _clean_eye
+from ..config import EYES, PIPELINES, PupilConfig, SignalInformationConfig
+from ..processing.pipeline import clean_eye
 
 
-def _paired_rows(times, signals, config):
+def paired_rows(times, signals, config):
     grid = np.arange(times[0], times[-1], config.sample_spacing_s)
     rows = np.unique(np.searchsorted(times, grid))
     rows = rows[rows < len(times)]
@@ -23,30 +23,27 @@ def _paired_rows(times, signals, config):
         selected = selected[np.linspace(0, available - 1, config.max_pairs).astype(int)]
     counts = {"candidate_samples": len(rows), "available_common_pairs": available,
               "n_pairs": len(selected),
-              "common_pair_fraction": available / len(rows) if len(rows) else 0.0}
-    coverage = {p: values.mean() if len(values) else 0.0 for p, values in finite.items()}
+              "common_pair_fraction": available / len(rows)}
+    coverage = {p: values.mean() for p, values in finite.items()}
     return selected, counts, coverage
 
 
-def _binned_mi(x, y):
+def binned_mi(x, y):
     return float(mutual_info_score(x, y) / np.log(2))
 
 
-def _shift_reference(x, y, config):
+def paired_score(raw, processed, width, config):
+    x = np.floor(raw / width).astype(np.int64)
+    y = np.floor(processed / width).astype(np.int64)
+    observed = binned_mi(x, y)
     margin = max(1, int(np.ceil(config.min_shift_s / config.sample_spacing_s)))
     shifts = np.arange(margin, len(y) - margin + 1)
     if len(shifts) > config.max_surrogates:
         shifts = np.random.default_rng(config.seed).choice(shifts, config.max_surrogates, replace=False)
-    return np.array([_binned_mi(x, np.roll(y, shift)) for shift in shifts])
-
-
-def _paired_score(raw, processed, width, config):
-    x = np.floor(raw / width).astype(np.int64)
-    y = np.floor(processed / width).astype(np.int64)
-    observed = _binned_mi(x, y)
-    reference = _shift_reference(x, y, config)
+    reference = np.array([binned_mi(x, np.roll(y, shift)) for shift in shifts])
     mean = reference.mean() if len(reference) else np.nan
     return {"mi_bits": observed,
+            "status": "ok" if len(reference) else "no_surrogate_shifts",
             "surrogate_mean_bits": mean,
             "surrogate_q025_bits": np.quantile(reference, 0.025) if len(reference) else np.nan,
             "surrogate_q975_bits": np.quantile(reference, 0.975) if len(reference) else np.nan,
@@ -67,9 +64,9 @@ def raw_processed_information(recording, config=PupilConfig(),
     results = []
     for eye in EYES:
         raw = recording.samples[f"pupildiameter_{eye}"].to_numpy(dtype=float)
-        signals = {p: _clean_eye(times, raw, p, config)[0] for p in pipelines}
+        signals = {p: clean_eye(times, raw, p, config)[0] for p in pipelines}
         signals["reference_raw"] = raw
-        rows, counts, coverage = _paired_rows(times, signals, information_config)
+        rows, counts, coverage = paired_rows(times, signals, information_config)
         for pipeline in pipelines:
             for width in information_config.bin_widths_mm:
                 row = {"participant": recording.participant, "recording": recording.path.stem,
@@ -80,6 +77,6 @@ def raw_processed_information(recording, config=PupilConfig(),
                        "mi_bits": np.nan,
                        "status": "ok" if len(rows) >= information_config.min_pairs else "too_few_pairs"}
                 if row["status"] == "ok":
-                    row.update(_paired_score(raw[rows], signals[pipeline][rows], width, information_config))
+                    row.update(paired_score(raw[rows], signals[pipeline][rows], width, information_config))
                 results.append(row)
     return pd.DataFrame(results)

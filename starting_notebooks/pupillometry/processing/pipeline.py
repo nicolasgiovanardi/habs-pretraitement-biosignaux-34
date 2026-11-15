@@ -1,15 +1,13 @@
-"""Mask pupil artefacts, interpolate short gaps, and filter finite runs."""
+"""Compare original pupil measurements with artefact masking."""
 
 import numpy as np
 import pandas as pd
-from ..config import EYES, PIPELINES, PupilConfig
-from .filtering import lowpass
-from .gaps import interpolate_short
+from ..config import EYES, PupilConfig
 from .masking import artefact_mask
 
 
 def clean_eye(t, x, pipeline, config):
-    if pipeline not in PIPELINES:
+    if pipeline not in {"raw", "mask_only"}:
         raise ValueError(f"Unknown pipeline: {pipeline}")
     dt = np.diff(t)
     if len(x) < 2 or len(t) != len(x) or not np.isfinite(t).all() or np.any(dt <= 0):
@@ -19,16 +17,36 @@ def clean_eye(t, x, pipeline, config):
     filled = np.zeros(len(x), dtype=bool)
     if pipeline != "raw":
         y[invalid] = np.nan
-    if pipeline in {"short_linear", "short_linear_lowpass"}:
-        y, filled = interpolate_short(t, y, config.max_gap_s)
-    if pipeline == "short_linear_lowpass":
-        y = lowpass(t, y, config.lowpass_hz)
     return y, invalid, filled
 
 
-def clean_pupil(frame, pipeline, config=PupilConfig()):
-    """Return processed diameter and provenance masks; leave geometry unchanged."""
-    result = pd.DataFrame({"time_s": frame.time_s.to_numpy()})
+def clean_pupil(frame, pipeline, config=PupilConfig(), *, algorithm=None):
+    """Dispatch baseline cleaning or an explicitly fitted full-frame transformer.
+
+    Custom algorithms receive every input column, including gaze/geometry.
+    Their transform() returns time_s, both diameters, and per-eye flagged and
+    interpolated masks. Fit on permitted calibration/training data upstream.
+    """
+    if algorithm is not None:
+        if pipeline in {"raw", "mask_only"}:
+            raise ValueError("Custom algorithm needs its own pipeline name")
+        output = algorithm.transform(frame.copy())
+        if not isinstance(output, pd.DataFrame) or not output.index.equals(frame.index):
+            raise ValueError("Algorithm output must preserve the input DataFrame index")
+        if not output.time_s.equals(frame.time_s):
+            raise ValueError("Algorithm output must preserve input timestamps")
+        for eye in EYES:
+            for suffix in ("flagged", "interpolated"):
+                mask = output[f"{eye}_{suffix}"]
+                if not pd.api.types.is_bool_dtype(mask.dtype) or mask.isna().any():
+                    raise ValueError("Algorithm provenance masks must be nonmissing booleans")
+        result = frame.copy()
+        for eye in EYES:
+            for name in (f"pupildiameter_{eye}", f"{eye}_flagged", f"{eye}_interpolated"):
+                result[name] = output[name]
+        result["pupil_mean_mm"] = result[[f"pupildiameter_{eye}" for eye in EYES]].mean(axis=1)
+        return result
+    result = frame.copy()
     for eye in EYES:
         name = f"pupildiameter_{eye}"
         x = frame[name].to_numpy(dtype=float)

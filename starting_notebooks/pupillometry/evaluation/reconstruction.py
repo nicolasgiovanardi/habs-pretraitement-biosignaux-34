@@ -9,11 +9,10 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
 
-from .config import ReconstructionConfig, EYES, PupilConfig
-from .processing.filtering import lowpass
-from .processing.gaps import interpolate_short, runs
-from .processing.pipeline import clean_eye
-from .processing.robust import speed, speed_threshold
+from ..config import ReconstructionConfig, EYES, PupilConfig
+from ..processing.gaps import interpolate_short, runs
+from ..processing.pipeline import clean_eye
+from ..processing.robust import speed, speed_threshold
 
 
 def hide_gaps(t, valid, duration, settings):
@@ -48,7 +47,7 @@ def reconstruction_error(reference, estimate, hidden):
 
 
 def evaluate_reconstruction(recording, config=PupilConfig(), settings=ReconstructionConfig()):
-    """Use identical hidden gaps for interpolation and interpolation + low-pass."""
+    """Evaluate linear interpolation on hidden gaps independently of pipelines."""
     t = recording.samples.time_s.to_numpy()
     rows = []
     for eye in EYES:
@@ -64,14 +63,11 @@ def evaluate_reconstruction(recording, config=PupilConfig(), settings=Reconstruc
             damaged = base.copy()
             damaged[hidden] = np.nan
             reconstructed, _ = interpolate_short(t, damaged, config.max_gap_s)
-            estimates = {"short_linear": reconstructed,
-                         "short_linear_lowpass": lowpass(t, reconstructed, config.lowpass_hz)}
             intervals = list(runs(hidden))
             spans = [t[stop] - t[start - 1] for start, stop in intervals]
-            for pipeline, estimate in estimates.items():
-                rows.append({"recording": recording.path.stem, "participant": recording.participant,
-                             "task": recording.task, "eye": eye, "pipeline": pipeline,
-                             "gap_duration_s": duration, "gaps": len(intervals), "seed": settings.seed,
-                             "median_bracket_duration_s": np.median(spans) if spans else np.nan,
-                             **reconstruction_error(raw, estimate, hidden)})
+            rows.append({"recording": recording.path.stem, "participant": recording.participant,
+                         "task": recording.task, "eye": eye, "method": "linear_interpolation",
+                         "gap_duration_s": duration, "gaps": len(intervals), "seed": settings.seed,
+                         "median_bracket_duration_s": np.median(spans) if spans else np.nan,
+                         **reconstruction_error(raw, reconstructed, hidden)})
     return pd.DataFrame(rows)

@@ -1,10 +1,11 @@
-# Starting notebooks
+# HABS biosignal preprocessing
 
 ## HABS submission
 
 The root `process.py` runs the pupil preprocessing comparison on all curated
-recordings. It writes raw/processed MI, coverage, roughness,
-recording inventory, errors, and run metadata into the platform output directory.
+recordings. It compares `raw` and `mask_only`, reports recording/trial quality,
+and evaluates synthetic-gap reconstruction. Outputs include recording inventory,
+quality tables, reconstruction errors, processing errors, and run metadata.
 `MAX_RECORDINGS = None` processes the full curated dataset; use an integer for a smoke test.
 
 HABS requires the code on `main`. Commit and push, then open GitHub Actions,
@@ -19,14 +20,14 @@ exploratory pupillometry and decoding analyses.
 
 | Goal                                                                  | Start here                                   |
 |-----------------------------------------------------------------------|----------------------------------------------|
-| Inspect BDF channels, annotations, signals, and EEG power             | `notebooks/bdf_exploration.ipynb`            |
-| Compare pupil raw/processed MI, sample coverage, and signal roughness | `notebooks/pupillometry_preprocessing.ipynb` |
-| Replay a recorded EEG session through an online-style decoder         | `notebooks/real-time_decoding.ipynb`         |
-| Explore the multimodal workflow                                       | `notebooks/multimodal_ai.ipynb`              |
+| Inspect BDF channels, annotations, signals, and EEG power | [BDF exploration](starting_notebooks/notebooks/bdf_exploration.ipynb) |
+| Compare pupil preprocessing and quality metrics | [Pupillometry](starting_notebooks/notebooks/pupillometry_preprocessing.ipynb) |
+| Replay a recorded EEG session through an online-style decoder | [Real-time decoding](starting_notebooks/notebooks/real-time_decoding.ipynb) |
+| Explore the multimodal workflow | [Multimodal analysis](starting_notebooks/notebooks/multimodal_ai.ipynb) |
 
 The notebooks use the environment described in [Environment
 setup](#environment-setup). Reusable pupillometry code is in
-`pupillometry/`. Import directly from its implementation modules and use
+`starting_notebooks/pupillometry/`. Import directly from its implementation modules and use
 `python -m starting_notebooks.pupillometry.batch` for command-line execution.
 
 ## Project layout
@@ -37,11 +38,11 @@ starting_notebooks/
 │   ├── __init__.py
 │   ├── config.py
 │   ├── batch.py
-│   ├── reconstruction.py
-│   ├── data/           # discovery.py, loader.py, metadata.py
-│   ├── processing/     # masking.py, robust.py, gaps.py, filtering.py, pipeline.py
-│   ├── evaluation/     # quality.py, information.py
-│   └── batch_jobs/     # execution.py, reporting.py, cli.py
+│   ├── decoding.py      # grouped pupil-rating cross-validation entry point
+│   ├── data/           # discovery.py, loader.py, metadata.py, features.py
+│   ├── processing/     # masking.py, robust.py, gaps.py, pipeline.py
+│   ├── evaluation/     # four objective modules + reconstruction.py
+│   └── batch_jobs/     # execution.py, reporting.py, cli.py, cross_validation.py
 ├── notebooks/
 │   ├── bdf_exploration.ipynb
 │   ├── pupillometry_preprocessing.ipynb
@@ -50,9 +51,13 @@ starting_notebooks/
 ├── bdf_loader.py
 ├── environment.yml
 ├── requirements.txt
-├── markers.csv
-└── README.md
+└── markers.csv
 ```
+
+`data/discovery.py` contains both `discover_recordings()` (BDF discovery)
+and `recording_trials()` (pairing known start/end annotation markers).
+`data/loader.py` reads eye samples; `data/metadata.py` validates their sidecars.
+The shared loader for other modalities remains `starting_notebooks/bdf_loader.py`.
 
 ## Environment setup
 
@@ -101,12 +106,12 @@ plots do not.
 
 ## Explore a BDF recording
 
-[`notebooks/bdf_exploration.ipynb`](notebooks/bdf_exploration.ipynb) is
+[`bdf_exploration.ipynb`](starting_notebooks/notebooks/bdf_exploration.ipynb) is
 a starting point for inspecting a recording. It reads channel metadata
 and annotations, builds a DataFrame, plots a selected segment, and
 estimates EEG power.
 
-The reusable [`bdf_loader.py`](bdf_loader.py) also demonstrates how gaze
+The reusable [`bdf_loader.py`](starting_notebooks/bdf_loader.py) also demonstrates how gaze
 samples can be aligned using a `.record_map` sidecar.
 
 **GSR units:** GSR is stored in microvolts (µV) in the BDF. The
@@ -116,14 +121,27 @@ microsiemens (µS).
 ## Pupillometry preprocessing metrics
 
 Open [the pupillometry notebook](starting_notebooks/notebooks/pupillometry_preprocessing.ipynb)
-to compare raw, masking, short-gap interpolation, and interpolation plus
-low-pass filtering. Diagnostics include:
+to compare raw measurements with artefact masking. Diagnostics include:
 
-- Raw-versus-processed pupil-diameter MI in bits, at fixed bin widths.
 - Sample coverage: flagged, interpolated, and available fractions.
 - Missing, rejected-observed, and interpolated sample percentages.
 - Signal roughness: median and 95th-percentile absolute pupil speed in mm/s.
 - Residual speed-outlier percentage using a shared raw-signal threshold.
+- Residual discontinuity episodes per minute of finite-pair exposure.
+- Retained observed coverage and marker-defined trial retention.
+
+The current pipelines are:
+
+| Pipeline | Behavior |
+| --- | --- |
+| `raw` | Keeps original samples and reports candidate invalid flags. |
+| `mask_only` | Replaces non-finite values, out-of-range diameters (default 1–9 mm), detected blinks, and their default 20 ms margins with missing values. |
+
+Both process each eye separately. Neither fills missing values or smooths
+the signal. Interpolated percentages are therefore zero for these pipelines.
+Linear interpolation is used only in the separate synthetic-gap evaluation.
+The MAD speed threshold is diagnostic and selects eligible reconstruction
+reference regions; it does not reject samples in `mask_only`.
 
 Missing and interpolated percentages use all samples as the denominator;
 `rejected_observed_pct` counts flagged, originally finite samples divided by
@@ -140,54 +158,117 @@ When MAD is zero the threshold equals the median. Lower speed alone does not
 establish better cleaning: smoothing can also remove physiological changes.
 
 The workflow uses continuous eye recordings. No labels, trial feature
-extraction, or model training are required. Every batch includes reconstruction scoring. MI uses
-common finite sample pairs per recording and eye; its shifted-sequence values
-are descriptive MI references. High MI can preserve artefacts as well as useful
-variation, so interpret it alongside coverage and roughness.
-Masking and interpolation MI can equal raw MI on this common observed subset.
+extraction, or model training are required. Every batch includes reconstruction scoring.
 Detection F1, real-blink reconstruction error, physiological fidelity, and
 gaze-correction error require independent references. Artificial-gap MAE/RMSE
 are calculated against held-out observations in every batch (see below).
 
+### Event metadata timing rule
+
+HABS clarification from Anton (user-provided screenshot): use
+`source_start_s` and `source_end_s` for event/segment boundaries.
+`requested_start_s` and `requested_end_s` are internal curation attributes
+and must be ignored in participant pipelines. Do not use requested boundaries
+as a fallback when source boundaries are absent.
+
+Source and metadata timestamps may have different origins. Check the supplied
+origin/offset fields before aligning these boundaries with BDF samples or
+annotations; do not assume source seconds are recording-relative seconds.
+Current trial segmentation uses BDF annotation times paired by
+`data/discovery.py::recording_trials`; reconciliation with metadata source
+boundaries remains to be validated.
+
+### Objective metrics
+
+Each batch now reports these project-defined objective measures:
+
+| Objective | Implemented output | Interpretation |
+| --- | --- | --- |
+| Artefact reduction | `residual_discontinuity_rate_per_min`, discontinuity count, evaluated pair duration, P95 absolute speed, rejected percentage | A jump episode is a contiguous run of adjacent finite-pair speeds above the recording/eye raw median + 6 MAD threshold. Rate uses finite-pair exposure in minutes. Interpret with observed coverage; gaps are never bridged. |
+| Data availability | `retained_observed_coverage_pct`, `observed_retention_pct`, `final_available_coverage_pct` | Retained observed samples must be originally finite, still finite, and not interpolated; cleaned pipelines also exclude flagged samples. Coverage divides by all samples; retention divides by originally finite samples. Raw coverage includes unvalidated observed values. |
+| Trial retention | `quality_by_trial_eye.csv`, `retained_trials_pct`, `evaluated_trials` in recording quality | Marker-defined blocks/trials are retained per eye when complete eye-time coverage exists and at least 80% of samples remain observed. No samples/trials are deleted. No recognized trials gives missing summary metrics. |
+| Signal preservation | Existing `reconstruction_errors.csv`: RMSE, MAE, reconstructed fraction | Synthetic-gap tests use observed references that may retain noise; these do not establish preservation of true physiological responses. |
+
+Trial boundaries come from paired start/end annotations in `markers.csv`.
+Unknown markers are ignored; malformed recognized pairs raise. Trial intervals
+are half-open. Missingness after interpolation cannot qualify a trial for
+observed-data retention. `PupilConfig(max_trial_missing_fraction=0.2)`
+controls the default protocol cutoff; it is not a universal literature threshold.
+The table retains trial order and onset/end time for subsequent session-trend analysis.
+
+Additional scoring functions are available for explicit reference inputs:
+
+```python
+from starting_notebooks.pupillometry.evaluation.signal_preservation import response_errors
+from starting_notebooks.pupillometry.evaluation.signal_decodability import (
+    regression_scores, classification_scores,
+)
+
+# Aligned trusted/synthetic, baseline-subtracted positive dilation responses:
+response = response_errors(time_s, reference_mm, processed_mm)
+# Same held-out trials and ordering; call separately for valence and arousal:
+scores = regression_scores(ratings, cleaned_predictions, raw_predictions,
+                           video_predictions=video_only_predictions)
+emotion = classification_scores(true_emotions, predicted_emotions)
+```
+
+Response scores include amplitude error (%) and absolute peak latency error
+(ms). Complete response windows are required; flat, ambiguous, or nonpositive
+peaks produce an explicit undefined-peak status. Amplitude error is undefined
+when the reference has no positive amplitude. Regression reports MAE, RMSE,
+Spearman correlation, and `delta_mae = raw_mae - cleaned_mae` (positive means
+improvement), plus the optional video-only MAE comparison. Classification uses
+balanced accuracy and macro F1. scikit-learn supplies error/classification
+scores and SciPy supplies Spearman correlation. Constant inputs give undefined
+correlation; missing regression predictions raise rather than silently drop trials.
+
+These scoring functions do not train models or generate reference measurements.
+The separate decoding command below extracts features, joins ratings, and fits
+models with participant-held-out and video-held-out cross-validation.
+The preprocessing batch does not run decoding or reference-response evaluation.
+Joint unseen-participant/video splits, luminance control, and gaze-dependent
+variation assessment remain required work. These are project evaluation choices
+motivated by the cited literature, not a claim to reproduce a published composite score.
+
 ### Evaluation status and planned objectives
 
-The implemented pipelines are `raw`, `mask_only`, `short_linear`, and
-`short_linear_lowpass`. These compare basic cleaning stages. The proposed
+The implemented pipelines are `raw` and `mask_only`. These compare original
+measurements with artefact masking. The proposed
 comparison of raw, standard cleaning, simple gaze regression, and a
-calibration-based correction is not implemented yet. The low-pass pipeline is
-a candidate standard-cleaning baseline; neither gaze-correction method exists.
+calibration-based correction is not implemented yet. Neither gaze-correction
+method exists. Pipeline comparisons perform no interpolation or low-pass filtering.
 
 | Evaluation | Current status | Proposed numerical outputs |
 | --- | --- | --- |
-| Data availability | Recording/eye missingness, rejection, interpolation, and finite-sample fractions implemented | Per-trial observed and reconstructed coverage; excluded-trial fraction; missingness trend over session |
+| Data availability | Recording and marker-defined trial coverage/retention implemented | Session-level trend analysis |
 | Artefact reduction | No block-specific evaluation | Held-out gaze dependence during eye-movement blocks; binocular change disagreement |
 | Calibration transfer | No calibration fitting or correction | Residual angle dependence when applying calibration-derived correction to videos |
-| Signal preservation | No event-aligned or cross-modal evaluation | Baseline-relative video-onset amplitude/latency; pupil–GSR association; changes during jaw/swallow control blocks |
-| Decodability | No ratings integration or decoder | Held-out arousal correlation and prediction error; residual eye-angle prediction performance |
+| Signal preservation | Response-error scoring API and synthetic-gap tests implemented; no trusted event responses or GSR comparison yet | Measured physiological preservation and cross-modal checks |
+| Decodability | Separate Ridge regression command joins trial ratings and evaluates participant-held-out and video-held-out folds | Joint unseen people/videos, emotion classification training, video-only baseline, residual eye-angle prediction |
 | Gap reconstruction | MAE/RMSE and reconstructed fraction implemented | Existing artificial-gap results; references may contain noise |
 
-MI and speed remain supplementary diagnostics: high raw–processed MI can
-preserve noise, while low speed can reward excessive smoothing. Neither proves
-artefact reduction or physiological preservation. Finite output samples include
-interpolated values and must not be equated with valid observed measurements.
+Speed remains a supplementary diagnostic: low speed can reward excessive
+smoothing and does not prove artefact reduction or physiological preservation.
+Finite output samples can still contain artefacts and must not be equated
+with independently validated physiological measurements.
 
-The next prerequisite is aligning event markers, task blocks, video IDs,
-ratings, and pupil/GSR signals. The loader currently reads annotations but the
-evaluation does not segment trials or use GSR. Eye timestamps are estimated
+The decoder aligns participant/day/start/end marker keys with video IDs and
+ratings. GSR comparison remains unimplemented. Eye timestamps are estimated
 from the record map, so temporal alignment must be checked before interpreting
 event-locked or cross-modal results. Comparing jaw activity during videos also
 requires independent annotations or an appropriate measured signal.
 
 The planned protocol should:
+
 - Fit correction on calibration data and evaluate on separate blocks/trials.
 - Specify whether a new participant's calibration is available at test time.
 - Evaluate unseen participants, unseen videos, and both unseen together as
   distinct conditions; fit preprocessing models and tuning only within the
   allowed training/calibration data.
 - Compare methods on identical held-out trials and report coverage and uncertainty.
-- Define a trial missingness rule before evaluation. A 20% cutoff is a candidate
-  protocol choice, not an implemented or universal threshold; keep observed
-  missingness separate from missingness after interpolation.
+- Validate the implemented 20% missing-observed-data trial cutoff for this
+  dataset. It is a configurable protocol choice, not a universal threshold;
+  interpolated values never count toward retained observed coverage.
 - Treat improved GSR agreement and unchanged jaw/swallow responses as hypotheses.
   Account for luminance when interpreting video-onset pupil responses.
 - Test whether correction improves results, without assuming that our method wins.
@@ -201,16 +282,22 @@ Consequently, zero eye-angle predictability alone is not a sufficient success cr
 
 ### Adding a metric or method
 
-- Add quality calculations to `pupillometry/evaluation/quality.py`.
-- Add reconstruction scores to `pupillometry/reconstruction.py`.
+- Add artefact metrics to `starting_notebooks/pupillometry/evaluation/artefact_reduction.py`.
+- Add response fidelity metrics to `evaluation/signal_preservation.py`, coverage
+  metrics to `evaluation/data_availability.py`, and prediction scores to
+  `evaluation/signal_decodability.py` (paths relative to the pupillometry package).
+- Add reconstruction scores to `starting_notebooks/pupillometry/evaluation/reconstruction.py`.
+- Recording discovery and annotation pairing share `data/discovery.py`.
 - For a separate evaluation table, call its calculation from
   `batch_jobs/execution.py::recording_tables` and register its columns in
   `batch_jobs/reporting.py::TABLE_COLUMNS`. Update metric metadata there too.
-- Add a cleaning method to `config.py::PIPELINES` and
-  `processing/pipeline.py::clean_eye`. Reconstruction currently compares two
-  explicitly named methods; extend `evaluate_reconstruction` if appropriate.
-- Keep model training and held-out evaluation in a separate workflow; the
-  current batch entry point evaluates continuous recordings without training.
+- Implement each new cleaning algorithm in its own `processing/` module and
+  call it through `clean_pupil(..., algorithm=fitted_model)`, described below.
+  Reconstruction evaluates linear interpolation separately; extend
+  `evaluation/reconstruction.py::evaluate_reconstruction` if appropriate.
+- Keep grouped model fitting in `batch_jobs/cross_validation.py` and the public
+  decoding command in `decoding.py`;
+  the preprocessing batch evaluates recordings without training.
 - Reuse external metric implementations where possible and add focused tests
   under `tests/`.
 
@@ -233,17 +320,95 @@ is per adjacent finite pair; Kret & Sjak-Shie use the maximum neighboring speed
 per sample. Our outlier percentage uses evaluated pairs as its denominator.
 The shared raw threshold, multiplier 6, and speed median/95th-percentile summaries
 are project choices. Our rejection percentage uses originally finite samples;
-it is not asserted to match PupEyes' denominator. These diagnostics and raw/processed
-MI are not validated accuracy scores or a standardized composite benchmark.
+it is not asserted to match PupEyes' denominator. These diagnostics are not
+validated accuracy scores or a standardized composite benchmark.
 
 Blink intervals are detected with `pymovements` 0.28.0. Non-finite and
 physically implausible pupil diameters are always flagged independently before
-the masking, short-gap interpolation, and low-pass variants are compared.
+the raw and masking variants are compared.
 
 Settings live in `config.py`; `data/` handles loading, `processing/` handles
 cleaning, `evaluation/` calculates diagnostics, and `batch_jobs/` provides
 execution, reporting, and CLI options. `batch.py` remains the entry point.
 Notebooks import directly from these implementation modules.
+The four evaluation modules follow the objectives: `artefact_reduction.py`,
+`signal_preservation.py`, `data_availability.py`, and `signal_decodability.py`.
+Synthetic-gap evaluation lives in `pupillometry/evaluation/reconstruction.py`.
+Each objective module cites its related papers and explains implementation
+differences. Gaze-correction papers motivate future evaluation; their methods
+are not implemented. Response scoring requires caller-supplied references;
+the decoding command generates held-out regression predictions.
+
+### Adding our algorithm
+
+`processing/pipeline.py` is the common processing entry point. A custom
+algorithm implements `transform(frame)` and receives the full DataFrame,
+including gaze and eye geometry. Fit it separately on permitted calibration
+or training data before calling:
+
+```python
+cleaned = clean_pupil(video_samples, "calibration", algorithm=fitted_model)
+```
+
+The transformer returns a DataFrame with the same index and `time_s`, both
+`pupildiameter_left`/`pupildiameter_right` columns, and boolean
+`left_flagged`, `right_flagged`, `left_interpolated`, `right_interpolated` masks.
+The dispatcher preserves input geometry, copies its input, and recalculates
+the mean pupil diameter. It never fits the supplied transformer.
+
+The current batch/CV commands still compare only `raw` and `mask_only`.
+Before adding a learned algorithm to automatic comparisons, wire its fitting
+and transformation into the calibration/training boundary of the workflow;
+adding its name to `PIPELINES` alone is insufficient and raises rather than
+silently using masking. Training-subject fits belong inside CV folds.
+Use of a held-out participant's own calibration block must be explicitly
+part of the evaluation protocol. Our correction algorithm is not implemented yet.
+
+### Cross-validated signal decodability
+
+From the repository root, with the same Python environment:
+
+```bash
+python -m starting_notebooks.pupillometry.decoding \
+  --data-dir ./sample \
+  --out-dir ./out/decoding \
+  --n-splits 5
+```
+
+The default labels file is `sample/labels_train.csv`; override with
+`--labels-path`. `--layer PREPROCESSED` selects that layer. All available
+CPUs are used for feature extraction; `--n-jobs 2` limits workers.
+Only emotion-video recordings are loaded. Missing eye streams are reported
+in `processing_errors.csv`; other failures raise.
+
+Trials join labels on participant, day, start marker, and end marker.
+Duplicate keys or missing keys for evaluated participants raise; labels from
+other participants are not used. Unmatched trials and missing ratings are
+recorded as exclusions. Both ratings must be available. Trials require complete
+eye-time coverage and at least 80% finite coverage in each eye in both pipelines;
+the same eligible trials are used for every comparison. Fixed per-eye features
+are mean, standard deviation, 10th/90th percentiles, and linear slope (mm/s).
+Features contain no video/participant IDs, ratings, or duration.
+
+Separate `GroupKFold` protocols hold out entire participants or entire videos.
+The fold count is the smaller of the requested count and available groups;
+each protocol requires at least two groups. This does not test participants
+and videos unseen simultaneously. Raw and masking use identical folds.
+Each training fold fits median feature imputation, standardization, and
+`Ridge(alpha=1)`. The comparison baseline predicts the training-fold mean rating.
+There is no hyperparameter search; future tuning requires inner grouped folds.
+
+Outputs are `decoding_features.csv` (including exclusions),
+`decoding_predictions.csv` (trial keys, fold, target, and held-out predictions),
+`decoding_scores.csv` (per-fold and pooled MAE, RMSE, Spearman correlation,
+delta MAE versus raw, and delta MAE versus the mean predictor),
+`processing_errors.csv`, and `decoding_metadata.json` (protocol/settings/versions).
+Pooled scores use all out-of-fold predictions; they are not averages of fold
+scores. Positive delta MAE means improvement. No emotion-classification model,
+video-only predictor, luminance correction, or uncertainty interval is fitted.
+These initial results quantify predictive utility and do not establish
+physiological correctness. Timeline estimation and source-boundary alignment
+remain limitations described above.
 
 ### Run without a notebook
 
@@ -252,7 +417,16 @@ From the repository root with the notebook environment activated:
 ```bash
 python -m starting_notebooks.pupillometry.batch \
   --data-dir ./sample \
-  --out-dir ./out/pupillometry_batch
+  --out-dir ./out/pupillometry_batch \
+  --continue-on-error
+```
+
+Add `--max-recordings 2 --n-jobs 2` for a smoke test. Without a recording
+limit, the command processes all recordings available in the selected local
+dataset layer. A HABS-style local run uses the root entry point:
+
+```bash
+habs run --data ./sample --out ./out/habs
 ```
 
 Replace `./sample` with a dataset root containing `CURATED/` or
@@ -261,13 +435,23 @@ Pupil loading requires `EffectiveSamplingFrequency` and per-channel BDF export
 provenance; missing metadata raises an error rather than guessing sample counts.
 Add `--layer PREPROCESSED`, `--participants P002 P004`, or
 `--max-recordings 5` to select data. Joblib processes recordings in parallel
-using eight workers by default. Use `--n-jobs -1` for all available CPUs or
-`--n-jobs 1` to run sequentially. More workers require more memory.
+using all available CPUs by default. Use `--n-jobs 1` to run sequentially or
+another positive value to limit workers. More workers require more memory.
 
-The outputs are `recordings.csv`, `quality_by_recording_eye.csv`,
-`raw_processed_mutual_information.csv`, `reconstruction_errors.csv`,
-`processing_errors.csv`, and
-`run_metadata.json`. The notebook also saves plots.
+The batch writes five CSV files and one metadata file:
+
+| File | Contents |
+| --- | --- |
+| `recordings.csv` | Recording inventory, sampling rates, and padding details |
+| `quality_by_recording_eye.csv` | Per-pipeline/eye artefact and coverage metrics, including trial-retention summaries |
+| `quality_by_trial_eye.csv` | Marker-defined block/trial boundaries, coverage, and retention per eye |
+| `reconstruction_errors.csv` | Artificial-gap linear-interpolation MAE/RMSE, scored coverage, and status |
+| `processing_errors.csv` | Explicitly skipped recordings without oculometry |
+| `run_metadata.json` | Settings, seed, protocol descriptions, workers, Python and package versions |
+
+The batch saves summary metrics rather than cleaned sample time series.
+The notebook provides coverage/roughness exploration and optional plots; use
+the batch command for the complete set of automatic evaluation tables.
 
 ### Artificial-gap reconstruction evaluation
 
@@ -275,8 +459,9 @@ Every batch automatically writes `reconstruction_errors.csv`, locally and on HAB
 For each recording and eye, the default protocol hides up to 20 nonoverlapping
 gaps per duration (50, 100, 200 ms) within finite, unflagged regions whose
 adjacent speeds pass the raw MAD diagnostic. Each gap retains observed brackets.
-The same gaps are used for short linear interpolation and interpolation plus
-low-pass filtering. Predictions receive the damaged signal, not the hidden values.
+Linear interpolation is evaluated only in this synthetic-gap test; it is not
+a pipeline baseline. Predictions receive the damaged signal, not the hidden values.
+The output identifies this test with `method=linear_interpolation`.
 Scikit-learn computes MAE and RMSE in mm on reconstructed hidden samples only.
 Rows report hidden/scored sample counts, gap counts, reconstructed fraction,
 and status; unfilled gaps are not silently treated as zero error.
@@ -290,36 +475,26 @@ papers: held-out observations may still contain noise and do not establish true
 reconstruction accuracy during real blinks. HABS jobs include reconstruction evaluation
 automatically through the same `run_batch` entry point.
 
-MI defaults use 0.05, 0.1, and 0.2 mm bins, sample pairs approximately every
-0.2 s, and at most 5,000 pairs. Options include
-`--signal-mi-bin-widths-mm 0.1`, `--signal-mi-spacing-s 0.2`,
-`--signal-mi-max-pairs 5000`, and `--signal-mi-max-surrogates 19`.
 Use `--continue-on-error` to log and skip recordings without an eye stream.
 Unexpected errors always raise. The CLI exits 1 when recordings were skipped;
 a run with no processed recordings writes diagnostics and then raises, including
 through the HABS entry point. Use `--help` for all options.
 
-Low-pass runs with at most nine finite samples cannot be filtered using the
-configured padding: they emit a warning and are counted in
-`unfiltered_finite_samples`, with `filtering_status=skipped_short_runs`.
-Other statuses are `applied`, `no_finite_samples`, and `not_requested`.
-MI with insufficient data for shifted controls keeps its MI estimate but reports
-`status=no_surrogate_shifts` and `n_surrogates=0`.
 
 Direct Python imports:
 
 ```python
-from starting_notebooks.pupillometry.config import PupilConfig, SignalInformationConfig
+from starting_notebooks.pupillometry.config import PupilConfig
+from starting_notebooks.pupillometry.data.discovery import discover_recordings, recording_trials
 from starting_notebooks.pupillometry.data.loader import load_pupil_recording
 from starting_notebooks.pupillometry.processing.pipeline import clean_pupil
-from starting_notebooks.pupillometry.evaluation.quality import quality_summary
-from starting_notebooks.pupillometry.evaluation.information import raw_processed_information
+from starting_notebooks.pupillometry.evaluation.artefact_reduction import quality_summary
 from starting_notebooks.pupillometry.batch import run_batch
 ```
 
 ## Real-time-style decoding from a recording
 
-[`notebooks/real-time_decoding.ipynb`](notebooks/real-time_decoding.ipynb)
+[`real-time_decoding.ipynb`](starting_notebooks/notebooks/real-time_decoding.ipynb)
 trains a subject-specific EEG classifier to distinguish video-viewing
 periods from rating periods. It uses event markers to label the periods,
 trains on earlier cycles, evaluates on later cycles, and replays the
@@ -354,7 +529,7 @@ hf download HABSteam/multimodal-eeg-emotion \
 This places both files in `sample/PREPROCESSED/P001/`, where the
 notebook expects them. Alternatively, change `BDF` in the notebook to
 the downloaded file’s path, keeping its `.record_map` sidecar next to
-it. See the [main README](../README.md) for other download options.
+it.
 
 The notebook loads the full recording into memory and may require
 substantial RAM. Its optional final cell replays one minute of data at
@@ -370,7 +545,7 @@ The dataset includes three relevant tables:
 
 The latter two are part of the dataset, not this folder. Download them
 with `--include "*.csv"` or read them from `/data` inside a job. See
-[`DATASET.md`](../DATASET.md) for dataset details.
+[`DATASET.md`](DATASET.md) for dataset details.
 
 ## Reuse the BDF loader in a job
 

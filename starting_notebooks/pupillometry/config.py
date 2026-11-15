@@ -1,9 +1,9 @@
-"""Settings for pupil preprocessing and raw/processed mutual information."""
+"""Settings for pupil preprocessing and reconstruction evaluation."""
 
 from dataclasses import asdict as config_dict, dataclass
 
 
-PIPELINES = ("raw", "mask_only", "short_linear", "short_linear_lowpass")
+PIPELINES = ("raw", "mask_only")
 EYES = ("left", "right")
 
 
@@ -18,40 +18,16 @@ class PupilConfig:
     blink_merge_gap_s: float = 0.005
     mask_margin_s: float = 0.02
     max_gap_s: float = 0.25
-    lowpass_hz: float = 4.0
     speed_mad_multiplier: float = 6.0  # Exploratory diagnostic, not a rejection rule.
+    max_trial_missing_fraction: float = 0.2  # Protocol choice, not a universal cutoff.
 
     def __post_init__(self):
         from math import isfinite
 
         if not isfinite(self.speed_mad_multiplier) or self.speed_mad_multiplier <= 0:
             raise ValueError("Speed MAD multiplier must be finite and positive")
-
-
-@dataclass(frozen=True)
-class SignalInformationConfig:
-    """Fixed resolution and sampling settings for raw/processed diameter MI."""
-    bin_widths_mm: tuple[float, ...] = (0.05, 0.1, 0.2)
-    sample_spacing_s: float = 0.2
-    max_pairs: int = 5000
-    min_pairs: int = 50
-    min_shift_s: float = 2.0
-    max_surrogates: int = 19
-    seed: int = 42
-
-    def __post_init__(self):
-        from math import isfinite
-
-        if not self.bin_widths_mm or any(not isfinite(w) or w <= 0 for w in self.bin_widths_mm):
-            raise ValueError("Bin widths must be finite and positive")
-        if len(set(self.bin_widths_mm)) != len(self.bin_widths_mm):
-            raise ValueError("Bin widths must be distinct")
-        if not isfinite(self.sample_spacing_s) or self.sample_spacing_s <= 0:
-            raise ValueError("Sample spacing must be finite and positive")
-        if not 2 <= self.min_pairs <= self.max_pairs:
-            raise ValueError("Require 2 <= min_pairs <= max_pairs")
-        if not isfinite(self.min_shift_s) or self.min_shift_s <= 0 or self.max_surrogates < 1:
-            raise ValueError("Shift interval and surrogate count must be positive")
+        if not 0 <= self.max_trial_missing_fraction <= 1:
+            raise ValueError("Trial missing fraction must be between zero and one")
 
 
 @dataclass(frozen=True)

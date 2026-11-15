@@ -4,10 +4,10 @@ from joblib import Parallel, delayed, parallel_config
 import pandas as pd
 
 from ..config import ReconstructionConfig, PIPELINES
-from ..reconstruction import evaluate_reconstruction
-from ..evaluation.quality import quality_summary
-from ..evaluation.information import raw_processed_information
-from ..data.discovery import discover_recordings
+from ..evaluation.reconstruction import evaluate_reconstruction
+from ..evaluation.artefact_reduction import quality_summary
+from ..evaluation.data_availability import trial_quality
+from ..data.discovery import discover_recordings, recording_trials
 from ..data.loader import load_pupil_recording
 from ..data.metadata import MissingOculometryError
 from ..processing.pipeline import clean_pupil
@@ -30,12 +30,14 @@ def select_recordings(data_dir, layer, participants, max_recordings):
     return paths
 
 
-def recording_tables(path, config, signal_config, reconstruction_config=ReconstructionConfig()):
+def recording_tables(path, config, reconstruction_config=ReconstructionConfig()):
     rec = load_pupil_recording(path)
-    quality = []
+    quality, trial_rows = [], []
+    trials = recording_trials(rec.events)
     for pipeline in PIPELINES:
         cleaned = clean_pupil(rec.samples, pipeline, config)
         quality.extend(quality_summary(rec, cleaned, pipeline, config))
+        trial_rows.append(trial_quality(rec, cleaned, pipeline, trials, config))
     inventory = {"participant": rec.participant, "day": rec.day, "task": rec.task,
                  "samples": len(rec.samples), "duration_s": rec.info["end_s"],
                  "effective_rate_hz": rec.info["effective_rate_hz"],
@@ -44,16 +46,16 @@ def recording_tables(path, config, signal_config, reconstruction_config=Reconstr
                  "export_padding_removed_per_channel": rec.channels.export_padding_removed.max(),
                  "events": len(rec.events), "recording": path.stem}
     tables = {"recordings": pd.DataFrame([inventory]),
-            "quality_by_recording_eye": pd.DataFrame(quality),
-            "raw_processed_mutual_information": raw_processed_information(rec, config, signal_config)}
+            "quality_by_recording_eye": pd.DataFrame(quality)}
     tables["reconstruction_errors"] = evaluate_reconstruction(rec, config, reconstruction_config)
+    tables["quality_by_trial_eye"] = pd.concat(trial_rows, ignore_index=True)
     return tables
 
 
-def process_recording(path, data_dir, config, signal_config, continue_on_error, reconstruction_config):
+def process_recording(path, data_dir, config, continue_on_error, reconstruction_config):
     print(f"Processing {path.relative_to(data_dir)}", flush=True)
     try:
-        return recording_tables(path, config, signal_config, reconstruction_config), None
+        return recording_tables(path, config, reconstruction_config), None
     except MissingOculometryError as exc:
         if not continue_on_error:
             raise
@@ -62,12 +64,12 @@ def process_recording(path, data_dir, config, signal_config, continue_on_error, 
                       "error_type": type(exc).__name__, "message": str(exc)}
 
 
-def collect_recordings(paths, data_dir, config, signal_config, continue_on_error=True,
-                       n_jobs=8, reconstruction_config=ReconstructionConfig()):
+def collect_recordings(paths, data_dir, config, continue_on_error=True,
+                       n_jobs=-1, reconstruction_config=ReconstructionConfig()):
     tables, errors = {name: [] for name in TABLE_COLUMNS}, []
     with parallel_config(backend="loky", inner_max_num_threads=1):
         results = Parallel(n_jobs=n_jobs, return_as="generator", batch_size=1)(
-            delayed(process_recording)(p, data_dir, config, signal_config, continue_on_error, reconstruction_config)
+            delayed(process_recording)(p, data_dir, config, continue_on_error, reconstruction_config)
             for p in paths)
         for result, error in results:
             if error:

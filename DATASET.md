@@ -14,7 +14,7 @@ def process(data_dir: Path, out_dir: Path) -> None:
 
 The example loader is part of the repository at
 [`starting_notebooks/bdf_loader.py`](starting_notebooks/bdf_loader.py). See the 
-[notebook guide](starting_notebooks/README.md) for usage. To reuse it in a
+[notebook guide](README.md#explore-a-bdf-recording) for usage. To reuse it in a
 submitted job, make the module available to your code and check its dependencies
 (`mne`, `numpy`, `pandas`, and `pyedflib`) are in the root `requirements.txt`.
 

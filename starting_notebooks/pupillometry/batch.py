@@ -1,17 +1,17 @@
-"""Run raw/processed MI, sample coverage, and signal roughness in batches."""
+"""Run pupil coverage, artefact diagnostics, and reconstruction evaluation."""
 
 from pathlib import Path
 from joblib import effective_n_jobs
 
 from .batch_jobs.execution import collect_recordings, select_recordings
 from .batch_jobs.reporting import assemble_tables, batch_metadata, write_results
-from .config import ReconstructionConfig, PupilConfig, SignalInformationConfig, config_dict
+from .config import ReconstructionConfig, PupilConfig, config_dict
 from .batch_jobs.cli import main
 
 
 def run_batch(data_dir, out_dir, *, layer="CURATED", participants=None,
               max_recordings=None, config=PupilConfig(), continue_on_error=False,
-              signal_information_config=SignalInformationConfig(), n_jobs=8, reconstruction_config=ReconstructionConfig()):
+              n_jobs=-1, reconstruction_config=ReconstructionConfig()):
     """Evaluate recordings without labels, feature extraction, or model training."""
     data_dir, out_dir = Path(data_dir).resolve(), Path(out_dir).resolve()
     paths = select_recordings(data_dir, layer, participants, max_recordings)
@@ -20,9 +20,9 @@ def run_batch(data_dir, out_dir, *, layer="CURATED", participants=None,
     workers = min(len(paths), effective_n_jobs(n_jobs))
     print(f"Found {len(paths)} {layer} recordings; using {workers} workers.", flush=True)
     collected, errors = collect_recordings(
-        paths, data_dir, config, signal_information_config, continue_on_error, workers, reconstruction_config)
+        paths, data_dir, config, continue_on_error, workers, reconstruction_config)
     tables = assemble_tables(collected, errors)
-    metadata = batch_metadata(paths, data_dir, tables, config, signal_information_config, layer)
+    metadata = batch_metadata(paths, data_dir, tables, config, layer)
     metadata["workers"] = workers
     metadata["reconstruction_config"] = config_dict(reconstruction_config)
     metadata["metrics"].extend(["reconstruction_mae_mm", "reconstruction_rmse_mm"])

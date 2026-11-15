@@ -21,29 +21,36 @@ TABLE_COLUMNS = {
         "input_missing_pct", "output_missing_pct", "rejected_observed_pct",
         "interpolated_pct", "p95_abs_speed_mm_s", "speed_outlier_threshold_mm_s",
         "speed_outlier_pct",
-        "unfiltered_finite_samples", "filtering_status",
-    ],
-    "raw_processed_mutual_information": [
-        "participant", "recording", "task", "eye", "pipeline", "bin_width_mm",
-        "candidate_samples", "available_common_pairs", "n_pairs",
-        "common_pair_fraction", "sample_spacing_s", "pipeline_finite_fraction",
-        "mi_bits", "status", "surrogate_mean_bits", "surrogate_q025_bits",
-        "surrogate_q975_bits", "n_surrogates", "constant_raw",
+        "retained_observed_coverage_pct", "observed_retention_pct", "final_available_coverage_pct",
+        "residual_discontinuities", "residual_discontinuity_rate_per_min", "evaluated_pair_duration_s",
+        "retained_trials_pct", "evaluated_trials",
     ],
     "reconstruction_errors": [
-        "recording", "participant", "task", "eye", "pipeline", "gap_duration_s",
+        "recording", "participant", "task", "eye", "method", "gap_duration_s",
         "gaps", "seed", "median_bracket_duration_s", "hidden_samples", "scored_samples",
         "reconstructed_fraction", "mae_mm", "rmse_mm", "status",
+    ],
+    "quality_by_trial_eye": [
+        "recording", "participant", "pipeline", "eye", "trial", "start_marker", "block",
+        "start_s", "end_s", "samples", "retained_observed_coverage_pct", "observed_retention_pct",
+        "final_available_coverage_pct", "input_missing_pct", "interpolated_pct",
+        "rejected_observed_pct", "retained_trial", "status",
     ],
 }
 
 
 def assemble_tables(collected, errors):
     tables = {
-        name: (pd.concat(collected[name], ignore_index=True)
+        name: (pd.concat(collected[name], ignore_index=True).reindex(columns=columns)
                if collected[name] else pd.DataFrame(columns=columns))
         for name, columns in TABLE_COLUMNS.items()
     }
+    trials = tables["quality_by_trial_eye"]
+    summary = trials.groupby(["recording", "pipeline", "eye"])["retained_trial"].agg(["mean", "count"])
+    summary = summary.rename(columns={"mean": "retained_trials_pct", "count": "evaluated_trials"})
+    summary["retained_trials_pct"] *= 100
+    quality = tables["quality_by_recording_eye"].drop(columns=["retained_trials_pct", "evaluated_trials"])
+    tables["quality_by_recording_eye"] = quality.merge(summary, on=["recording", "pipeline", "eye"], how="left")
     tables["processing_errors"] = pd.DataFrame(errors, columns=["recording", "error_type", "message"])
     return tables
 
@@ -67,12 +74,17 @@ def write_results(tables, out_dir, metadata):
     return metadata
 
 
-def batch_metadata(paths, data_dir, tables, config, signal_config, layer):
+def batch_metadata(paths, data_dir, tables, config, layer):
     return {"layer": layer, "data_dir": str(data_dir), "config": asdict(config),
-            "signal_information_config": asdict(signal_config),
-            "metrics": ["raw_processed_mi_bits", "sample_coverage", "median_abs_speed_mm_s",
+            "metrics": ["sample_coverage", "median_abs_speed_mm_s",
                         "missing_pct", "rejected_observed_pct", "interpolated_pct",
                         "p95_abs_speed_mm_s", "speed_outlier_pct"],
+            "additional_metrics": ["residual_discontinuity_rate_per_min", "retained_observed_coverage_pct",
+                                   "final_available_coverage_pct", "retained_trial"],
+            "jump_rate_protocol": "above raw median+multiplier*MAD; episodes per finite-pair minute",
+            "trial_protocol": "paired markers.csv annotations; retained observed coverage; complete eye interval",
+            "reference_response_evaluation": "not run: requires trusted baseline-corrected reference responses",
+            "decoding_evaluation": "not run: requires aligned held-out predictions",
             "requested_recordings": [str(p.relative_to(data_dir)) for p in paths],
             "processed_recordings": len(tables["recordings"]),
             "failed_recordings": len(tables["processing_errors"])}

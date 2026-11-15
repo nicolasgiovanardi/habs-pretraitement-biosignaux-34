@@ -1,6 +1,7 @@
 """Find recordings and pair marker-defined trial boundaries."""
 
 from pathlib import Path
+import warnings
 import pandas as pd
 
 
@@ -11,30 +12,41 @@ def discover_recordings(data_dir, layer="CURATED"):
     return sorted(Path(data_dir).glob(f"{layer}/P*/P*_task-*_multimodal.bdf"))
 
 
-def recording_trials(events):
-    """Pair known start/end annotations using the repository's marker lookup."""
+def trial_boundary(marker, start, end, status, lookup):
+    spec = lookup[marker]
+    return {"start_marker": marker, "end_marker": int(spec["End Marker"]),
+            "block": spec["Emotion or task"], "start_s": start, "end_s": end,
+            "marker_status": status}
+
+
+def recording_trials(events, recording):
+    """Pair known markers; retain incomplete trials with missing boundaries."""
     lookup = pd.read_csv(Path(__file__).resolve().parents[2] / "markers.csv")
     starts = {int(row["Start Marker"]): row for _, row in lookup.iterrows()}
     ends = {int(row["End Marker"]): int(row["Start Marker"]) for _, row in lookup.iterrows()}
-    pending, rows = {}, []
+    pending, rows = None, []
     for event in events.sort_values("time_s").itertuples():
         if pd.isna(event.code):
             continue
         code = event.code
         if code in starts:
-            if pending:
-                raise ValueError("Overlapping or unclosed trial markers")
-            pending[code] = event.time_s
+            if pending is not None:
+                rows.append(trial_boundary(*pending, float("nan"), "missing_end", starts))
+            pending = (code, event.time_s)
         elif code in ends:
             start_code = ends[code]
-            if start_code not in pending:
-                raise ValueError(f"Trial end marker {code} has no matching start")
-            start = pending.pop(start_code)
-            if event.time_s <= start:
-                raise ValueError("Trial end must follow its start")
-            rows.append({"trial": len(rows) + 1, "start_marker": start_code,
-                         "block": starts[start_code]["Emotion or task"],
-                         "start_s": start, "end_s": event.time_s})
-    if pending:
-        raise ValueError("Trial start marker has no matching end")
+            if pending is None or pending[0] != start_code:
+                rows.append(trial_boundary(start_code, float("nan"), event.time_s, "missing_start", starts))
+                continue
+            status = "ok" if event.time_s > pending[1] else "nonpositive_duration"
+            rows.append(trial_boundary(start_code, pending[1], event.time_s, status, starts))
+            pending = None
+    if pending is not None:
+        rows.append(trial_boundary(*pending, float("nan"), "missing_end", starts))
+    for number, row in enumerate(rows, 1):
+        row["trial"] = number
+        if row["marker_status"] != "ok":
+            warnings.warn(f"{recording}: marker {row['start_marker']}/{row['end_marker']} "
+                          f"at {row['start_s']}–{row['end_s']} s: {row['marker_status']}",
+                          RuntimeWarning, stacklevel=2)
     return rows

@@ -32,7 +32,7 @@ TABLE_COLUMNS = {
     ],
     "quality_by_trial_eye": [
         "recording", "participant", "pipeline", "eye", "trial", "start_marker", "block",
-        "start_s", "end_s", "samples", "retained_observed_coverage_pct", "observed_retention_pct",
+        "start_s", "end_s", "marker_status", "end_marker", "samples", "retained_observed_coverage_pct", "observed_retention_pct",
         "final_available_coverage_pct", "input_missing_pct", "interpolated_pct",
         "rejected_observed_pct", "retained_trial", "status",
     ],
@@ -83,6 +83,8 @@ def batch_metadata(paths, data_dir, tables, config, layer):
                                    "final_available_coverage_pct", "retained_trial"],
             "jump_rate_protocol": "above raw median+multiplier*MAD; episodes per finite-pair minute",
             "trial_protocol": "paired markers.csv annotations; retained observed coverage; complete eye interval",
+            "incomplete_marker_trials": len(tables["quality_by_trial_eye"].loc[
+                lambda t: t.marker_status.ne("ok"), ["recording", "trial"]].drop_duplicates()),
             "reference_response_evaluation": "not run: requires trusted baseline-corrected reference responses",
             "decoding_evaluation": "not run: requires aligned held-out predictions",
             "requested_recordings": [str(p.relative_to(data_dir)) for p in paths],

@@ -14,7 +14,7 @@ KEYS = ["participant", "day", "start_marker", "end_marker"]
 
 def pupil_features(path, config=PupilConfig()):
     rec = load_pupil_recording(path)
-    trials = recording_trials(rec.events)
+    trials = recording_trials(rec.events, path)
     t = rec.samples.time_s.to_numpy()
     rows = []
     for pipeline in PIPELINES:
@@ -23,8 +23,8 @@ def pupil_features(path, config=PupilConfig()):
             inside = (t >= trial["start_s"]) & (t < trial["end_s"])
             complete = t[0] <= trial["start_s"] and t[-1] + np.median(np.diff(t)) >= trial["end_s"]
             row = {"recording": path.stem, "participant": rec.participant, "day": rec.day,
-                   "pipeline": pipeline, **trial, "end_marker": trial["start_marker"] + 1,
-                   "complete": bool(complete), "coverage": 1.0}
+                   "pipeline": pipeline, **trial,
+                   "complete": bool(complete and trial["marker_status"] == "ok"), "coverage": 1.0}
             for eye in EYES:
                 x = frame[f"pupildiameter_{eye}"].to_numpy()[inside]
                 finite = np.isfinite(x)
@@ -50,7 +50,7 @@ def align_labels(features, labels, config=PupilConfig()):
     if labels[KEYS + ["video"]].isna().any().any() or labels.duplicated(KEYS).any():
         raise ValueError("Labels require unique, populated participant/day/start/end/video keys")
     data = features.merge(labels, on=KEYS, how="left", validate="many_to_one", indicator=True)
-    if data.duplicated(KEYS + ["pipeline"]).any():
+    if data[data.marker_status.eq("ok")].duplicated(KEYS + ["pipeline"]).any():
         raise ValueError("Multiple recording trials match the same label key and pipeline")
     data["exclusion"] = ""
     data.loc[data._merge != "both", "exclusion"] = "no_matching_label"
@@ -58,6 +58,7 @@ def align_labels(features, labels, config=PupilConfig()):
              "exclusion"] = "incomplete_or_low_coverage"
     missing = ~np.isfinite(data[["rating_arousal", "rating_valence"]].to_numpy(dtype=float)).all(axis=1)
     data.loc[(data._merge == "both") & missing, "exclusion"] = "missing_rating"
+    data.loc[data.marker_status.ne("ok"), "exclusion"] = data.marker_status
     counts = data.groupby(KEYS).pipeline.transform("nunique")
     bad = data.groupby(KEYS).exclusion.transform(lambda s: s.ne("").any()) | (counts != len(PIPELINES))
     data.loc[bad & data.exclusion.eq(""), "exclusion"] = "excluded_in_other_pipeline"

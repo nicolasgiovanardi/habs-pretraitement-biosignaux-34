@@ -33,7 +33,7 @@ def select_recordings(data_dir, layer, participants, max_recordings):
 def recording_tables(path, config, reconstruction_config=ReconstructionConfig()):
     rec = load_pupil_recording(path)
     quality, trial_rows = [], []
-    trials = recording_trials(rec.events)
+    trials = recording_trials(rec.events, path)
     for pipeline in PIPELINES:
         cleaned = clean_pupil(rec.samples, pipeline, config)
         quality.extend(quality_summary(rec, cleaned, pipeline, config))
@@ -62,6 +62,9 @@ def process_recording(path, data_dir, config, continue_on_error, reconstruction_
         print(f"  Skipped: {type(exc).__name__}: {exc}", flush=True)
         return None, {"recording": str(path.relative_to(data_dir)),
                       "error_type": type(exc).__name__, "message": str(exc)}
+    except Exception as exc:
+        exc.add_note(f"Recording: {path}")
+        raise
 
 
 def collect_recordings(paths, data_dir, config, continue_on_error=True,

@@ -190,8 +190,16 @@ Each batch now reports these project-defined objective measures:
 | Signal preservation | Existing `reconstruction_errors.csv`: RMSE, MAE, reconstructed fraction | Synthetic-gap tests use observed references that may retain noise; these do not establish preservation of true physiological responses. |
 
 Trial boundaries come from paired start/end annotations in `markers.csv`.
-Unknown markers are ignored; malformed recognized pairs raise. Trial intervals
-are half-open. Missingness after interpolation cannot qualify a trial for
+Unknown markers are ignored. Recognized incomplete pairs remain in the trial
+table with `marker_status=missing_start` or `missing_end`; missing boundary times
+stay empty. Nonpositive intervals have `marker_status=nonpositive_duration`.
+Each issue emits a warning with recording path, marker codes, and available
+times. An unclosed start before a new start is reported as missing its end;
+no end time is invented. Valid later trials continue processing.
+Incomplete trials count as not retained and are excluded from decoding;
+recording-level metrics and reconstruction still run. Unexpected errors raise
+with recording-path context. Trial intervals are half-open.
+Missingness after interpolation cannot qualify a trial for
 observed-data retention. `PupilConfig(max_trial_missing_fraction=0.2)`
 controls the default protocol cutoff; it is not a universal literature threshold.
 The table retains trial order and onset/end time for subsequent session-trend analysis.
@@ -384,7 +392,8 @@ in `processing_errors.csv`; other failures raise.
 Trials join labels on participant, day, start marker, and end marker.
 Duplicate keys or missing keys for evaluated participants raise; labels from
 other participants are not used. Unmatched trials and missing ratings are
-recorded as exclusions. Both ratings must be available. Trials require complete
+recorded as exclusions. Incomplete marker pairs are also recorded as exclusions
+using their marker status. Both ratings must be available. Trials require complete
 eye-time coverage and at least 80% finite coverage in each eye in both pipelines;
 the same eligible trials are used for every comparison. Fixed per-eye features
 are mean, standard deviation, 10th/90th percentiles, and linear slope (mm/s).

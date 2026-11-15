@@ -38,6 +38,7 @@ def trial_quality(recording, cleaned, pipeline, trials, config=PupilConfig()):
     rows = []
     t = recording.samples.time_s.to_numpy()
     for trial in trials:
+        marker_ok = trial["marker_status"] == "ok"
         inside = (t >= trial["start_s"]) & (t < trial["end_s"])
         complete = t[0] <= trial["start_s"] and t[-1] + np.median(np.diff(t)) >= trial["end_s"]
         for eye in EYES:
@@ -55,6 +56,7 @@ def trial_quality(recording, cleaned, pipeline, trials, config=PupilConfig()):
                                                    / np.isfinite(raw).sum()
                                                    if pipeline != "raw" and np.isfinite(raw).any() else
                                                    0.0 if np.isfinite(raw).any() else np.nan),
-                         "retained_trial": bool(complete and coverage >= 100 * (1 - config.max_trial_missing_fraction)),
-                         "status": "ok" if complete and len(raw) else "incomplete_eye_coverage"})
+                         "retained_trial": bool(marker_ok and complete and coverage >= 100 * (1 - config.max_trial_missing_fraction)),
+                         "status": (trial["marker_status"] if not marker_ok else
+                                    "ok" if complete and len(raw) else "incomplete_eye_coverage")})
     return pd.DataFrame(rows)

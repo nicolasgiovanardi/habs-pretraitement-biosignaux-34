@@ -578,3 +578,7 @@ Times returned by the loader are relative to the start of the BDF. The
 loader reads the full recording into memory, so long recordings can
 require substantial RAM. This is exploratory analysis code, not a
 validated or production-ready preprocessing pipeline.
+
+## Pupil cleaning comparison
+
+To run it on HABS, set `RUN = "pupil_checks"` at the top of `process.py` (default is `"batch"`), push to main, then Actions → HABS → Run workflow. Results and plots: [pupil_checks/results_run9/RESULTS.md](pupil_checks/results_run9/RESULTS.md)

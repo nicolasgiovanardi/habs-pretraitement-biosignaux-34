@@ -8,7 +8,7 @@ RUN chooses what the HABS job does:
 
 from pathlib import Path
 
-RUN = "pupil_checks"
+RUN = "batch"
 
 # None processes everyone; use an integer for a smoke run.
 MAX_RECORDINGS = None

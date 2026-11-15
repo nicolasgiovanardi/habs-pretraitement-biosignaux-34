@@ -39,7 +39,7 @@ starting_notebooks/
 │   ├── config.py
 │   ├── batch.py
 │   ├── decoding.py      # grouped pupil-rating cross-validation entry point
-│   ├── data/           # discovery.py, loader.py, metadata.py, features.py
+│   ├── data/           # discovery.py, loader.py, metadata.py, features.py, session.py
 │   ├── processing/     # masking.py, robust.py, gaps.py, pipeline.py
 │   ├── evaluation/     # four objective modules + reconstruction.py
 │   └── batch_jobs/     # execution.py, reporting.py, cli.py, cross_validation.py
@@ -193,8 +193,20 @@ Trial boundaries come from paired start/end annotations in `markers.csv`.
 Unknown markers are ignored. Recognized incomplete pairs remain in the trial
 table with `marker_status=missing_start` or `missing_end`; missing boundary times
 stay empty. Nonpositive intervals have `marker_status=nonpositive_duration`.
-Each issue emits a warning with recording path, marker codes, and available
-times. An unclosed start before a new start is reported as missing its end;
+Each unexplained issue emits a warning with recording path, marker codes, and
+available times. If the matching day metadata is present, `data/session.py`
+checks the event's canonical onset/duration against `source_start_s` and
+`source_end_s`, using metadata/source time origins for alignment. When the
+expected event end exceeds the actual exported segment, its status is
+`truncated_by_export`, logged as an informational message. The CSV records
+`expected_end_s`, `source_segment_end_s`, and `boundary_source` while leaving
+the missing measured `end_s` empty. Protocol duration is not a measured end
+marker, so a duration alone never makes the trial complete. Requested bounds
+are never substituted. Without session metadata, the original missing-marker
+status remains visible. Keep `Pxxx_day-N_metadata.json` beside the BDF to
+enable this classification.
+
+An unclosed start before a new start is reported as missing its end;
 no end time is invented. Valid later trials continue processing.
 Incomplete trials count as not retained and are excluded from decoding;
 recording-level metrics and reconstruction still run. Unexpected errors raise

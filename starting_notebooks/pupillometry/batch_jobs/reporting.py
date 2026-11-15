@@ -35,6 +35,7 @@ TABLE_COLUMNS = {
         "start_s", "end_s", "marker_status", "end_marker", "samples", "retained_observed_coverage_pct", "observed_retention_pct",
         "final_available_coverage_pct", "input_missing_pct", "interpolated_pct",
         "rejected_observed_pct", "retained_trial", "status",
+        "expected_end_s", "source_segment_end_s", "boundary_source",
     ],
 }
 
@@ -85,6 +86,8 @@ def batch_metadata(paths, data_dir, tables, config, layer):
             "trial_protocol": "paired markers.csv annotations; retained observed coverage; complete eye interval",
             "incomplete_marker_trials": len(tables["quality_by_trial_eye"].loc[
                 lambda t: t.marker_status.ne("ok"), ["recording", "trial"]].drop_duplicates()),
+            "export_truncated_trials": len(tables["quality_by_trial_eye"].loc[
+                lambda t: t.marker_status.eq("truncated_by_export"), ["recording", "trial"]].drop_duplicates()),
             "reference_response_evaluation": "not run: requires trusted baseline-corrected reference responses",
             "decoding_evaluation": "not run: requires aligned held-out predictions",
             "requested_recordings": [str(p.relative_to(data_dir)) for p in paths],

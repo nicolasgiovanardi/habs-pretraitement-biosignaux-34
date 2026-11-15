@@ -3,6 +3,7 @@
 from pathlib import Path
 import warnings
 import pandas as pd
+from .session import explain_incomplete_trials
 
 
 def discover_recordings(data_dir, layer="CURATED"):
@@ -43,10 +44,14 @@ def recording_trials(events, recording):
             pending = None
     if pending is not None:
         rows.append(trial_boundary(*pending, float("nan"), "missing_end", starts))
+    rows = explain_incomplete_trials(rows, recording)
     for number, row in enumerate(rows, 1):
         row["trial"] = number
         if row["marker_status"] != "ok":
-            warnings.warn(f"{recording}: marker {row['start_marker']}/{row['end_marker']} "
-                          f"at {row['start_s']}–{row['end_s']} s: {row['marker_status']}",
-                          RuntimeWarning, stacklevel=2)
+            message = (f"{recording}: marker {row['start_marker']}/{row['end_marker']} "
+                       f"at {row['start_s']}–{row['end_s']} s: {row['marker_status']}")
+            if row["marker_status"] == "truncated_by_export":
+                print(message, flush=True)
+            else:
+                warnings.warn(message, RuntimeWarning, stacklevel=2)
     return rows

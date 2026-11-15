@@ -8,11 +8,11 @@ RUN chooses what the HABS job does:
 
 from pathlib import Path
 
-RUN = "batch"
+RUN = "pupil_checks"
 
 # None processes everyone; use an integer for a smoke run.
 MAX_RECORDINGS = None
-MAX_PARTICIPANTS = None
+MAX_PARTICIPANTS = 20
 
 
 def process(data_dir: Path, out_dir: Path) -> None:

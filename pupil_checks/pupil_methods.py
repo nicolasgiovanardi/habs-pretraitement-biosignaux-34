@@ -8,6 +8,8 @@ analyse_participant(pid, folder, labels) returns:
 
 Methods (all learn on day 1 and are tested on day 2, or first half -> second half):
   raw, standard, gaze_linear, ours_U, ours_U_down, ours_full
+No training day needed (correction learned from everyone else, tested on the same held-out part):
+  shared_U, shared_U_down
 """
 import warnings
 import numpy as np
@@ -26,7 +28,7 @@ AXL, AXR = "opticalaxisz_lef", "opticalaxisz_rig"
 ECL = ["eyeballcenterx_l", "eyeballcentery_l", "eyeballcenterz_l"]
 ECR = ["eyeballcenterx_r", "eyeballcentery_r", "eyeballcenterz_r"]
 CHS = ["gaze_x", "gaze_y", L, R, AXL, AXR, "GSR"] + ECL + ECR
-METHODS = ["raw", "standard", "gaze_linear", "ours_U", "ours_U_down", "ours_full"]
+METHODS = ["raw", "standard", "gaze_linear", "ours_U", "ours_U_down", "ours_full", "shared_U", "shared_U_down"]
 DOWN_Z = 2.5   # "looking far down" = gaze_y more than 2.5 robust SD below this session typical gaze
 
 
@@ -103,6 +105,38 @@ def gaze_feats(df, stats):
     return np.column_stack([gx, gy]), np.column_stack([gx, gx ** 2, gy, gy ** 2]), gy
 
 
+def gaze_stats(df):
+    return np.nanmean(df.gaze_x), np.nanstd(df.gaze_x), np.nanmean(df.gaze_y), np.nanstd(df.gaze_y)
+
+
+def fit_coefs(train):
+    """Per-eye gaze corrections learned on one session: straight line ("lin") and U shape ("U")."""
+    stats = gaze_stats(train)
+    lin, U, _ = gaze_feats(train, stats)
+    coef = {}
+    for side, col in [("l", L), ("r", R)]:
+        y = hp(standard(train[col]))
+        coef[("lin", side)] = fit(y, np.column_stack([hp(c) for c in lin.T]))
+        coef[("U", side)] = fit(y, np.column_stack([hp(c) for c in U.T]))
+    return stats, coef
+
+
+def personal_coefs(folder):
+    """This person's own U correction {"l": [gx, gx2, gy, gy2], "r": ...}, from the training part only."""
+    vids = sorted(folder.glob("*emotion-video*.bdf"))
+    if not vids:
+        return None
+    train, _ = load(vids[0])
+    if len(vids) < 2:
+        train = train.iloc[:len(train) // 2]
+    if L not in train or R not in train or "gaze_x" not in train:
+        return None
+    _, coef = fit_coefs(train)
+    if coef[("U", "l")] is None or coef[("U", "r")] is None:
+        return None
+    return {"l": coef[("U", "l")], "r": coef[("U", "r")]}
+
+
 def flags(df, l, r):
     iod = np.linalg.norm(df[ECL].to_numpy() - df[ECR].to_numpy(), axis=1)
     dev = np.abs(iod - np.nanmedian(iod))
@@ -161,7 +195,8 @@ def ann_first(ann):
 
 
 # ---------------- main per-participant analysis ----------------
-def analyse_participant(pid, folder, labels):
+def analyse_participant(pid, folder, labels, shared=None):
+    """shared: U correction learned from OTHER people ({"l": coefs, "r": coefs}); None skips the shared methods."""
     vids = sorted(folder.glob("*emotion-video*.bdf"))
     if not vids:
         return [], pd.DataFrame(), {"participant": pid, "status": "no video"}
@@ -182,15 +217,10 @@ def analyse_participant(pid, folder, labels):
         return [], pd.DataFrame(), {"participant": pid, "status": "missing eye channels"}
     lab = labels[(labels.participant_id == pid) & (labels.day == dte)].drop_duplicates("start_marker").set_index("start_marker")
 
-    stats = (np.nanmean(train.gaze_x), np.nanstd(train.gaze_x), np.nanmean(train.gaze_y), np.nanstd(train.gaze_y))
-    lin_tr, U_tr, _ = gaze_feats(train, stats)
+    stats, coef = fit_coefs(train)
     lin_te, U_te, gy_te = gaze_feats(test, stats)
-
-    coef = {}
-    for side, col in [("l", L), ("r", R)]:
-        y = hp(standard(train[col]))
-        coef[("lin", side)] = fit(y, np.column_stack([hp(c) for c in lin_tr.T]))
-        coef[("U", side)] = fit(y, np.column_stack([hp(c) for c in U_tr.T]))
+    # shared methods use nothing from this person's training part: gaze is scaled by the test session itself
+    U_te_own = gaze_feats(test, gaze_stats(test))[1]
 
     gy = test['gaze_y'].to_numpy(float); gm = np.nanmedian(gy); gs = 1.4826 * np.nanmedian(np.abs(gy - gm))
     down = (gy - gm) / gs > DOWN_Z if gs > 0 else np.zeros(len(gy), bool)
@@ -205,6 +235,12 @@ def analyse_participant(pid, folder, labels):
         ud = u.copy()
         ud[down] = np.nan
         eyes["ours_U_down"][side] = ud
+        if shared is not None:
+            s = remove(st, U_te_own, shared[side])
+            eyes["shared_U"][side] = s
+            sd = s.copy()
+            sd[down] = np.nan
+            eyes["shared_U_down"][side] = sd
     ruler, one_eye, head_fast, iod = flags(test, eyes["ours_U_down"]["l"], eyes["ours_U_down"]["r"])
     bad = ruler | one_eye | head_fast
     l_, r_ = eyes["ours_U_down"]["l"].copy(), eyes["ours_U_down"]["r"].copy()
@@ -222,6 +258,8 @@ def analyse_participant(pid, folder, labels):
     U_hp = np.column_stack([hp(c) for c in U_te.T])
     rows, trials = [], []
     for m in METHODS:
+        if not eyes[m]:
+            continue
         l, r = eyes[m]["l"], eyes[m]["r"]
         sig = eyes[m].get("fused", np.nanmean(np.column_stack([l, r]), axis=1))
         tr = video_trials(sig, test, ann_te, lab, gsr)

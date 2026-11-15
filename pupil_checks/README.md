@@ -1,6 +1,6 @@
 # pupil_checks
 
-Compares six pupil cleaning methods on every PREPROCESSED participant, on held-out data
+Compares eight pupil cleaning methods on every PREPROCESSED participant, on held-out data
 (learn on day 1, test on day 2; people with one video day: first half → second half).
 
 | Method | What it does |
@@ -11,6 +11,13 @@ Compares six pupil cleaning methods on every PREPROCESSED participant, on held-o
 | `ours_U` | standard + U-shape eye-angle correction |
 | `ours_U_down` | ours_U + drop moments looking far down (eyelid), per-session threshold (gaze_y > 2.5 robust SD) |
 | `ours_full` | ours_U_down + better eye + drop body-ruler / one-eye / fast-head moments |
+| `shared_U` | like ours_U, but the correction is the median of everyone else's: no training day from this person |
+| `shared_U_down` | shared_U + drop moments looking far down |
+
+The `shared_*` methods answer "does the fix work on a new person?". Each person's own correction is
+fitted first; a person is then corrected with the median of the other people's corrections, with gaze
+scaled by the test session itself, so nothing is learned from their training part. They are scored on
+the same held-out part as the other methods.
 
 Metrics per method: geometry left in the pupil, left-right agreement, noise, data kept,
 reaction at video start, and pooled per-video pupil vs arousal / GSR, plus arousal after
@@ -38,4 +45,4 @@ python -m pupil_checks.make_plots --results ./out/pupil_checks
 not inside the job.
 
 Outputs: `summary.txt`, `summary.csv`, `per_method.csv`, `per_person.csv`, `trials.csv`,
-`errors.csv`, `run_metadata.json`. No recordings or cleaned signals are written.
+`coefs.csv`, `errors.csv`, `run_metadata.json`. No recordings or cleaned signals are written.

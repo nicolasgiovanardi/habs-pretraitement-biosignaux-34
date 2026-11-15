@@ -13,6 +13,7 @@ Outputs (CSV only, no recordings):
   trials.csv       per held-out video: pupil change, GSR change, arousal, per method
   summary.csv      median per method + how many people beat 'standard' + pooled arousal/GSR r
   summary.txt      the same in readable form, plus the per-person checks
+  coefs.csv        each person's own U correction (mm per SD of gaze); shared_* use the median of everyone else's
   errors.csv       participants that could not be processed
 """
 import argparse
@@ -24,15 +25,32 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 
-from .pupil_methods import METHODS, analyse_participant, corr
+from .pupil_methods import METHODS, analyse_participant, corr, personal_coefs
+
+COEF_NAMES = ["gx", "gx2", "gy", "gy2"]
 
 METRICS = [("geometry_left", "lower"), ("lr_agreement", "higher"), ("noise", "lower"),
            ("data_kept", "higher"), ("onset_response", "higher")]
 
 
-def _one(pid, folder, labels):
+def _fit(pid, folder):
     try:
-        return analyse_participant(pid, folder, labels)
+        return pid, personal_coefs(folder)
+    except Exception:  # noqa: BLE001 - reported later by _one
+        return pid, None
+
+
+def shared_for(pid, coefs):
+    """Correction for a person never seen: the median of everyone else's own correction."""
+    others = [c for p, c in coefs.items() if p != pid and c is not None]
+    if not others:
+        return None
+    return {side: np.median([c[side] for c in others], axis=0) for side in ("l", "r")}
+
+
+def _one(pid, folder, labels, shared):
+    try:
+        return analyse_participant(pid, folder, labels, shared)
     except Exception as e:  # noqa: BLE001 - one bad recording must not stop the run
         return [], pd.DataFrame(), {"participant": pid, "status": "error", "error": f"{type(e).__name__}: {e}"[:300]}
 
@@ -123,6 +141,25 @@ def summarise(S, P, T):
     return summ, "\n".join(lines), T
 
 
+def shared_text(S, C):
+    """Does a correction learned from other people do as well as the person's own?"""
+    lines = ["NO TRAINING DAY: shared_* = median correction of everyone else, never fitted on this person"]
+    g = S.pivot(index="participant", columns="method", values="geometry_left")
+    for own, sh in [("ours_U", "shared_U"), ("ours_U_down", "shared_U_down")]:
+        if sh not in g:
+            continue
+        d = g[[own, sh]].dropna()
+        lines.append(f"  eye angle left, {sh} vs {own}: median {d[sh].median():.3f} vs {d[own].median():.3f}, "
+                     f"shared is better for {int((d[sh] < d[own]).sum())}/{len(d)} people")
+    if len(C):
+        lines.append("  the correction itself, mm per SD of gaze, median [25%-75%] across people:")
+        for side, name in [("l", "left eye"), ("r", "right eye")]:
+            c = C[C.eye == side]
+            lines.append(f"    {name:9s} " + "  ".join(
+                f"{k} {c[k].median():+.3f} [{c[k].quantile(.25):+.3f} {c[k].quantile(.75):+.3f}]" for k in COEF_NAMES))
+    return "\n".join(lines)
+
+
 def run_all(data_dir, out_dir, max_participants=None, n_jobs=-1, layer="PREPROCESSED"):
     t0 = time.time()
     data_dir, out_dir = Path(data_dir), Path(out_dir)
@@ -134,8 +171,12 @@ def run_all(data_dir, out_dir, max_participants=None, n_jobs=-1, layer="PREPROCE
         folders = folders[:max_participants]
     print(f"[pupil_checks] {len(folders)} participants in {data_dir / layer}", flush=True)
 
+    # pass 1: each person's own correction; pass 2: all methods, shared_* using everyone else's
+    coefs = dict(Parallel(n_jobs=n_jobs, batch_size=1, verbose=0)(delayed(_fit)(f.name, f) for f in folders))
+    print(f"[pupil_checks] own correction fitted for {sum(c is not None for c in coefs.values())} participants "
+          f"in {time.time() - t0:.0f} s", flush=True)
     results = Parallel(n_jobs=n_jobs, batch_size=1, verbose=0)(
-        delayed(_one)(f.name, f, labels) for f in folders)
+        delayed(_one)(f.name, f, labels, shared_for(f.name, coefs)) for f in folders)
 
     rows, trials, extras = [], [], []
     for r, t, e in results:
@@ -151,6 +192,10 @@ def run_all(data_dir, out_dir, max_participants=None, n_jobs=-1, layer="PREPROCE
         raise RuntimeError("No participant could be processed; see errors.csv")
 
     summ, text, T = summarise(S, P, T)
+    C = pd.DataFrame([dict(participant=p, eye=side, **dict(zip(COEF_NAMES, c[side])))
+                      for p, c in coefs.items() if c is not None for side in ("l", "r")])
+    C.to_csv(out_dir / "coefs.csv", index=False)
+    text += "\n\n" + shared_text(S, C)
     S.to_csv(out_dir / "per_method.csv", index=False)
     P.to_csv(out_dir / "per_person.csv", index=False)
     T.to_csv(out_dir / "trials.csv", index=False)

@@ -13,8 +13,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-METHODS = ["raw", "standard", "gaze_linear", "ours_U", "ours_U_down", "ours_full"]
-COLORS = ["#9e9e9e", "#607d8b", "#ff9800", "#2196f3", "#3f51b5", "#4caf50"]
+METHODS = ["raw", "standard", "gaze_linear", "ours_U", "ours_U_down", "ours_full", "shared_U", "shared_U_down"]
 METRICS = [("geometry_left", "lower"), ("lr_agreement", "higher"), ("noise", "lower"),
            ("data_kept", "higher"), ("onset_response", "higher")]
 

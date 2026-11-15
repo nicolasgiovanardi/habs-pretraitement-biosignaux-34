@@ -12,7 +12,7 @@ RUN = "pupil_checks"
 
 # None processes everyone; use an integer for a smoke run.
 MAX_RECORDINGS = None
-MAX_PARTICIPANTS = 20
+MAX_PARTICIPANTS = None
 
 
 def process(data_dir: Path, out_dir: Path) -> None:

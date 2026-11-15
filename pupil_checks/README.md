@@ -26,7 +26,8 @@ Per-person checks: data availability, left-right agreement, eye distance (body r
 time looking down, and when eye movements happen after the artefact markers.
 Artefact windows: for the four instructed movements (eyes left/right, eyes up/down, turn head,
 tilt head), how much of the movement falls inside the 5 s marked window, when it really starts
-and ends, and the window that would hold it (`artefact_timing.csv`, `artefact_timing.png`).
+and ends, and how it splits over the 5 s blocks after the marker (`artefact_timing.csv`,
+`artefact_timing.png`).
 
 Full-dataset results: [results_run9/RESULTS.md](results_run9/RESULTS.md)  
 How we got here (first checks on 1-10 people): [exploration/](exploration/README.md)

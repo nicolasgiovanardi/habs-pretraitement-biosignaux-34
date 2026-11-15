@@ -169,14 +169,15 @@ def timing_text(P, A):
         if f"start_s_{name}" not in P or P[f"start_s_{name}"].notna().sum() == 0:
             continue
         ins, s, e = P[f"inside_pct_{name}"].dropna(), P[f"start_s_{name}"].dropna(), P[f"end_s_{name}"].dropna()
-        lo, hi = int(s.median()), int(e.median())
-        a = A[(A.action == name) & (A.second >= lo) & (A.second < hi)]
-        new = a.groupby("participant").share.sum() * 100
+        a = A[(A.action == name) & (A.second >= 0)]
+        blocks = (a.assign(block=a.second // MARKED_S).groupby(["participant", "block"]).share.sum() * 100).groupby("block").median()
         lines.append(f"  {name:10s} n={len(ins):3d}  inside the marked window: {ins.median():3.0f}% of the movement "
                      f"(under half for {int((ins < 50).sum())}/{len(ins)} people)")
         lines.append(f"  {'':10s} movement runs from {s.median():.0f} s [{s.quantile(.25):.0f}-{s.quantile(.75):.0f}] "
-                     f"to {e.median():.0f} s [{e.quantile(.25):.0f}-{e.quantile(.75):.0f}]; "
-                     f"a window of {lo} to {hi} s holds {new.median():.0f}% of it")
+                     f"to {e.median():.0f} s [{e.quantile(.25):.0f}-{e.quantile(.75):.0f}]")
+        lines.append(f"  {'':10s} share per {MARKED_S} s block: " + ", ".join(
+            f"{int(b) * MARKED_S}-{int(b) * MARKED_S + MARKED_S} s {v:.0f}%" for b, v in blocks.items())
+            + "  (25% each if spread evenly)")
     if len(lines) == 1:
         lines.append("  no artefact recordings with clear movements")
     return "\n".join(lines)

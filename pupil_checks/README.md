@@ -9,7 +9,7 @@ Compares six pupil cleaning methods on every PREPROCESSED participant, on held-o
 | `standard` | blink edges removed, gaps < 0.5 s filled, 100 ms smoothing |
 | `gaze_linear` | standard + straight-line gaze correction (baseline) |
 | `ours_U` | standard + U-shape eye-angle correction |
-| `ours_U_down` | ours_U + drop moments looking far down (eyelid), per-person threshold (gaze_y > 1.5 SD) |
+| `ours_U_down` | ours_U + drop moments looking far down (eyelid), per-session threshold (gaze_y > 2.5 robust SD) |
 | `ours_full` | ours_U_down + better eye + drop body-ruler / one-eye / fast-head moments |
 
 Metrics per method: geometry left in the pupil, left-right agreement, noise, data kept,
@@ -17,6 +17,9 @@ reaction at video start, and pooled per-video pupil vs arousal / GSR, plus arous
 removing brightness with the crowd (other people's average response to the same video).
 Per-person checks: data availability, left-right agreement, eye distance (body ruler),
 time looking down, and when eye movements happen after the artefact markers.
+
+Full-dataset results: [results_run9/RESULTS.md](results_run9/RESULTS.md)  
+How we got here (first checks on 1-10 people): [exploration/](exploration/README.md)
 
 ## Run on HABS
 

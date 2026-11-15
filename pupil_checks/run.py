@@ -134,7 +134,7 @@ def run_all(data_dir, out_dir, max_participants=None, n_jobs=-1, layer="PREPROCE
         folders = folders[:max_participants]
     print(f"[pupil_checks] {len(folders)} participants in {data_dir / layer}", flush=True)
 
-    results = Parallel(n_jobs=n_jobs, batch_size=1, verbose=5)(
+    results = Parallel(n_jobs=n_jobs, batch_size=1, verbose=0)(
         delayed(_one)(f.name, f, labels) for f in folders)
 
     rows, trials, extras = [], [], []
@@ -159,7 +159,8 @@ def run_all(data_dir, out_dir, max_participants=None, n_jobs=-1, layer="PREPROCE
     (out_dir / "run_metadata.json").write_text(json.dumps(
         {"layer": layer, "participants": len(folders), "processed": int(S.participant.nunique()),
          "errors": int((P.status != "ok").sum()), "methods": METHODS, "seconds": round(time.time() - t0)}, indent=2))
-    print(text, flush=True)
+    for line in text.splitlines():
+        print(line, flush=True)
     print(f"[pupil_checks] done in {time.time() - t0:.0f} s -> {out_dir}", flush=True)
 
 

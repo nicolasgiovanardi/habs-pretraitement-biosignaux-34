@@ -14,6 +14,7 @@ Outputs (CSV only, no recordings):
   summary.csv      median per method + how many people beat 'standard' + pooled arousal/GSR r
   summary.txt      the same in readable form, plus the per-person checks
   coefs.csv        each person's own U correction (mm per SD of gaze); shared_* use the median of everyone else's
+  artefact_timing.csv  per participant x action x second: share of the movement around the artefact marker
   errors.csv       participants that could not be processed
 """
 import argparse
@@ -25,7 +26,7 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 
-from .pupil_methods import METHODS, analyse_participant, corr, personal_coefs
+from .pupil_methods import ACTIONS, MARKED_S, METHODS, analyse_participant, corr, personal_coefs
 
 COEF_NAMES = ["gx", "gx2", "gy", "gy2"]
 
@@ -160,6 +161,27 @@ def shared_text(S, C):
     return "\n".join(lines)
 
 
+def timing_text(P, A):
+    """Do the instructed eye and head movements happen inside the marked artefact windows?"""
+    lines = [f"ARTEFACT WINDOWS: where the movement happens, in seconds after the start marker "
+             f"(marked window = 0 to {MARKED_S} s)"]
+    for name, _, _ in ACTIONS:
+        if f"start_s_{name}" not in P or P[f"start_s_{name}"].notna().sum() == 0:
+            continue
+        ins, s, e = P[f"inside_pct_{name}"].dropna(), P[f"start_s_{name}"].dropna(), P[f"end_s_{name}"].dropna()
+        lo, hi = int(s.median()), int(e.median())
+        a = A[(A.action == name) & (A.second >= lo) & (A.second < hi)]
+        new = a.groupby("participant").share.sum() * 100
+        lines.append(f"  {name:10s} n={len(ins):3d}  inside the marked window: {ins.median():3.0f}% of the movement "
+                     f"(under half for {int((ins < 50).sum())}/{len(ins)} people)")
+        lines.append(f"  {'':10s} movement runs from {s.median():.0f} s [{s.quantile(.25):.0f}-{s.quantile(.75):.0f}] "
+                     f"to {e.median():.0f} s [{e.quantile(.25):.0f}-{e.quantile(.75):.0f}]; "
+                     f"a window of {lo} to {hi} s holds {new.median():.0f}% of it")
+    if len(lines) == 1:
+        lines.append("  no artefact recordings with clear movements")
+    return "\n".join(lines)
+
+
 def run_all(data_dir, out_dir, max_participants=None, n_jobs=-1, layer="PREPROCESSED"):
     t0 = time.time()
     data_dir, out_dir = Path(data_dir), Path(out_dir)
@@ -178,12 +200,15 @@ def run_all(data_dir, out_dir, max_participants=None, n_jobs=-1, layer="PREPROCE
     results = Parallel(n_jobs=n_jobs, batch_size=1, verbose=0)(
         delayed(_one)(f.name, f, labels, shared_for(f.name, coefs)) for f in folders)
 
-    rows, trials, extras = [], [], []
+    rows, trials, extras, profiles = [], [], [], []
     for r, t, e in results:
         rows += r
         if len(t):
             trials.append(t)
+        if "timing_profile" in e:
+            profiles.append(e.pop("timing_profile"))
         extras.append(e)
+    A = pd.concat(profiles, ignore_index=True) if profiles else pd.DataFrame(columns=["participant", "action", "second", "share"])
     S = pd.DataFrame(rows)
     T = pd.concat(trials, ignore_index=True) if trials else pd.DataFrame()
     P = pd.DataFrame(extras)
@@ -196,6 +221,8 @@ def run_all(data_dir, out_dir, max_participants=None, n_jobs=-1, layer="PREPROCE
                       for p, c in coefs.items() if c is not None for side in ("l", "r")])
     C.to_csv(out_dir / "coefs.csv", index=False)
     text += "\n\n" + shared_text(S, C)
+    A.to_csv(out_dir / "artefact_timing.csv", index=False)
+    text += "\n\n" + timing_text(P, A)
     S.to_csv(out_dir / "per_method.csv", index=False)
     P.to_csv(out_dir / "per_person.csv", index=False)
     T.to_csv(out_dir / "trials.csv", index=False)

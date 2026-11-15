@@ -3,8 +3,8 @@ Make the plots from a finished run (run this on your own computer, not in the jo
 
     python -m pupil_checks.make_plots --results ./out/pupil_checks
 
-Reads per_method.csv, per_person.csv, summary.csv from the results folder and writes
-methods_compared.png and per_person_checks.png next to them.
+Reads per_method.csv, per_person.csv, summary.csv, artefact_timing.csv from the results folder
+and writes methods_compared.png, per_person_checks.png and artefact_timing.png next to them.
 """
 import argparse
 from pathlib import Path
@@ -73,6 +73,35 @@ def person_plot(P, out):
     plt.close(fig)
 
 
+TIMING_PANELS = [("eyes_LR", "Move eyes left/right"), ("eyes_UD", "Move eyes up/down"),
+                 ("turn_head", "Turn head left/right"), ("tilt_head", "Tilt head up/down")]
+
+
+def timing_plot(A, out):
+    """When each instructed movement happens, against the window the markers give."""
+    fig, ax = plt.subplots(1, 4, figsize=(20, 5), sharey=True)
+    for a, (name, title) in zip(ax, TIMING_PANELS):
+        d = A[A.action == name]
+        q = d.groupby("second").share.quantile([.25, .5, .75]).unstack() * 100
+        a.axvspan(0, 5, color="#e3e2de", lw=0)
+        if len(q):
+            x = q.index + 0.5   # middle of each second
+            a.fill_between(x, q[.25], q[.75], color="#2166ac", alpha=0.2, lw=0)
+            a.plot(x, q[.5], color="#2166ac", lw=2)
+        a.set_title(f"{title}  (n={d.participant.nunique()})", fontsize=12, fontweight="bold")
+        a.set_xlabel("seconds after the start marker")
+        a.set_xlim(-5, 20)
+        a.spines[["top", "right"]].set_visible(False)
+    top = ax[0].get_ylim()[1]
+    for a in ax:
+        a.text(2.5, top * 0.97, "marked\nwindow", ha="center", va="top", fontsize=9, color="#555555")
+    ax[0].set_ylabel("% of the movement in each second\n(line = median person, band = middle half)")
+    fig.suptitle("When the instructed movements happen, against the window the markers give", fontsize=15, fontweight="bold")
+    fig.tight_layout()
+    fig.savefig(out, dpi=130)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", type=Path, required=True)
@@ -81,3 +110,6 @@ if __name__ == "__main__":
     methods_plot(S, pd.read_csv(r / "summary.csv"), r / "methods_compared.png")
     person_plot(pd.read_csv(r / "per_person.csv"), r / "per_person_checks.png")
     print("saved", r / "methods_compared.png", "and", r / "per_person_checks.png")
+    if (r / "artefact_timing.csv").exists():
+        timing_plot(pd.read_csv(r / "artefact_timing.csv"), r / "artefact_timing.png")
+        print("saved", r / "artefact_timing.png")

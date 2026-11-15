@@ -4,7 +4,7 @@ Pupil cleaning methods and checks, one participant at a time.
 analyse_participant(pid, folder, labels) returns:
   rows   : one row per method with the held-out metrics
   trials : per-video pupil / GSR / arousal changes per method (held-out part)
-  extra  : per-person checks (timing of eye movements, body ruler, left-right, availability)
+  extra  : per-person checks (timing of eye and head movements, body ruler, left-right, availability)
 
 Methods (all learn on day 1 and are tested on day 2, or first half -> second half):
   raw, standard, gaze_linear, ours_U, ours_U_down, ours_full
@@ -194,6 +194,40 @@ def ann_first(ann):
     return seen.items()
 
 
+# ---------------- artefact windows (when does each instructed movement really happen?) ----------------
+# A head movement also sweeps the gaze point across the screen, so gaze shows all four actions.
+ACTIONS = [("eyes_LR", 10008, "gaze_x"), ("eyes_UD", 10010, "gaze_y"),
+           ("turn_head", 10012, "gaze_x"), ("tilt_head", 10014, "gaze_y")]
+MARKED_S = 5              # each marked window (start to end marker) is 5 s long
+SECONDS = range(-5, 20)   # profile from 5 s before the start marker to 20 s after
+
+
+def action_windows(art_path):
+    """Per action: share of the gaze movement in each second around the start marker, and
+    where the movement sits (inside_pct = % inside the marked window, start_s/end_s = middle 80%)."""
+    df, ann = load(art_path)
+    first = dict(ann_first(ann))
+    out, profiles = {}, []
+    for name, code, col in ACTIONS:
+        if code not in first or col not in df:
+            continue
+        g = pd.Series(df[col].to_numpy(float)).rolling(int(0.2 * FS), center=True, min_periods=1).median()
+        second = np.floor(df["t"].to_numpy() - first[code]).astype(int)
+        travel = g.diff().abs().groupby(second).sum()            # gaze distance covered in each second
+        usual = travel.median()                                  # this person's usual amount, over the whole block
+        p = (travel - usual).clip(lower=0).reindex(SECONDS)
+        after = p.loc[0:]
+        if after.isna().any() or after.max() < 3 * usual:        # recording too short, or no clear movement
+            continue
+        share = p / after.sum()
+        cum = share.loc[0:].cumsum()
+        out[f"inside_pct_{name}"] = float(share.loc[0:MARKED_S - 1].sum() * 100)
+        out[f"start_s_{name}"] = float(cum.index[(cum >= 0.1).to_numpy().argmax()])
+        out[f"end_s_{name}"] = float(cum.index[(cum >= 0.9).to_numpy().argmax()] + 1)
+        profiles.append(pd.DataFrame({"action": name, "second": share.index, "share": share.to_numpy()}))
+    return out, (pd.concat(profiles, ignore_index=True) if profiles else pd.DataFrame())
+
+
 # ---------------- main per-participant analysis ----------------
 def analyse_participant(pid, folder, labels, shared=None):
     """shared: U correction learned from OTHER people ({"l": coefs, "r": coefs}); None skips the shared methods."""
@@ -289,6 +323,11 @@ def analyse_participant(pid, folder, labels, shared=None):
     if art:
         try:
             extra.update(timing(art[0]))
+            windows, profile = action_windows(art[0])
+            extra.update(windows)
+            if len(profile):
+                profile.insert(0, "participant", pid)
+                extra["timing_profile"] = profile   # taken out again by run.py, written to artefact_timing.csv
         except Exception as e:  # noqa: BLE001
             extra["timing_error"] = str(e)[:80]
     return rows, (pd.concat(trials, ignore_index=True) if trials else pd.DataFrame()), extra

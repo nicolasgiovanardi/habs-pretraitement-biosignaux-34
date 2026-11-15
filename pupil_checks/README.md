@@ -24,6 +24,9 @@ reaction at video start, and pooled per-video pupil vs arousal / GSR, plus arous
 removing brightness with the crowd (other people's average response to the same video).
 Per-person checks: data availability, left-right agreement, eye distance (body ruler),
 time looking down, and when eye movements happen after the artefact markers.
+Artefact windows: for the four instructed movements (eyes left/right, eyes up/down, turn head,
+tilt head), how much of the movement falls inside the 5 s marked window, when it really starts
+and ends, and the window that would hold it (`artefact_timing.csv`, `artefact_timing.png`).
 
 Full-dataset results: [results_run9/RESULTS.md](results_run9/RESULTS.md)  
 How we got here (first checks on 1-10 people): [exploration/](exploration/README.md)
@@ -45,4 +48,4 @@ python -m pupil_checks.make_plots --results ./out/pupil_checks
 not inside the job.
 
 Outputs: `summary.txt`, `summary.csv`, `per_method.csv`, `per_person.csv`, `trials.csv`,
-`coefs.csv`, `errors.csv`, `run_metadata.json`. No recordings or cleaned signals are written.
+`coefs.csv`, `artefact_timing.csv`, `errors.csv`, `run_metadata.json`. No recordings or cleaned signals are written.

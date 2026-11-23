@@ -1,6 +1,9 @@
 # Validation audit: post-23 November 2026 changes
 
 For the optional binocular differential method, see [BINOCULAR_METHOD.md](BINOCULAR_METHOD.md).
+For three additional comparator masks, see [COMPETITOR_BASELINES.md](COMPETITOR_BASELINES.md).
+The new `competitor_quality.csv` file compares all methods at their declared
+fixed thresholds; it is **not a matched-retention comparison**.
 
 This note distinguishes new diagnostic code from historical results recorded on
 23 November 2026. The published-in-repository results in README.md were produced

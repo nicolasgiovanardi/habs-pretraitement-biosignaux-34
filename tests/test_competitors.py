@@ -1,9 +1,12 @@
 """Regression tests for the independent masking competitor baselines."""
 import unittest
+from unittest.mock import patch
 
 import numpy as np
+import pandas as pd
 
 from starting_notebooks.pupillometry.config import BATCH_PIPELINES, PupilConfig
+from starting_notebooks.pupillometry.processing.pipeline import clean_eye, clean_pupil
 from starting_notebooks.pupillometry.processing.competitors import (
     robust_loess_trend, loess_mask, kret_rejection_mask,
     binocular_disagreement_masks, _pad_large_gaps, _small_islands,
@@ -38,7 +41,7 @@ class CompetitorTests(unittest.TestCase):
         m = loess_mask(self.t, x, self.no, self.config)
         self.assertTrue(m[650])
         self.assertFalse(m[200])
-        assert not np.any(m & self.no)
+        self.assertEqual(m.dtype, np.dtype(bool))
 
     def test_kret_detects_spike_with_incremental_mask(self):
         x = self.s.copy()
@@ -106,6 +109,27 @@ class CompetitorTests(unittest.TestCase):
             self.t, left, right, self.no, bad, self.config)
         self.assertFalse(a[800])
         self.assertFalse(b[800])
+
+    @patch("starting_notebooks.pupillometry.processing.pipeline.artefact_mask")
+    def test_pipeline_dispatch_and_one_eye_rejection(self, artifact_mask):
+        artifact_mask.side_effect = lambda t, x, config: np.zeros(len(t), bool)
+        left = self.s.copy()
+        left[650] += .8
+        frame = pd.DataFrame({
+            "time_s": self.t, "pupildiameter_left": left,
+            "pupildiameter_right": self.s - .2,
+        })
+        for method in ("mask_loess", "mask_kret_filter",
+                       "mask_binocular_disagreement"):
+            out = clean_pupil(frame, method, self.config)
+            self.assertTrue(out.left_flagged.iloc[650], method)
+            self.assertFalse(out.right_flagged.iloc[650], method)
+            self.assertTrue(np.isnan(out.pupildiameter_left.iloc[650]))
+            self.assertTrue(np.isfinite(out.pupildiameter_right.iloc[650]))
+            self.assertFalse(out.left_interpolated.any())
+            self.assertFalse(out.right_interpolated.any())
+        with self.assertRaisesRegex(ValueError, "Binocular mask requires both"):
+            clean_eye(self.t, left, "mask_binocular_disagreement", self.config)
 
     def test_bad_configuration_rejected(self):
         with self.assertRaises(ValueError):

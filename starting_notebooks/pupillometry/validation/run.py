@@ -13,6 +13,7 @@ from ..processing.pipeline import clean_eye
 from .budgets import compare_budgets
 from .injections import injection_rows
 from .review import prepare_review, review_candidates
+from .binocular_probe import probe_recording
 
 PILOT = {"P001", "P002", "P004", "P047"}
 METHODS = ("mask_only", "mask_curvature", "mask_speed_mad", "mask_size_zscore")
@@ -22,7 +23,7 @@ def evaluate(path, max_rate_discrepancy_pct=None):
     try:
         rec = load_pupil_recording(path)
     except MissingOculometryError:
-        return [], [], [], [path.stem], []
+        return [], [], [], [path.stem], [], []
     discrepancy = abs(rec.info["rate_discrepancy_percent"])
     if max_rate_discrepancy_pct is not None and discrepancy > max_rate_discrepancy_pct:
         raise ValueError(
@@ -41,13 +42,14 @@ def evaluate(path, max_rate_discrepancy_pct=None):
         for row in injection_rows(t, x, masks, config, rng):
             injections.append(dict(**key, **row))
         review.extend(review_candidates(rec, eye, masks, rng))
+    binocular = probe_recording(rec, config)
     timing = {"participant": rec.participant, "recording": path.stem,
               "timestamp_source": rec.info["timestamp_source"],
               "effective_rate_hz": rec.info["effective_rate_hz"],
               "reconstructed_rate_hz": rec.info["reconstructed_rate_hz"],
               "rate_discrepancy_percent": rec.info["rate_discrepancy_percent"],
               "timebase_grid_drift_s": rec.info["timebase_grid_drift_s"]}
-    return budgets, injections, review, [], [timing]
+    return budgets, injections, review, [], [timing], binocular
 
 
 def run(data_dir, out_dir, *, pilot=False, n_jobs=12, max_rate_discrepancy_pct=None):
@@ -63,7 +65,7 @@ def run(data_dir, out_dir, *, pilot=False, n_jobs=12, max_rate_discrepancy_pct=N
     with parallel_config(backend="loky", inner_max_num_threads=1):
         results = Parallel(n_jobs=n_jobs)(
             delayed(evaluate)(p, max_rate_discrepancy_pct) for p in paths)
-    budgets, injections, review, skips, timing = (
+    budgets, injections, review, skips, timing, binocular = (
         [row for block in group for row in block] for group in zip(*results))
     if not budgets:
         raise ValueError("No eye recordings in selected cohort")
@@ -71,6 +73,11 @@ def run(data_dir, out_dir, *, pilot=False, n_jobs=12, max_rate_discrepancy_pct=N
     pd.DataFrame(injections).to_csv(out / "injections.csv", index=False)
     pd.Series(skips, name="missing_oculometry").to_csv(out / "skipped.csv", index=False)
     pd.DataFrame(timing).to_csv(out / "timing_audit.csv", index=False)
+    pd.DataFrame(binocular, columns=[
+        "participant", "recording", "scenario", "method",
+        "injection_sites", "newly_left_rejected", "newly_right_rejected",
+        "newly_both_rejected", "newly_either_rejected",
+    ]).to_csv(out / "binocular_probes.csv", index=False)
     prepare_review(review, out, 42)
     print(f"Evaluated {len(paths)-len(skips)} recordings; {len(skips)} missing eye streams", flush=True)
 

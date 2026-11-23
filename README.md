@@ -10,7 +10,7 @@ Set the `RUN` constant in `process.py`:
 
 | Mode | Purpose | Data layer |
 | --- | --- | --- |
-| `batch` (default) | Compare five masking methods, report trial/recording quality and synthetic-gap reconstruction | `CURATED` |
+| `batch` (default) | Compare six masking methods, report trial/recording quality and synthetic-gap reconstruction | `CURATED` |
 | `validation` | Matched-retention rankings, synthetic perturbations, timebase audit, blinded-review packet creation | `CURATED` |
 | `pupil_checks` | Separate, older gaze-angle / binocular agreement study, not part of the current curvature comparison | `PREPROCESSED` |
 
@@ -61,6 +61,7 @@ methods act per eye and preserve values of samples they retain.
 | `mask_speed_mad` | Extra rejection when maximum neighboring dilation speed exceeds median + 16 unscaled MADs |
 | `mask_size_zscore` | Extra rejection at >2.5 SD from mean when SD exceeds 10% of the mean |
 | `mask_curvature` | Extra rejection for time-weighted neighbor-interpolation residual >0.293 mm |
+| `mask_binocular_innovation` | Reject isolated, strongly asymmetric interocular innovations after common-mode cancellation; per-recording robust scale |
 
 The curvature residual is
 
@@ -83,6 +84,11 @@ ground truth.
 
 `validation` writes `budgets.csv`, `injections.csv`, `timing_audit.csv`,
 `skipped.csv`, `private_review_key.csv`, and `review_traces.json`.
+The validation runner additionally produces `binocular_probes.csv` comparing
+eye-specific spikes, shared spikes and shared smooth dilations between the
+binocular and historical curvature rules. This is a separately reported
+synthetic negative-control experiment, not a measured real-artifact benchmark.
+
 Postprocessing writes `retention_curve.csv`, `paired_differences.csv`,
 `injection_summary.csv`, reviewer ZIPs, and plots. The review-rating command
 accepts two completed reviewer CSVs; no labels are fabricated by the runner.
@@ -101,7 +107,9 @@ measured per-sample acquisition timestamps. The audit exposes reconstructed
 sampling-rate discrepancies; `--max-rate-discrepancy-pct` optionally fails
 validation on discrepancies above an explicit tolerance. It is not an estimate
 of individual timestamp error. See [`docs/VALIDATION_AUDIT.md`](docs/VALIDATION_AUDIT.md)
-for the precise protocol differences.
+for the precise protocol differences, and
+[`docs/BINOCULAR_METHOD.md`](docs/BINOCULAR_METHOD.md) for the new method,
+its proof, prior-art audit and interpretation limits.
 
 ## Historical results (23 November 2026; not updated by the cleanup)
 
@@ -131,6 +139,7 @@ must be computed anew from the full CURATED dataset.
 - [`starting_notebooks/pupillometry/processing/`](starting_notebooks/pupillometry/processing): masking and interpolation operators.
 - [`starting_notebooks/pupillometry/evaluation/`](starting_notebooks/pupillometry/evaluation): coverage, discontinuity and reconstruction diagnostics.
 - [`starting_notebooks/pupillometry/validation/`](starting_notebooks/pupillometry/validation): held-out evaluations and reviewer materials.
+- [`docs/BINOCULAR_METHOD.md`](docs/BINOCULAR_METHOD.md): mathematical proof, peer-reviewed prior art, and novelty boundary.
 - [`tests/`](tests): synthetic regression tests.
 
 Unmaintained exploratory scripts, generated plots and starter notebooks have

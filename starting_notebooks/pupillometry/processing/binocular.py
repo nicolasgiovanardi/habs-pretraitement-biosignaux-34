@@ -5,8 +5,6 @@ the cancellation of an arbitrary *shared* signal; deployment requires testing
 the assumption that the two eyes have near-equal common-mode dynamics.
 """
 import numpy as np
-from .robust import curvature_error
-
 
 def differential_innovation_masks(t, left, right, invalid_left, invalid_right, config):
     """Return extra per-eye masks; do not remove any shared two-eye curvature.
@@ -38,9 +36,7 @@ def differential_innovation_masks(t, left, right, invalid_left, invalid_right, c
 
     x_left = np.where(invalid_left, np.nan, left)
     x_right = np.where(invalid_right, np.nan, right)
-    residual_left = curvature_error(t, x_left)  # absolute, unsuitable for cancellation
-    residual_right = curvature_error(t, x_right)
-    # Signed innovations are necessary for exact common-mode cancellation.
+     # Signed innovations are necessary for exact common-mode cancellation.
     w = (t[1:-1] - t[:-2]) / (t[2:] - t[:-2])
     c = np.sqrt(1.0 + (1.0-w)**2 + w**2)
     innovation_left = np.full(n, np.nan)

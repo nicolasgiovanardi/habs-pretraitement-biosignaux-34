@@ -1,5 +1,7 @@
 # Validation audit: post-23 November 2026 changes
 
+For the optional binocular differential method, see [BINOCULAR_METHOD.md](BINOCULAR_METHOD.md).
+
 This note distinguishes new diagnostic code from historical results recorded on
 23 November 2026. The published-in-repository results in README.md were produced
 with the earlier protocol at commit

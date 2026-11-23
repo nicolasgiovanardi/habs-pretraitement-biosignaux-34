@@ -1,10 +1,6 @@
-# Runtime dependencies for HABS batch, held-out validation and reports.
-# Python 3.12; versions pinned for reproducibility.
+# Python 3.12; pinned for reproducibility.
 pyedflib==0.1.42
 numpy==2.4.6
 pandas==3.0.1
 scipy==1.17.1
-scikit-learn==1.9.1
-joblib==1.6.0
 pymovements==0.28.0
-matplotlib==3.10.8

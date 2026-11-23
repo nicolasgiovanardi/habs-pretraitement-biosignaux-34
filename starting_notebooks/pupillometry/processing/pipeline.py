@@ -1,7 +1,6 @@
 """Compare original pupil measurements with artefact masking."""
 
 import numpy as np
-import pandas as pd
 from ..config import BATCH_PIPELINES, EYES, PupilConfig
 from .masking import artefact_mask
 from .binocular import differential_innovation_masks
@@ -40,32 +39,10 @@ def clean_eye(t, x, pipeline, config):
     return y, invalid, filled
 
 
-def clean_pupil(frame, pipeline, config=PupilConfig(), *, algorithm=None):
-    """Dispatch baseline cleaning or an explicitly fitted full-frame transformer.
-
-    Custom algorithms receive every input column, including gaze/geometry.
-    Their transform() returns time_s, both diameters, and per-eye flagged and
-    interpolated masks. Fit on permitted calibration/training data upstream.
-    """
-    if algorithm is not None:
-        if pipeline in BATCH_PIPELINES:
-            raise ValueError("Custom algorithm needs its own pipeline name")
-        output = algorithm.transform(frame.copy())
-        if not isinstance(output, pd.DataFrame) or not output.index.equals(frame.index):
-            raise ValueError("Algorithm output must preserve the input DataFrame index")
-        if not output.time_s.equals(frame.time_s):
-            raise ValueError("Algorithm output must preserve input timestamps")
-        for eye in EYES:
-            for suffix in ("flagged", "interpolated"):
-                mask = output[f"{eye}_{suffix}"]
-                if not pd.api.types.is_bool_dtype(mask.dtype) or mask.isna().any():
-                    raise ValueError("Algorithm provenance masks must be nonmissing booleans")
-        result = frame.copy()
-        for eye in EYES:
-            for name in (f"pupildiameter_{eye}", f"{eye}_flagged", f"{eye}_interpolated"):
-                result[name] = output[name]
-        result["pupil_mean_mm"] = result[[f"pupildiameter_{eye}" for eye in EYES]].mean(axis=1)
-        return result
+def clean_pupil(frame, pipeline, config=PupilConfig()):
+    """Apply one declared method and report per-eye rejection flags."""
+    if pipeline not in BATCH_PIPELINES:
+        raise ValueError(f"Unknown pipeline: {pipeline}")
     result = frame.copy()
     t = frame.time_s.to_numpy(dtype=float)
     original = [frame[f"pupildiameter_{eye}"].to_numpy(dtype=float) for eye in EYES]
@@ -86,5 +63,5 @@ def clean_pupil(frame, pipeline, config=PupilConfig(), *, algorithm=None):
         result[f"pupildiameter_{eye}"] = y
         result[f"{eye}_flagged"] = invalid
         result[f"{eye}_interpolated"] = filled
-    result["pupil_mean_mm"] = result[[f"pupildiameter_{eye}" for eye in EYES]].mean(axis=1)
+    result["pupil_mean_mm"] = result[[f"pupildiameter_{eye}" for eye in EYES]].mean(axis=1, skipna=False)
     return result

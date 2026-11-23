@@ -174,6 +174,21 @@ or a Vietnamese institutional affiliation among the listed authors.
    IT University of Copenhagen (Hansen). Discusses benefits and
    limitations of binocular signals for precision and artifact screening.
 
+5. **Tom Woelders; Thomas Leenheers; Marijke C. M. Gordijn;
+   Roelof A. Hut; Domien G. M. Beersma; Emma J. Wams.**
+   *Melanopsin- and L-cone-induced pupil constriction is inhibited by
+   S- and M-cones in humans.*
+   **Proceedings of the National Academy of Sciences of the United States
+   of America**, 115(4), 792–797 (2018).
+   DOI: https://doi.org/10.1073/pnas.1716281115.
+   Affiliations: Groningen Institute for Evolutionary Life Sciences,
+   University of Groningen (all authors); Chrono@Work, Groningen
+   (Gordijn), the Netherlands. The study used left–right pupil
+   discrepancies to reject unreliable samples before LOESS filtering.
+   Therefore **binocular disagreement is itself established prior art**;
+   our differential-innovation construction must not be described as
+   inventing bilateral discrepancy screening.
+
 **Novelty assessment:** Combining signed, irregular-time, binocular
 second-difference cancellation, robust per-recording scale and conservative
 single-eye peak localization is a clearly specified algorithmic variant,

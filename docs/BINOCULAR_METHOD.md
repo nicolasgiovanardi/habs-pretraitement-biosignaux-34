@@ -115,6 +115,17 @@ additional assumptions or data.
 
 ## Evaluation protocol
 
+Three independent competitor masks are now available:
+`mask_binocular_disagreement` (direct local-median interocular discrepancy),
+`mask_loess` (robust local-linear trend residuals) and
+`mask_kret_filter` (Kret--Sjak-Shie-inspired rejection stages).
+The direct binocular method shares the **eye-attribution heuristic** with
+the innovation method, so a comparison isolates the anomaly score more
+effectively than changing both score and localization at once.
+See [COMPETITOR_BASELINES.md](COMPETITOR_BASELINES.md).
+
+
+
 The main batch now includes `mask_binocular_innovation` as a sixth method,
 retaining the existing five methods unchanged. The separate validation
 runner writes `binocular_probes.csv` with paired per-recording synthetic

@@ -5,11 +5,12 @@ import zlib
 from joblib import Parallel, delayed, parallel_config
 import numpy as np
 import pandas as pd
-from ..config import EYES, PupilConfig
+from ..config import BATCH_PIPELINES, EYES, PupilConfig
 from ..data.discovery import discover_recordings
 from ..data.loader import load_pupil_recording
 from ..data.metadata import MissingOculometryError
-from ..processing.pipeline import clean_eye
+from ..processing.pipeline import clean_eye, clean_pupil
+from ..evaluation.artefact_reduction import quality_summary
 from .budgets import compare_budgets
 from .injections import injection_rows
 from .review import prepare_review, review_candidates
@@ -23,7 +24,7 @@ def evaluate(path, max_rate_discrepancy_pct=None):
     try:
         rec = load_pupil_recording(path)
     except MissingOculometryError:
-        return [], [], [], [path.stem], [], []
+        return [], [], [], [path.stem], [], [], []
     discrepancy = abs(rec.info["rate_discrepancy_percent"])
     if max_rate_discrepancy_pct is not None and discrepancy > max_rate_discrepancy_pct:
         raise ValueError(
@@ -43,13 +44,18 @@ def evaluate(path, max_rate_discrepancy_pct=None):
             injections.append(dict(**key, **row))
         review.extend(review_candidates(rec, eye, masks, rng))
     binocular = probe_recording(rec, config)
+    # Same held-out recording, identical quality diagnostics for every pipeline.
+    competitor_quality = []
+    for method in BATCH_PIPELINES:
+        cleaned = clean_pupil(rec.samples, method, config)
+        competitor_quality.extend(quality_summary(rec, cleaned, method, config))
     timing = {"participant": rec.participant, "recording": path.stem,
               "timestamp_source": rec.info["timestamp_source"],
               "effective_rate_hz": rec.info["effective_rate_hz"],
               "reconstructed_rate_hz": rec.info["reconstructed_rate_hz"],
               "rate_discrepancy_percent": rec.info["rate_discrepancy_percent"],
               "timebase_grid_drift_s": rec.info["timebase_grid_drift_s"]}
-    return budgets, injections, review, [], [timing], binocular
+    return budgets, injections, review, [], [timing], binocular, competitor_quality
 
 
 def run(data_dir, out_dir, *, pilot=False, n_jobs=12, max_rate_discrepancy_pct=None):
@@ -65,7 +71,7 @@ def run(data_dir, out_dir, *, pilot=False, n_jobs=12, max_rate_discrepancy_pct=N
     with parallel_config(backend="loky", inner_max_num_threads=1):
         results = Parallel(n_jobs=n_jobs)(
             delayed(evaluate)(p, max_rate_discrepancy_pct) for p in paths)
-    budgets, injections, review, skips, timing, binocular = (
+    budgets, injections, review, skips, timing, binocular, competitor_quality = (
         [row for block in group for row in block] for group in zip(*results))
     if not budgets:
         raise ValueError("No eye recordings in selected cohort")
@@ -73,6 +79,7 @@ def run(data_dir, out_dir, *, pilot=False, n_jobs=12, max_rate_discrepancy_pct=N
     pd.DataFrame(injections).to_csv(out / "injections.csv", index=False)
     pd.Series(skips, name="missing_oculometry").to_csv(out / "skipped.csv", index=False)
     pd.DataFrame(timing).to_csv(out / "timing_audit.csv", index=False)
+    pd.DataFrame(competitor_quality).to_csv(out / "competitor_quality.csv", index=False)
     pd.DataFrame(binocular, columns=[
         "participant", "recording", "scenario", "method",
         "injection_sites", "newly_left_rejected", "newly_right_rejected",

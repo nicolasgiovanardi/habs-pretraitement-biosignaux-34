@@ -158,7 +158,7 @@ def kret_rejection_mask(t, x, baseline_invalid, config):
     first = _deviation_outliers(t, x, candidate, config.loess_span_s,
                                 config.kret_trend_mads, config.kret_trend_floor_mm)
     # Refit without first-pass outliers, then reconsider all candidates.
-    second = np.zeros(len(x), dtype=bool)
+    second = first.copy()
     trend = robust_loess_trend(t, x, candidate & ~first, config.loess_span_s)
     residual = np.abs(x - trend)
     fit = candidate & np.isfinite(residual)

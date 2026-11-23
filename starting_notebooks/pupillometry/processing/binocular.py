@@ -67,7 +67,8 @@ def differential_innovation_masks(t, left, right, invalid_left, invalid_right, c
         np.abs(innovation_right) + config.binocular_min_dominance_mm)
     dom_right = np.abs(innovation_right) > (
         np.abs(innovation_left) + config.binocular_min_dominance_mm)
-    # The signed residuals and dominance disambiguate which eye is corrupted.
+    # Residual dominance is a heuristic eye attribution, not an identifiable
+    # direction of corruption without an additional smoothness/noise bound.
     # Do not touch original baseline-invalid samples.
     return (candidate & dom_left & ~invalid_left,
             candidate & dom_right & ~invalid_right)

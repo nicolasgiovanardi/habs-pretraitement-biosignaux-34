@@ -36,12 +36,39 @@ under adding an arbitrary affine function to either eye. This follows from
 the linearity of `R`, the identity `R[s]-R[s]=0`, and exactness of
 linear interpolation on affine functions. It holds for irregular sampling.
 
+**Limitation of attribution.** Cancellation is an exact property of the
+*differential score*, not a guarantee that the subsequent per-eye assignment
+is correct. With only two observed traces and unrestricted latent signal
+`s(t)`, the side of corruption is non-identifiable: either observed eye can
+be declared the latent signal and the other the corrupted measurement. The
+implementation uses residual dominance as an **eye-attribution heuristic**,
+not an identification theorem.
+
 **Proposition 2 (one-sample impulse).** In the noiseless case, if
 `A_L,j=a`, `A_R,j=0` and both vanish elsewhere, then
 `D_j=a/c_j`. On a *uniform* grid the immediate neighboring differential
 innovations are `-a/(2*c)`; the center absolute innovation is twice either
 neighboring one. A local-maximum check therefore identifies the impulse
 center, provided the thresholds permit it and valid neighboring triples exist.
+
+**Proposition 3 (sufficient condition for correct eye attribution).**
+Suppose `s` is twice differentiable with `|s''(t)| <= M` on the
+neighboring interval, so its linear-interpolation residual is bounded by
+`B_i=(M/2)*(t_i-t_(i-1))*(t_(i+1)-t_i)`. Let the left-eye
+artifact contribute signed innovation `a` at the center, with zero
+right-eye artifact innovation, and suppose the noise residuals are bounded
+by `E_L` and `E_R`. Then
+
+```text
+|R_L| >= |a| - B_i - E_L,
+|R_R| <= B_i + E_R.
+```
+
+The left-eye dominance condition with margin `delta` is guaranteed if
+`|a| > 2*B_i + E_L + E_R + delta`. An analogous statement holds for
+right-eye corruption. The code does **not** know `M`, `E_L` or `E_R`,
+so this is a conditional mathematical guarantee, not a claimed performance
+bound on HABS.
 
 **Conditional Gaussian calculation (not an implemented calibration
 guarantee).** If the noises are temporally independent and independent
@@ -70,7 +97,7 @@ For a center `i`, require all of:
 3. the absolute signed interpolation residual in the selected eye exceeds
    the other eye's residual by more than 0.03 mm.
 
-Only the selected eye's center sample is additionally masked. If fewer than
+Only the heuristically selected eye's center sample is additionally masked. If fewer than
 40 eligible triples exist, do not make additional binocular rejections.
 Endpoints and positions next to missing data are conservatively excluded.
 

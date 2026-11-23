@@ -1,0 +1,156 @@
+"""Synthetic invariants for masking, retention, injections and timebase."""
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import numpy as np
+import pandas as pd
+
+import process
+from starting_notebooks.pupillometry.config import PupilConfig
+from starting_notebooks.pupillometry.data.loader import estimated_timestamps
+from starting_notebooks.pupillometry.processing.pipeline import clean_eye
+from starting_notebooks.pupillometry.processing.robust import curvature_error
+from starting_notebooks.pupillometry.validation.budgets import compare_budgets
+from starting_notebooks.pupillometry.validation.injections import injection_rows
+from starting_notebooks.pupillometry.validation.run import run
+from starting_notebooks.pupillometry.validation.summary import summarize
+from starting_notebooks.pupillometry.validation.ratings import score
+
+
+class ProcessingTests(unittest.TestCase):
+    def test_curvature_vanishes_on_linear_signal_irregular_time(self):
+        t = np.array([0., .1, .25, .31, .6])
+        x = 4. + 2. * t
+        np.testing.assert_allclose(curvature_error(t, x)[1:-1], 0, atol=1e-14)
+
+    def test_curvature_finds_single_spike_not_linear_trend(self):
+        t = np.arange(21, dtype=float) / 100
+        x = 4. + .4*t
+        x[10] += .6
+        residual = curvature_error(t, x)
+        self.assertGreater(residual[10], .5)
+        self.assertEqual(residual[0], 0) if False else self.assertTrue(np.isnan(residual[0]))
+        self.assertLess(residual[4], 1e-10)
+
+    def test_clean_eye_checks_monotonic_timestamps(self):
+        t = np.array([0., .1, .1, .2])
+        with self.assertRaisesRegex(ValueError, "strictly increasing"):
+            clean_eye(t, np.array([4., 4., 4., 4.]), "mask_curvature", PupilConfig())
+
+    def test_matched_retention_both_scopes(self):
+        t = np.arange(600, dtype=float) * .01
+        x = 4 + .03*np.sin(t*4) + .5*(np.arange(600) % 17 == 0)
+        base = np.zeros(len(x), dtype=bool)
+        base[240] = True
+        rows = pd.DataFrame(compare_budgets(t, x, base, PupilConfig(),
+                                            np.random.default_rng(14)))
+        self.assertEqual(set(rows.scope), {"common_triples", "all_valid"})
+        self.assertTrue(rows.feasible.all())
+        self.assertEqual(len(rows), 18)
+        for (scope, target), frame in rows.groupby(["scope", "target"]):
+            self.assertEqual(frame.retained.nunique(), 1)
+            self.assertEqual(frame.retained.iloc[0], round(len(x)*target/100))
+            self.assertEqual(frame.method.nunique(), 3)
+        sizes = rows.groupby("scope").candidate_count.first()
+        self.assertGreater(sizes["all_valid"], sizes["common_triples"])
+
+    def test_injections_report_new_and_existing_rejections(self):
+        t = np.arange(3000, dtype=float) / 100
+        x = 4 + .001*np.sin(t)
+        masks = {k: np.zeros(len(x), dtype=bool)
+                 for k in ("mask_only", "mask_curvature", "mask_speed_mad", "mask_size_zscore")}
+        rows = pd.DataFrame(injection_rows(t, x, masks, PupilConfig(),
+                                           np.random.default_rng(2)))
+        self.assertFalse(rows.empty)
+        self.assertEqual(set(rows.kind), {"spike", "step", "step_long", "dilation"})
+        self.assertEqual(set(rows.context), {"clean"})
+        self.assertTrue((rows.newly_detected <= rows.detected).all())
+        self.assertTrue((rows.newly_centre_lost <= rows.centre_lost).all())
+
+    def test_timebase_reports_grid_discrepancy_not_acquisition_error(self):
+        t, rate, drift = estimated_timestamps(2., 11., 1001, 100.)
+        self.assertEqual(len(t), 1001)
+        self.assertAlmostEqual(rate, 1000/9)
+        self.assertAlmostEqual(drift, 1.)
+        with self.assertRaisesRegex(ValueError, "Invalid export timebase"):
+            estimated_timestamps(3, 2, 10, 100)
+
+    def test_bad_dispatch_mode_rejected(self):
+        with patch.object(process, "RUN", "validaton"):
+            with self.assertRaisesRegex(ValueError, "Unknown HABS RUN"):
+                process.process(Path("sample"), Path("out"))
+
+    def test_negative_timebase_tolerance_rejected(self):
+        with self.assertRaisesRegex(ValueError, "finite and nonnegative"):
+            run("sample", "out/test", max_rate_discrepancy_pct=-.5)
+
+
+class ReportingTests(unittest.TestCase):
+    def test_scope_specific_summaries_do_not_pool_comparisons(self):
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            budget = []
+            for scope in ("common_triples", "all_valid"):
+                for target in (97, 98, 99):
+                    for participant in ("P100", "P101"):
+                        for method, count in (("curvature", 6), ("speed", 4), ("size", 2)):
+                            budget.append(dict(
+                                participant=participant, recording=participant+"_day-1_task-video_multimodal",
+                                eye="left", scope=scope, target=target, method=method,
+                                feasible=True, retained=target, covered_jump_episodes=count,
+                                raw_jump_episodes=10))
+            pd.DataFrame(budget).to_csv(folder/"budgets.csv", index=False)
+            injections = []
+            for context in ("clean", "challenging"):
+                for kind in ("spike", "step_long"):
+                    for method in ("curvature", "speed", "size"):
+                        injections.append(dict(
+                            context=context, kind=kind, method=method, events=2,
+                            detected=1, newly_detected=1, centre_lost=1,
+                            newly_centre_lost=1, affected_samples=4,
+                            affected_rejected=2, newly_affected_rejected=2,
+                            neighbour_samples=4, neighbour_lost=0,
+                            newly_neighbour_lost=0))
+            pd.DataFrame(injections).to_csv(folder/"injections.csv", index=False)
+            summarize(folder)
+            result = pd.read_csv(folder/"retention_curve.csv")
+            self.assertEqual(set(result.scope), {"common_triples", "all_valid"})
+            self.assertEqual(len(result), 18)
+            self.assertTrue((folder/"retention_curve_all_valid.png").is_file())
+
+    def test_review_requires_agreement_to_create_adjudicated_cases(self):
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            pd.DataFrame({
+                "case": ["W001", "W002", "W003", "W004"],
+                "group": [0, 1, 2, 3],
+            }).to_csv(folder/"private_review_key.csv", index=False)
+            a = folder/"a.csv"
+            b = folder/"b.csv"
+            pd.DataFrame({
+                "case": ["W004", "W001", "W002", "W003"],
+                "rating": ["likely artefact", "plausible signal",
+                           "likely artefact", "uncertain"],
+            }).to_csv(a, index=False)
+            pd.DataFrame({
+                "case": ["W001", "W002", "W003", "W004"],
+                "rating": ["plausible signal", "plausible signal",
+                           "uncertain", "likely artefact"],
+            }).to_csv(b, index=False)
+            score(folder, [a, b])
+            consensus = pd.read_csv(folder/"review_consensus.csv")
+            self.assertEqual(consensus.loc[consensus.case.eq("W002"), "consensus"].item(),
+                             "disagreement")
+            self.assertEqual(consensus.adjudicated.sum(), 2)
+            self.assertTrue((folder/"review_method_descriptives.csv").is_file())
+            bad = folder/"bad.csv"
+            pd.DataFrame({"case": ["W001"]*4,
+                          "rating": ["uncertain"]*4}).to_csv(bad, index=False)
+            with self.assertRaises(ValueError):
+                score(folder, [bad, b])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,5 +1,13 @@
 # HABS biosignal preprocessing
 
+> **Validation audit:** The 23 November 2026 numerical results below describe the
+> historical protocol at commit [`ffb99bcb`](https://github.com/XuananLe/habs-pretraitement-biosignaux-34/commit/ffb99bcbafeea1e7387aa0d251ee3ca556889fd8).
+> The updated code adds a full-valid-sample ranking scope, synthetic stress tests,
+> reconstructed-timebase audits, reviewer-consensus reporting, and regression tests.
+> Results must be recomputed before assigning new numbers to the updated protocol.
+> See [validation audit](docs/VALIDATION_AUDIT.md).
+
+
 See the [23 November experiment log](#experiment-log-for-23-november-2026) for the pilot, full-dataset comparisons, held-out results and blinded-review status.
 
 ## HABS submission
@@ -160,20 +168,24 @@ python -m starting_notebooks.pupillometry.validation.ratings out/validation
 
 Omit `--pilot` to evaluate the non-calibration IDs. The two local reporting
 commands use matplotlib. The validation runner requires no video timestamps or labels.
+Each validation run also writes `timing_audit.csv`; optional
+`--max-rate-discrepancy-pct` enforces a chosen export-timebase consistency tolerance.
+Per-sample hardware acquisition timestamps are unavailable.
 
-- **Mask injections.** Sample up to 24 non-overlapping windows per eye and recording
-  that all four frozen masks originally accepted (including 100 ms flanks).
-  Test single-sample spikes and approximately 100 ms steps of ±0.5 or ±1 mm,
-  and approximately 1 s smooth Hann pulses of +0.5 or +1 mm. Each condition
-  uses its own copy of the recording at the same locations. Report any-event
-  detection, centre loss, affected-sample rejection and flanking-sample loss.
-- **Matched retention.** Rank by curvature, maximum-neighbour speed and absolute
-  deviation from mean diameter on the same finite triples after blink masking.
-  Use the same random ordering to break ties. Match total retained counts to
-  97%, 98%, or 99% of finite input (nearest sample); exclude an infeasible eye
-  for all methods at that target. These are score rankings; the size rule's
-  production SD gate and original fixed thresholds are disabled for this comparison.
-  Intervals use 4,000 paired participant-cluster bootstrap replicates.
+- **Mask injections.** Sample at most 16 completely clean and eight partly
+  preflagged-context windows per recording and eye. Inject isolated spikes,
+  short (100 ms) and sustained (1 s) steps and smooth (1 s) Hann dilations.
+  Each condition uses the same sites within its context and its own copy of
+  the recording. Report both total and *new* rejections relative to each
+  method's original mask; never pool the two contexts.
+- **Matched retention.** Rank curvature, maximum-neighbour speed and absolute
+  deviation from mean diameter in separate `common_triples` and `all_valid`
+  scopes. Use the same random ordering to break ties within a scope. Match
+  total retained counts to 97%, 98%, or 99% of finite input (nearest sample).
+  Exclude a recording-eye from all methods if any method lacks enough defined
+  scores to attain the budget. The size score's production SD gate and original
+  fixed thresholds remain disabled in these ranking experiments. Do not pool
+  scopes. Intervals use 4,000 paired participant-cluster bootstrap replicates.
 - **Blinded review.** Randomly sample up to 50 different participants per
   decision group, reserving up to five places per group for participants with
   curvature retention below 95%. Choose eligible recording/eye proportional
@@ -187,7 +199,7 @@ commands use matplotlib. The validation runner requires no video timestamps or l
 
 ### Experiment log for 23 November 2026
 
-The afternoon experiments asked whether a centre sample that differs sharply from its two neighbours can identify more suspicious jumps at a given data-retention level. The CURATED comparisons used only the eye timeline because HABS reported misalignment with videos and other modalities. **Jump coverage** is the percentage of raw speed-defined episodes for which masking breaks every above-threshold transition. **Observed retention** is the percentage of originally finite samples kept. All five production methods leave every retained diameter unchanged, so that metric alone cannot distinguish them.
+The **historical** afternoon experiments asked whether a centre sample that differs sharply from its two neighbours can identify more suspicious jumps at a given data-retention level. The CURATED comparisons used only the eye timeline because HABS reported misalignment with videos and other modalities. **Jump coverage** is the percentage of raw speed-defined episodes for which masking breaks every above-threshold transition. **Observed retention** is the percentage of originally finite samples kept. All five production methods leave every retained diameter unchanged, so that metric alone cannot distinguish them.
 
 #### Development and calibration
 

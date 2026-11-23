@@ -93,6 +93,9 @@ def batch_metadata(paths, data_dir, tables, config, layer):
                 lambda t: t.marker_status.eq("truncated_by_export"), ["recording", "trial"]].drop_duplicates()),
             "reference_response_evaluation": "not run: requires trusted baseline-corrected reference responses",
             "decoding_evaluation": "not run: requires aligned held-out predictions",
+            "binocular_innovation_protocol": (
+                "unscaled within-recording differential-residual MAD; exploratory "
+                "transductive scale, no finite-sample false-alarm guarantee"),
             "requested_recordings": [str(p.relative_to(data_dir)) for p in paths],
             "processed_recordings": len(tables["recordings"]),
             "failed_recordings": len(tables["processing_errors"])}

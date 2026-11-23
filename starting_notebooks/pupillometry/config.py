@@ -4,7 +4,8 @@ from dataclasses import asdict as config_dict, dataclass
 
 
 PIPELINES = ("raw", "mask_only")
-BATCH_PIPELINES = (*PIPELINES, "mask_speed_mad", "mask_size_zscore", "mask_curvature")
+BATCH_PIPELINES = (*PIPELINES, "mask_speed_mad", "mask_size_zscore", "mask_curvature",
+                   "mask_binocular_innovation")
 EYES = ("left", "right")
 
 
@@ -23,6 +24,12 @@ class PupilConfig:
     max_trial_missing_fraction: float = 0.2  # Protocol choice, not a universal cutoff.
     rejection_speed_mads: float = 16.0
     curvature_cutoff_mm: float = 0.293
+    # Binocular differential innovation: exploratory unsupervised within-recording scale.
+    binocular_sigma_multiplier: float = 6.0
+    binocular_sigma_floor_mm: float = 0.01
+    binocular_min_dominance_mm: float = 0.03
+    binocular_peak_ratio: float = 1.25
+    binocular_min_calibration_triples: int = 40
 
     def __post_init__(self):
         from math import isfinite
@@ -33,6 +40,17 @@ class PupilConfig:
             raise ValueError("Rejection MAD multiplier must be finite and positive")
         if not isfinite(self.curvature_cutoff_mm) or self.curvature_cutoff_mm <= 0:
             raise ValueError("Curvature cutoff must be finite and positive")
+        if not isfinite(self.binocular_sigma_multiplier) or self.binocular_sigma_multiplier <= 0:
+            raise ValueError("Binocular sigma multiplier must be finite and positive")
+        if not isfinite(self.binocular_sigma_floor_mm) or self.binocular_sigma_floor_mm <= 0:
+            raise ValueError("Binocular sigma floor must be finite and positive")
+        if not isfinite(self.binocular_min_dominance_mm) or self.binocular_min_dominance_mm < 0:
+            raise ValueError("Binocular dominance margin must be finite and nonnegative")
+        if not isfinite(self.binocular_peak_ratio) or self.binocular_peak_ratio <= 1:
+            raise ValueError("Binocular local-peak ratio must exceed one")
+        if (not isinstance(self.binocular_min_calibration_triples, int)
+                or self.binocular_min_calibration_triples < 3):
+            raise ValueError("Binocular minimum calibration triples must be >= 3")
         if not 0 <= self.max_trial_missing_fraction <= 1:
             raise ValueError("Trial missing fraction must be between zero and one")
 

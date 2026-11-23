@@ -4,10 +4,13 @@ import numpy as np
 import pandas as pd
 from ..config import BATCH_PIPELINES, EYES, PupilConfig
 from .masking import artefact_mask
+from .binocular import differential_innovation_masks
 from .robust import curvature_error, dilation_speed_outliers
 
 
 def clean_eye(t, x, pipeline, config):
+    if pipeline == "mask_binocular_innovation":
+        raise ValueError("Binocular innovation requires both eyes; use clean_pupil")
     if pipeline not in BATCH_PIPELINES:
         raise ValueError(f"Unknown pipeline: {pipeline}")
     dt = np.diff(t)
@@ -58,12 +61,27 @@ def clean_pupil(frame, pipeline, config=PupilConfig(), *, algorithm=None):
         result["pupil_mean_mm"] = result[[f"pupildiameter_{eye}" for eye in EYES]].mean(axis=1)
         return result
     result = frame.copy()
-    for eye in EYES:
-        name = f"pupildiameter_{eye}"
-        x = frame[name].to_numpy(dtype=float)
-        y, invalid, filled = clean_eye(result.time_s.to_numpy(), x, pipeline, config)
-        result[name] = y
-        result[f"{eye}_flagged"] = invalid
-        result[f"{eye}_interpolated"] = filled
+    if pipeline == "mask_binocular_innovation":
+        t = frame.time_s.to_numpy(dtype=float)
+        original = [frame[f"pupildiameter_{eye}"].to_numpy(dtype=float) for eye in EYES]
+        baseline = [clean_eye(t, x, "mask_only", config) for x in original]
+        extra = differential_innovation_masks(
+            t, original[0], original[1], baseline[0][1], baseline[1][1], config)
+        for i, eye in enumerate(EYES):
+            name = f"pupildiameter_{eye}"
+            invalid = baseline[i][1] | extra[i]
+            y = original[i].copy()
+            y[invalid] = np.nan
+            result[name] = y
+            result[f"{eye}_flagged"] = invalid
+            result[f"{eye}_interpolated"] = np.zeros(len(y), dtype=bool)
+    else:
+        for eye in EYES:
+            name = f"pupildiameter_{eye}"
+            x = frame[name].to_numpy(dtype=float)
+            y, invalid, filled = clean_eye(result.time_s.to_numpy(), x, pipeline, config)
+            result[name] = y
+            result[f"{eye}_flagged"] = invalid
+            result[f"{eye}_interpolated"] = filled
     result["pupil_mean_mm"] = result[[f"pupildiameter_{eye}" for eye in EYES]].mean(axis=1)
     return result

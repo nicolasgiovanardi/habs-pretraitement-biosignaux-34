@@ -1,52 +1,30 @@
-# pupil_checks
+# Legacy pupil-checks study
 
-Compares eight pupil cleaning methods on every PREPROCESSED participant, on held-out data
-(learn on day 1, test on day 2; people with one video day: first half → second half).
+This optional, independent analysis operates on `PREPROCESSED` recordings.
+It is **not** imported by the main `batch` or `validation` pipeline and was
+not part of the November 23 curvature comparison.
 
-| Method | What it does |
-| --- | --- |
-| `raw` | only impossible values removed |
-| `standard` | blink edges removed, gaps < 0.5 s filled, 100 ms smoothing |
-| `gaze_linear` | standard + straight-line gaze correction (baseline) |
-| `ours_U` | standard + U-shape eye-angle correction |
-| `ours_U_down` | ours_U + drop moments looking far down (eyelid), per-session threshold (gaze_y > 2.5 robust SD) |
-| `ours_full` | ours_U_down + better eye + drop body-ruler / one-eye / fast-head moments |
-| `shared_U` | like ours_U, but the correction is the median of everyone else's: no training day from this person |
-| `shared_U_down` | shared_U + drop moments looking far down |
+The older experiment compares `raw`, `standard`, `gaze_linear`,
+`ours_U`, `ours_U_down`, `ours_full`, `shared_U` and `shared_U_down`
+on held-out segments. It reports binocular agreement, gaze-angle dependence,
+noise, sample retention, and associations with arousal/GSR. The shared-U
+variants derive a correction from other participants.
 
-The `shared_*` methods answer "does the fix work on a new person?". Each person's own correction is
-fitted first; a person is then corrected with the median of the other people's corrections, with gaze
-scaled by the test session itself, so nothing is learned from their training part. They are scored on
-the same held-out part as the other methods.
+## Run
 
-Metrics per method: geometry left in the pupil, left-right agreement, noise, data kept,
-reaction at video start, and pooled per-video pupil vs arousal / GSR, plus arousal after
-removing brightness with the crowd (other people's average response to the same video).
-Per-person checks: data availability, left-right agreement, eye distance (body ruler),
-time looking down, and when eye movements happen after the artefact markers.
-Artefact windows: for the four instructed movements (eyes left/right, eyes up/down, turn head,
-tilt head), how much of the movement falls inside the 5 s marked window, when it really starts
-and ends, and how it splits over the 5 s blocks after the marker (`artefact_timing.csv`,
-`artefact_timing.png`).
-
-Full-dataset results: [results_run9/RESULTS.md](results_run9/RESULTS.md)  
-How we got here (first checks on 1-10 people): [exploration/](exploration/README.md)
-
-## Run on HABS
-
-`process.py` has `RUN = "pupil_checks"`. Set `MAX_PARTICIPANTS = 5` for a smoke run,
-`None` for everyone. Push to `main`, then Actions → HABS → Run workflow.
-Results land in `pupil_checks/` in the job output (`habs ls`).
-
-## Run locally
+For HABS, set `RUN = "pupil_checks"` in the root `process.py`; the default
+remains `batch`. For local runs:
 
 ```bash
-python -m pupil_checks.run --data-dir ./sample --out-dir ./out/pupil_checks --max-participants 3
-python -m pupil_checks.make_plots --results ./out/pupil_checks
+python -m pupil_checks.run --data-dir sample --out-dir out/pupil_checks --max-participants 3
+python -m pupil_checks.make_plots --results out/pupil_checks
 ```
 
-`make_plots` needs matplotlib, so it runs on your own computer from the downloaded results,
-not inside the job.
+The runner writes `summary.csv`, `summary.txt`, `per_method.csv`,
+`per_person.csv`, `trials.csv`, `coefs.csv`, `artefact_timing.csv`,
+`errors.csv` and `run_metadata.json`. Plots can be regenerated from those
+CSV outputs with `make_plots.py`.
 
-Outputs: `summary.txt`, `summary.csv`, `per_method.csv`, `per_person.csv`, `trials.csv`,
-`coefs.csv`, `artefact_timing.csv`, `errors.csv`, `run_metadata.json`. No recordings or cleaned signals are written.
+See [historical run results](results_run9/RESULTS.md) for the November 15
+study. Earlier exploratory notebooks, local one-off scripts and generated
+plot images were removed from the current tree; they remain in Git history.

@@ -1,17 +1,13 @@
-"""HABS entry point.
+"""HABS entry point for curated pupillometry and optional legacy checks.
 
-RUN chooses what the HABS job does:
-  "validation"   -> blinded eye-window review, synthetic injections and matched retention
-  "pupil_checks" -> compare raw / standard / gaze_linear / ours_U / ours_U_down / ours_full
-                    on every PREPROCESSED participant (pupil_checks/run.py)
-  "batch"        -> compare raw and four pupil masking methods on CURATED
+RUN:
+  "batch"        -> curated recording quality and synthetic-gap reconstruction
+  "validation"   -> held-out masking, injections, timebase audit and review packets
+  "pupil_checks" -> independent legacy gaze-angle / binocular analysis on PREPROCESSED
 """
-
 from pathlib import Path
 
 RUN = "batch"
-
-# None processes everyone; use an integer for a smoke run.
 MAX_RECORDINGS = None
 MAX_PARTICIPANTS = None
 
@@ -22,7 +18,8 @@ def process(data_dir: Path, out_dir: Path) -> None:
         run(data_dir, out_dir)
     elif RUN == "pupil_checks":
         from pupil_checks.run import run_all
-        run_all(data_dir, Path(out_dir) / "pupil_checks", max_participants=MAX_PARTICIPANTS, n_jobs=8)
+        run_all(data_dir, Path(out_dir) / "pupil_checks",
+                max_participants=MAX_PARTICIPANTS, n_jobs=8)
     elif RUN == "batch":
         from starting_notebooks.pupillometry.batch import run_batch
         run_batch(data_dir, out_dir, layer="CURATED",

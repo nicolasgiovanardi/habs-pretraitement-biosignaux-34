@@ -1,11 +1,5 @@
-# Your dependencies. These are installed into the container your job runs in.
-# Pin versions, or a rebuild can change them under you.
-#
-# mne reads the BDF files; pandas and scipy are what the example uses. pyedflib
-# is what starting_notebooks/bdf_loader.py needs, if you copy it in here.
-#
-# Don't add habs-hack here: the platform runs your code itself, and the CLI is
-# installed separately by the workflow.
+# Runtime dependencies for HABS batch, held-out validation and reports.
+# Python 3.12; versions pinned for reproducibility.
 mne==1.13.2
 pyedflib==0.1.42
 numpy==2.4.6
@@ -14,3 +8,4 @@ scipy==1.17.1
 scikit-learn==1.9.1
 joblib==1.6.0
 pymovements==0.28.0
+matplotlib==3.10.8

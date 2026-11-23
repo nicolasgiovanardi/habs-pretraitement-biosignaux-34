@@ -8,6 +8,7 @@ import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from .config import BATCH_PIPELINES, PupilConfig
@@ -75,16 +76,17 @@ def evaluate_recording(rec, folder, config, plot=True):
             name = f"pupildiameter_{eye}"
             original = rec.samples[name].to_numpy(dtype=float)
             current = frame[name].to_numpy(dtype=float)
-            observed = pd.notna(original)
-            retained = observed & pd.notna(current)
-            rejected = observed & ~pd.notna(current)
+            observed = np.isfinite(original)
+            retained = observed & np.isfinite(current)
             n = int(observed.sum())
+            kept = int(retained.sum())
+            rejected = n - kept
             outputs["method_overview"].append(dict(
                 participant=rec.participant, recording=rec.path.stem,
                 task=rec.task, method=method, eye=eye,
                 input_present_pct=100*observed.mean(),
-                retained_observed_pct=100*retained.sum()/n if n else float("nan"),
-                rejected_observed_pct=100*rejected.sum()/n if n else float("nan"),
+                retained_observed_pct=100*kept/n if n else float("nan"),
+                rejected_observed_pct=100*rejected/n if n else float("nan"),
                 total_samples=len(original)))
     if plot:
         folder.mkdir(parents=True, exist_ok=True)

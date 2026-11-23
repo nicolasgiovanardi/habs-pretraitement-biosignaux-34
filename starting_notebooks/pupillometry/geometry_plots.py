@@ -171,7 +171,12 @@ def plot_mask_comparison(rec, cleaned, events, target, seconds=25.0):
     labels = []
     for method in methods:
         for eye in ("left", "right"):
-            rows.append(cleaned[method][f"{eye}_flagged"].to_numpy(dtype=bool)[ids])
+            name = f"pupildiameter_{eye}"
+            original = rec.samples[name].to_numpy(dtype=float)
+            output = cleaned[method][name].to_numpy(dtype=float)
+            rejected = np.isfinite(original) & ~np.isfinite(output)
+            missing = ~np.isfinite(original)
+            rows.append(np.where(missing[ids], 2, rejected[ids].astype(int)))
             labels.append(f"{method.replace('mask_', '')} | {eye[0].upper()}")
     matrix = np.vstack(rows).astype(int)
     fig, axes = plt.subplots(2, 1, figsize=(15, max(6, 3+len(rows)*.27)),
@@ -183,13 +188,13 @@ def plot_mask_comparison(rec, cleaned, events, target, seconds=25.0):
     axes[0].legend(ncol=2)
     axes[0].set_ylabel("Original diameter (mm)")
     axes[0].set_title("Raw observations; all methods evaluated on the same samples")
-    cmap = ListedColormap(["#f4f4f5", "#be123c"])
+    cmap = ListedColormap(["#f4f4f5", "#be123c", "#9ca3af"])
     axes[1].imshow(matrix, aspect="auto", interpolation="nearest", cmap=cmap,
-                   vmin=0, vmax=1,
+                   vmin=-.5, vmax=2.5,
                    extent=(t[ids[0]], t[ids[-1]], len(labels)-.5, -.5))
     axes[1].set_yticks(np.arange(len(labels)), labels=labels, fontsize=8)
     axes[1].set_xlabel("Reconstructed segment time (s)")
-    axes[1].set_title("Red = flagged by method (including shared baseline mask)")
+    axes[1].set_title("Red = newly absent observed sample; gray = already missing; raw is unmasked")
     fig.savefig(target, dpi=160)
     plt.close(fig)
     return True

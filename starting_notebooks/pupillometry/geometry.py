@@ -293,3 +293,35 @@ def event_geometry_rows(rec, features, clean, events):
                 if (inside & np.isfinite(axis)).any() else np.nan)
         rows.append(row)
     return rows
+
+def method_geometry_rows(rec, features, cleaned, bins=8):
+    """Rejection rate conditional on gaze eccentricity, relative to observed data.
+
+    "raw" retains all observed samples even though it reports diagnostic masks.
+    """
+    ecc = features.gaze_eccentricity_px.to_numpy(dtype=float)
+    finite = np.isfinite(ecc)
+    if finite.sum() < 100:
+        return []
+    edges = np.unique(np.quantile(ecc[finite], np.linspace(0, 1, bins+1)))
+    if len(edges) < 3:
+        return []
+    rows = []
+    for eye in EYES:
+        original = rec.samples[f"pupildiameter_{eye}"].to_numpy(dtype=float)
+        observed = np.isfinite(original) & finite
+        for method, cleaned_frame in cleaned.items():
+            output = cleaned_frame[f"pupildiameter_{eye}"].to_numpy(dtype=float)
+            rejected = np.isfinite(original) & ~np.isfinite(output)
+            for i, (lo, hi) in enumerate(zip(edges[:-1], edges[1:])):
+                members = observed & (ecc >= lo) & (
+                    (ecc <= hi) if i == len(edges)-2 else (ecc < hi))
+                count = int(members.sum())
+                if not count:
+                    continue
+                rows.append(dict(participant=rec.participant, recording=rec.path.stem,
+                                 task=rec.task, method=method, eye=eye,
+                                 eccentricity_bin=i, median_eccentricity_px=float(np.median(ecc[members])),
+                                 observed_samples=count, rejected_observed=int(rejected[members].sum()),
+                                 rejected_observed_pct=float(100*rejected[members].mean())))
+    return rows

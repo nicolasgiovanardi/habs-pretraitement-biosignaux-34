@@ -31,7 +31,7 @@ class ProcessingTests(unittest.TestCase):
         x[10] += .6
         residual = curvature_error(t, x)
         self.assertGreater(residual[10], .5)
-        self.assertEqual(residual[0], 0) if False else self.assertTrue(np.isnan(residual[0]))
+        self.assertTrue(np.isnan(residual[0]))
         self.assertLess(residual[4], 1e-10)
 
     def test_clean_eye_checks_monotonic_timestamps(self):

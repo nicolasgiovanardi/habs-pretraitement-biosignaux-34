@@ -22,9 +22,22 @@ not a replicated Snip & Stitch metric or evidence of gaze correction.
 import numpy as np
 
 from ..config import EYES, PupilConfig
-from ..processing.gaps import runs
 from ..processing.robust import speed as pupil_speed, speed_threshold
-from .data_availability import sample_coverage
+def sample_coverage(original, output, flagged, interpolated, pipeline):
+    observed = np.isfinite(original)
+    retained = observed & np.isfinite(output) & ~interpolated
+    if pipeline != "raw":
+        retained &= ~flagged
+    return {
+        "retained_observed_coverage_pct": 100 * retained.mean(),
+        "unchanged_retained_pct": (100 * np.mean(output[retained] == original[retained])
+                                   if retained.any() else np.nan),
+        "final_available_coverage_pct": 100 * np.isfinite(output).mean(),
+        "observed_retention_pct": (100 * retained.sum() / observed.sum()
+                                   if observed.any() else np.nan),
+    }
+
+
 
 
 def quality_summary(recording, cleaned, pipeline, config=PupilConfig()):
@@ -67,7 +80,8 @@ def jump_coverage(t, original, threshold, removed):
     jumps = np.zeros(len(t) - 1, dtype=bool)
     pairs = finite[:-1] & finite[1:]
     jumps[pairs] = np.abs(np.diff(original)[pairs] / np.diff(t)[pairs]) > threshold
-    starts, stops = np.array(list(runs(jumps)), dtype=int).reshape(-1, 2).T
+    starts = np.flatnonzero(jumps & ~np.r_[False, jumps[:-1]])
+    stops = np.flatnonzero(jumps & ~np.r_[jumps[1:], False]) + 1
     kept_edges = ~(removed[:-1] | removed[1:])
     cumulative = np.r_[0, kept_edges.cumsum()]
     covered = np.count_nonzero(cumulative[stops] == cumulative[starts])

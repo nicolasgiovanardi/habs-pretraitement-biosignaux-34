@@ -1,6 +1,6 @@
-"""Settings for pupil preprocessing and reconstruction evaluation."""
+"""Settings for nine pupil-masking methods."""
 
-from dataclasses import asdict as config_dict, dataclass
+from dataclasses import dataclass
 
 
 PIPELINES = ("raw", "mask_only")
@@ -20,9 +20,7 @@ class PupilConfig:
     blink_max_duration_s: float = 0.5
     blink_merge_gap_s: float = 0.005
     mask_margin_s: float = 0.02
-    max_gap_s: float = 0.25
     speed_mad_multiplier: float = 6.0  # Exploratory diagnostic, not a rejection rule.
-    max_trial_missing_fraction: float = 0.2  # Protocol choice, not a universal cutoff.
     rejection_speed_mads: float = 16.0
     curvature_cutoff_mm: float = 0.293
     # Binocular differential innovation: exploratory unsupervised within-recording scale.
@@ -70,23 +68,4 @@ class PupilConfig:
             value = getattr(self, name)
             if not isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be finite and positive")
-        if not 0 <= self.max_trial_missing_fraction <= 1:
-            raise ValueError("Trial missing fraction must be between zero and one")
 
-
-@dataclass(frozen=True)
-class ReconstructionConfig:
-    """Artificial-gap protocol, not a validated real-blink benchmark."""
-    gap_durations_s: tuple[float, ...] = (0.05, 0.1, 0.2)
-    max_gaps: int = 20
-    seed: int = 42
-
-    def __post_init__(self):
-        from math import isfinite
-
-        if not self.gap_durations_s or any(not isfinite(d) or d <= 0 for d in self.gap_durations_s):
-            raise ValueError("Gap durations must be finite and positive")
-        if len(set(self.gap_durations_s)) != len(self.gap_durations_s):
-            raise ValueError("Gap durations must be distinct")
-        if not isinstance(self.max_gaps, int) or self.max_gaps < 1:
-            raise ValueError("max_gaps must be a positive integer")

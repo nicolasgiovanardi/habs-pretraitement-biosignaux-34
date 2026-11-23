@@ -43,6 +43,9 @@ def recording_tables(path, config, reconstruction_config=ReconstructionConfig())
                  "effective_rate_hz": rec.info["effective_rate_hz"],
                  "reconstructed_rate_hz": rec.info["reconstructed_rate_hz"],
                  "rate_discrepancy_percent": rec.info["rate_discrepancy_percent"],
+                 "timebase_grid_drift_s": rec.info["timebase_grid_drift_s"],
+                 "nominal_end_s": rec.info["nominal_end_s"],
+                 "timestamp_source": rec.info["timestamp_source"],
                  "export_padding_removed_per_channel": rec.channels.export_padding_removed.max(),
                  "events": len(rec.events), "recording": path.stem}
     tables = {"recordings": pd.DataFrame([inventory]),

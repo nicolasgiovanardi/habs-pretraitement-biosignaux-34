@@ -9,7 +9,7 @@ def injection_rows(t, x, original_masks, config, rng):
     margin = max(1, round(0.1 / dt))
     pad = radius + margin
     jointly_accepted = ~np.logical_or.reduce(list(original_masks.values()))
-    candidates = np.arange(pad, len(x) - pad, 4 * pad)
+    candidates = np.arange(pad, len(x) - 2 * pad, 4 * pad)
     candidates += rng.integers(0, pad, size=len(candidates))
 
     groups = {"clean": [], "challenging": []}

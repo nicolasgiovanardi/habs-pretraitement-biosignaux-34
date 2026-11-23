@@ -44,10 +44,13 @@ def render_review(folder):
 
 def score(folder, ratings):
     key = pd.read_csv(folder/"private_review_key.csv")
+    if key.case.isna().any() or key.case.duplicated().any():
+        raise ValueError("Review key must contain distinct, nonempty case identifiers")
     for label, file in zip(("a","b"),ratings,strict=True):
         frame = pd.read_csv(file,keep_default_na=False)
         frame.rating = frame.rating.str.strip().str.lower()
-        if set(frame.case)!=set(key.case) or not frame.rating.isin(LABELS).all():
+        if (frame.case.isna().any() or frame.case.duplicated().any()
+                or set(frame.case)!=set(key.case) or not frame.rating.isin(LABELS).all()):
             raise ValueError("Every case needs one allowed rating from each reviewer")
         key = key.merge(frame[["case","rating"]].rename(columns={"rating":label}),validate="one_to_one")
     print("Exact agreement:", (key.a==key.b).mean(), "Cohen kappa:",
@@ -58,6 +61,28 @@ def score(folder, ratings):
     fractions = pd.crosstab(votes.group.map(names),votes.label,normalize="index")
     print(fractions.to_string())
     fractions.to_csv(folder/"review_rating_fractions.csv")
+    # Agreement is not ground truth; nonmatching or uncertain votes stay unadjudicated.
+    key["consensus"] = np.where(key.a.eq(key.b), key.a, "disagreement")
+    key["adjudicated"] = key.consensus.isin(["likely artefact", "plausible signal"])
+    key["curvature_rejects"] = key.group.isin([2, 3])
+    key["size_rejects"] = key.group.isin([1, 3])
+    key.to_csv(folder/"review_consensus.csv", index=False)
+
+    rows = []
+    for method, column in (("curvature", "curvature_rejects"), ("size", "size_rejects")):
+        selected = key[key[column]]
+        adjudicated = selected[selected.adjudicated]
+        rows.append({
+            "method": method,
+            "reviewed_selected": len(selected),
+            "adjudicated_selected": len(adjudicated),
+            "uncertain_or_disagreement": len(selected) - len(adjudicated),
+            "likely_artefact_fraction_of_adjudicated": (
+                adjudicated.consensus.eq("likely artefact").mean()
+                if len(adjudicated) else np.nan),
+        })
+    pd.DataFrame(rows).to_csv(folder/"review_method_descriptives.csv", index=False)
+    print("Reviewer consensus is descriptive for a stratified panel; it is not population precision.")
 
 
 if __name__=="__main__":

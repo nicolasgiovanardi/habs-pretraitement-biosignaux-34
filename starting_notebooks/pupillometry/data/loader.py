@@ -20,6 +20,20 @@ class PupilRecording:
     info: dict
 
 
+def estimated_timestamps(onset, end_s, n, rate):
+    """Uniform export-time estimate, not recovered hardware timestamps.
+
+    Grid drift is the endpoint disagreement against the effective-rate grid,
+    not a statistical bound on acquisition-time errors.
+    """
+    if not np.isfinite([onset, end_s, rate]).all() or rate <= 0 or n < 2 or end_s <= onset:
+        raise ValueError("Invalid export timebase")
+    timeline = np.linspace(onset, end_s, n)
+    reconstructed = (n - 1) / (end_s - onset)
+    drift = abs((end_s - onset) - (n - 1) / rate)
+    return timeline, reconstructed, drift
+
+
 def load_pupil_recording(path):
     """Read eye channels and annotations; timestamps follow the sidecar estimate."""
     path = Path(path)
@@ -47,12 +61,15 @@ def load_pupil_recording(path):
     if n < 2:
         raise ValueError("Not enough eye samples")
     samples = pd.DataFrame(columns)
-    samples.insert(0, "time_s", np.linspace(onset, end_s, n))
+    time_s, reconstructed_rate, grid_drift_s = estimated_timestamps(onset, end_s, n, rate)
+    samples.insert(0, "time_s", time_s)
     events = pd.DataFrame({"time_s": times, "duration_s": durations, "description": descriptions})
     events["code"] = pd.to_numeric(events.description, errors="coerce")
-    reconstructed_rate = (n - 1) / (end_s - onset)
     info = {"effective_rate_hz": rate, "reconstructed_rate_hz": reconstructed_rate,
             "rate_discrepancy_percent": 100 * (reconstructed_rate / rate - 1),
-            "onset_s": onset, "end_s": end_s, "timestamp_source": "estimated from record map",
+            "timebase_grid_drift_s": grid_drift_s,
+            "nominal_end_s": onset + (n - 1) / rate,
+            "onset_s": onset, "end_s": end_s,
+            "timestamp_source": "uniform estimate from BDF export and record map; not hardware times",
             "source_nan_counts": {name: provenance[name].get("source_nan_count") for name in columns}}
     return PupilRecording(path, match[1], int(match[2]), match[3], samples, pd.DataFrame(rows), events, info)

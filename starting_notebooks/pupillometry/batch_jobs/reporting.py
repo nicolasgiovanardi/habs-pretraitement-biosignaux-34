@@ -12,6 +12,7 @@ TABLE_COLUMNS = {
     "recordings": [
         "participant", "day", "task", "samples", "duration_s",
         "effective_rate_hz", "reconstructed_rate_hz", "rate_discrepancy_percent",
+        "timebase_grid_drift_s", "nominal_end_s", "timestamp_source",
         "export_padding_removed_per_channel", "events", "recording",
     ],
     "quality_by_recording_eye": [

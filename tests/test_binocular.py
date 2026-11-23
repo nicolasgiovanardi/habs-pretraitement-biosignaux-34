@@ -100,7 +100,7 @@ class DifferentialInnovationTests(unittest.TestCase):
             self.masks(left=self.left[:-1])
         with self.assertRaises(ValueError):
             self.masks(t=np.zeros(len(self.t)))
-        with self.assertRaisesRegex(ValueError, "Binocular innovation requires both"):
+        with self.assertRaisesRegex(ValueError, "Binocular mask requires both"):
             clean_eye(self.t, self.left, "mask_binocular_innovation", self.config)
         with self.assertRaises(ValueError):
             PupilConfig(binocular_peak_ratio=1)

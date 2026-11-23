@@ -10,7 +10,8 @@ import pandas as pd
 import process
 from starting_notebooks.pupillometry.batch import run_batch
 from starting_notebooks.pupillometry.config import PupilConfig
-from starting_notebooks.pupillometry.data.loader import estimated_timestamps
+from starting_notebooks.pupillometry.data.loader import (
+    estimated_timestamps, read_record_map, channel_indices, channel_label_matches)
 from starting_notebooks.pupillometry.processing.pipeline import clean_eye
 from starting_notebooks.pupillometry.processing.robust import curvature_error, signed_innovation
 from starting_notebooks.pupillometry.validation.budgets import compare_budgets
@@ -97,6 +98,16 @@ class ProcessingTests(unittest.TestCase):
         self.assertAlmostEqual(drift, 1.)
         with self.assertRaisesRegex(ValueError, "Invalid export timebase"):
             estimated_timestamps(3, 2, 10, 100)
+
+    def test_standalone_eye_record_map_helpers(self):
+        with TemporaryDirectory() as tmp:
+            bdf = Path(tmp) / "P001_day-1_task-artefact_multimodal.bdf"
+            bdf.with_suffix(".record_map").write_text('{"stream_map": {"one": {}}}')
+            self.assertIn("stream_map", read_record_map(bdf))
+            self.assertEqual(channel_indices({"channel_ranges": [4, 6]}), [4, 5, 6])
+            self.assertEqual(channel_indices({"channel_indices": [2, 7]}), [2, 7])
+            self.assertTrue(channel_label_matches("pupildiameter_left", "pupildiameter_le"))
+            self.assertFalse(channel_label_matches("wrong", "pupildiameter_le"))
 
     def test_bad_dispatch_mode_rejected(self):
         with patch.object(process, "RUN", "validaton"):

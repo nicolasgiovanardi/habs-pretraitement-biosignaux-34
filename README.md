@@ -23,12 +23,9 @@ Python 3.12; `pip install -r requirements.txt`.
 python -m starting_notebooks.pupillometry.batch sample out/batch --max-recordings 1
 
 # Matched-retention budgets, four kinds of synthetic injections,
-# binocular negative controls, and blinded review candidates
+# and binocular negative controls
 python -m starting_notebooks.pupillometry.validation.run sample out/validation --pilot --n-jobs 1
 python -m starting_notebooks.pupillometry.validation.summary out/validation
-python -m starting_notebooks.pupillometry.validation.ratings out/validation
-# After independently completed review sheets are returned:
-# python -m starting_notebooks.pupillometry.validation.ratings out/validation --ratings A.csv B.csv
 
 # Detailed geometry analysis and six figures per selected recording
 python -m starting_notebooks.pupillometry.geometry_report sample out/geometry \
@@ -49,14 +46,14 @@ ordinary Git pushes.
 | Workflow | Main outputs |
 | --- | --- |
 | Batch | `quality.csv`: nine-method per-recording/per-eye retention, observed missingness, raw jump coverage, residual speed and discontinuity rates. `comparison.csv`, `participant_summary.csv`, `analysis.md`: paired, participant-balanced summaries. |
-| Validation | `budgets.csv`: matched 97/98/99% retention for **curvature, speed, size** under `common_triples` and `all_valid` scopes. `injections.csv`: clean/challenging contexts with spike, short step, long step, smooth dilation. `binocular_probes.csv`, `competitor_quality.csv`, `timing_audit.csv`, blind-review key/traces. The summary command generates `retention_curve.csv`, `paired_differences.csv`, `injection_summary.csv` and figures. The review command creates two independent reviewer packets; ratings must be supplied by people. |
+| Validation | `budgets.csv`: matched 97/98/99% retention for **curvature, speed, size** under `common_triples` and `all_valid` scopes. `injections.csv`: clean/challenging contexts with spike, short step, long step, smooth dilation. `binocular_probes.csv`, `competitor_quality.csv`, `timing_audit.csv`. The summary command generates `retention_curve.csv`, `paired_differences.csv`, `injection_summary.csv` and figures. |
 | Geometry | `geometry_correlations.csv`, `blocked_geometry_association.csv` (time-only vs time-plus-geometry regression with contiguous folds and 2-second purge), `gaze_maps.csv`, `method_geometry.csv`, `events_geometry.csv`, `method_overview.csv`, plus up to six diagnostic PNGs per plotted recording. |
 
 Batch, validation, and geometry outputs are **separate experiments**:
 fixed-threshold comparisons do not control sample retention, while
 matched-retention ranks only three single-eye methods. Raw-speed jump
 episodes are proxies, not independently labeled sensor artifacts.
-Synthetic injections and agreeing reviewers also do not establish
+Controlled synthetic injections do not establish
 population-level detection accuracy.
 
 Gaze coordinates are in pixels, eye centers in millimeters, and optical-axis
@@ -81,7 +78,7 @@ starting_notebooks/pupillometry/
   processing/                           Nine masks and numerical functions
   evaluation/artefact_reduction.py      Detailed diagnostic metrics
   batch.py, analysis.py                 Fixed-threshold comparison
-  validation/{run,budgets,injections,review,ratings,summary}.py
+  validation/{run,budgets,injections,summary}.py
   validation/binocular_probe.py         Independent study protocols
   geometry.py, geometry_plots.py, geometry_report.py
                                         Spatial diagnostics and figures

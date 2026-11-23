@@ -63,21 +63,6 @@ The optional `--max-rate-discrepancy-pct` causes an explicit error on recordings
 whose reconstructed and effective rates disagree above the specified value.
 Without a specified tolerance, mismatches are reported but not excluded.
 
-## Independent blinded review
-
-The scripts can create two reviewer packets and score returned, independently
-completed sheets. `validation/ratings.py` additionally writes
-`review_consensus.csv` and `review_method_descriptives.csv`. A case is
-called adjudicated only if **both** reviewers agree on either
-`likely artefact` or `plausible signal`. Uncertain votes and disagreement
-remain unresolved. Agreement is not external ground truth, and group-stratified,
-participant-balanced sampling prevents unweighted review fractions from being
-interpreted as population-level artifact-detection precision.
-
-No human ratings have been supplied or fabricated by these code changes.
-Independent artifact-label validation and precise acquisition timestamps
-remain unavailable until external evidence is provided.
-
 ## Test execution
 
 A separate GitHub Actions workflow executes:
@@ -87,5 +72,4 @@ python -m unittest discover -s tests -v
 ```
 
 These synthetic regression tests verify score invariants, paired budgets,
-separate reporting scopes, injection accounting, review validation, and
-strict HABS dispatch. The full HABS execution workflow remains manual.
+separate reporting scopes, injection accounting, and strict HABS dispatch. The full HABS execution workflow remains manual.

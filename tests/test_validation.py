@@ -16,7 +16,6 @@ from starting_notebooks.pupillometry.validation.budgets import compare_budgets
 from starting_notebooks.pupillometry.validation.injections import injection_rows
 from starting_notebooks.pupillometry.validation.run import run
 from starting_notebooks.pupillometry.validation.summary import summarize
-from starting_notebooks.pupillometry.validation.ratings import score
 
 
 class ProcessingTests(unittest.TestCase):
@@ -140,36 +139,6 @@ class ReportingTests(unittest.TestCase):
             self.assertEqual(len(result), 18)
             self.assertTrue((folder/"retention_curve_all_valid.png").is_file())
 
-    def test_review_requires_agreement_to_create_adjudicated_cases(self):
-        with TemporaryDirectory() as temp:
-            folder = Path(temp)
-            pd.DataFrame({
-                "case": ["W001", "W002", "W003", "W004"],
-                "group": [0, 1, 2, 3],
-            }).to_csv(folder/"private_review_key.csv", index=False)
-            a = folder/"a.csv"
-            b = folder/"b.csv"
-            pd.DataFrame({
-                "case": ["W004", "W001", "W002", "W003"],
-                "rating": ["likely artefact", "plausible signal",
-                           "likely artefact", "uncertain"],
-            }).to_csv(a, index=False)
-            pd.DataFrame({
-                "case": ["W001", "W002", "W003", "W004"],
-                "rating": ["plausible signal", "plausible signal",
-                           "uncertain", "likely artefact"],
-            }).to_csv(b, index=False)
-            score(folder, [a, b])
-            consensus = pd.read_csv(folder/"review_consensus.csv")
-            self.assertEqual(consensus.loc[consensus.case.eq("W002"), "consensus"].item(),
-                             "disagreement")
-            self.assertEqual(consensus.adjudicated.sum(), 2)
-            self.assertTrue((folder/"review_method_descriptives.csv").is_file())
-            bad = folder/"bad.csv"
-            pd.DataFrame({"case": ["W001"]*4,
-                          "rating": ["uncertain"]*4}).to_csv(bad, index=False)
-            with self.assertRaises(ValueError):
-                score(folder, [bad, b])
 
 
 if __name__ == "__main__":

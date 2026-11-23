@@ -43,8 +43,9 @@ sidecar annotations, avoiding full-rate EEG loading.
 
 The HABS entry point supports `RUN = "geometry"`, using artifact-task
 `CURATED` recordings with a four-recording limit by default. HABS
-workflows are manually dispatched. The normal `RUN = "batch"` remains
-unchanged.
+workflows are manually dispatched. The `RUN = "batch"` mode now writes a focused recording inventory and
+per-eye method-quality table; trial/reconstruction reports were intentionally
+removed as unrelated to artifact-mask comparison.
 
 ## Generated figures
 

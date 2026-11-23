@@ -1,1 +1,1 @@
-"""Pupil masking, interpolation, and filtering."""
+"""Pupil artifact rejection without reconstruction or model training."""

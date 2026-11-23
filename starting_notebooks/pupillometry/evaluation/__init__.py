@@ -1,1 +1,1 @@
-"""Pupil artifact coverage, observed-data retention and gap reconstruction metrics."""
+"""Observed-sample retention and raw-speed proxy diagnostics."""

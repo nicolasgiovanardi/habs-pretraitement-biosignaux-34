@@ -12,9 +12,7 @@ import numpy as np
 import pandas as pd
 
 from .config import BATCH_PIPELINES, PupilConfig
-from .data.discovery import discover_recordings
-from .data.loader import load_pupil_recording
-from .data.metadata import MissingOculometryError
+from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
 from .geometry import (geometry_features, descriptive_rows, gaze_binned_rows,
                        geometry_association_rows, metadata_events,
                        event_geometry_rows, method_geometry_rows)

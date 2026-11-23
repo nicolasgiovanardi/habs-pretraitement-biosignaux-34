@@ -12,9 +12,7 @@ from joblib import Parallel, delayed, effective_n_jobs
 import pandas as pd
 
 from .config import BATCH_PIPELINES, PupilConfig
-from .data.discovery import discover_recordings
-from .data.loader import load_pupil_recording
-from .data.metadata import MissingOculometryError
+from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
 from .evaluation.artefact_reduction import quality_summary
 from .processing.pipeline import clean_pupil
 

@@ -4,12 +4,15 @@ from dataclasses import asdict
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from .config import BATCH_PIPELINES, PupilConfig
 from .analysis import summarize
 from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
 from .evaluation.artefact_reduction import quality_summary
+from .evaluation.pillars import (synthetic_gap_rows, synthetic_pulse_rows,
+                                 summarize_preservation)
 from .processing.pipeline import clean_pupil
 from .validation.binocular_probe import probe_recording
 
@@ -30,6 +33,7 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
         raise FileNotFoundError("No CURATED recordings found")
     config = PupilConfig() if config is None else config
     inventories, quality, probes, skipped = [], [], [], []
+    gaps, pulses = [], []
     for path in paths:
         try:
             recording = load_pupil_recording(path)
@@ -38,9 +42,17 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
                 raise
             skipped.append({"recording": path.stem, "reason": str(exc)})
             continue
+        retained = {}
         for method in BATCH_PIPELINES:
             cleaned = clean_pupil(recording.samples, method, config)
             quality.extend(quality_summary(recording, cleaned, method, config))
+            retained[method] = {
+                eye: (np.isfinite(recording.samples[f"pupildiameter_{eye}"].to_numpy())
+                      & np.isfinite(cleaned[f"pupildiameter_{eye}"].to_numpy()))
+                for eye in ("left", "right")
+            }
+        gaps.extend(synthetic_gap_rows(recording, retained))
+        pulses.extend(synthetic_pulse_rows(recording, retained, config))
         probes.extend(probe_recording(recording, config))
         inventories.append({
             "recording": path.stem,
@@ -57,6 +69,8 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
     out_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(inventories).to_csv(out_dir / "recordings.csv", index=False)
     pd.DataFrame(quality).to_csv(out_dir / "quality.csv", index=False)
+    pd.DataFrame(gaps).to_csv(out_dir / "synthetic_gaps.csv", index=False)
+    pd.DataFrame(pulses).to_csv(out_dir / "synthetic_pulses.csv", index=False)
     pd.DataFrame(probes, columns=[
         "participant", "recording", "scenario", "method", "injection_sites",
         "newly_left_rejected", "newly_right_rejected",
@@ -72,9 +86,14 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
         "timebase": "uniform export estimate; not hardware sample times",
         "jump_proxy": "raw speed episodes; not artifact labels",
         "probes": "synthetic interventions; not real artifact ground truth",
+        "availability": "2-second complete windows with at least 80% finite samples",
+        "gap_test": "100/200 ms held-out common-acceptance spans; common linear interpolation",
+        "pulse_test": "shared binocular 0.25-mm smooth 2-second pulses; incremental rejection",
+        "video_alignment": "unverified: no video timestamps or emotion labels used",
     }
     (out_dir / "run_metadata.json").write_text(json.dumps(metadata, indent=2))
     summarize(out_dir / "quality.csv", out_dir / "synthetic_probes.csv", out_dir)
+    summarize_preservation(out_dir)
     return metadata
 
 

@@ -1,8 +1,10 @@
 # HABS pupil-artifact study
 
-Nine fixed-threshold masking methods. **Preprocessing quality is the primary analysis**;
-matched-retention stress tests and pupil geometry remain separate supporting workflows.
-No interpolation or model training is used in the method comparison.
+Nine fixed-threshold masking methods evaluated under **three pillars**:
+artifact reduction, signal preservation, and data availability.
+Matched-retention stress tests and pupil geometry remain supporting workflows.
+The nine methods only *mask* samples; validation uses a shared linear interpolator
+on artificial gaps without changing those methods.
 The BDF eye-stream loader reads only the oculometry channels.
 
 ## Methods
@@ -20,7 +22,7 @@ not the complete published interpolation and smoothing pipeline.
 Python 3.12; `pip install -r requirements.txt`.
 
 ```bash
-# Descriptive quality comparison, all nine methods
+# Primary three-pillar evaluation, all nine methods
 python -m starting_notebooks.pupillometry.batch sample out/batch --max-recordings 1
 
 # Matched-retention budgets, four kinds of synthetic injections,
@@ -42,24 +44,48 @@ P001/P002/P004/P047. HABS `process.py` selects `RUN = "batch"`,
 `"validation"`, or `"geometry"`. Jobs are submitted manually, not by
 ordinary Git pushes.
 
-## Primary preprocessing-quality metrics
+## Primary evaluation: three pillars
 
-For each of the nine methods, the batch workflow measures observed-sample retention,
-rejected-observation fraction, raw jump-episode coverage, residual jump episodes per
-minute of valid-pair exposure, and median and 95th-percentile absolute pupil speed.
-It also records missingness and whether retained pupil values are unchanged.
+**1. Artifact reduction.** Residual discontinuities per minute of adjacent
+finite-pair exposure, with a fixed raw-speed MAD threshold; raw jump-episode
+coverage and retained speed distributions are complementary proxies. Reporting
+these alongside retention prevents a method from looking good merely because
+it deletes most observations.
 
-`quality.csv` reports recording/eye-level values; `comparison.csv` and
-`analysis.md` report participant-balanced results. The speed columns in
-`comparison.csv` are **means of recording-eye quantiles**, not pooled-sample
-quantiles. Raw jump coverage is not ground-truth artifact recall, and increased
-masking can inflate jump coverage while reducing data availability.
+**2. Signal preservation.** Inject identical, smooth, shared binocular
+0.25-mm / 2-second pulses into baseline-valid sections and measure the
+fraction of previously accepted samples **newly rejected**, center retention,
+and observed pulse-amplitude/peak-time deviations. Separately, hide
+100/200-ms baseline-valid spans accepted by *all nine* methods and score
+**the same linear interpolator** against the observed values with RMSE, MAE
+and reconstruction success fraction. These are controlled diagnostics,
+not real physiological response ground truth; the nine methods do not impute.
+
+**3. Data availability.** Originally observed retention, rejected samples,
+final finite coverage, interpolated fraction (zero for mask-only methods),
+non-overlapping **2-second windows with >=80% finite samples**, and longest
+valid/missing runs. Fixed windows are **not video trials**.
+
+The HABS release also includes 256 movie clips and `videos/videos.csv` joins
+clip filenames to trials, but the reported eye/video synchronization problem
+makes video-locked pupil amplitude, latency, trial retention and emotion
+decoding unjustified until timing is independently verified. No video clock,
+emotion labels or other modality enters these metrics.
+
+`quality.csv` has recording/eye-level quality values, `synthetic_gaps.csv`
+and `synthetic_pulses.csv` contain controlled experiments. The
+`comparison.csv`, `participant_summary.csv`, `three_pillars.csv` and
+`three_pillars.md` files report participant-balanced summaries. Synthetic
+gap RMSE/MAE is **conditional on successful reconstruction**, so compare it
+with the success fraction, not alone.
+
+See [EVALUATION.md](docs/EVALUATION.md) for precise estimands and caveats.
 
 ## Outputs
 
 | Workflow | Main outputs |
 | --- | --- |
-| **Batch (primary)** | `quality.csv`: per-recording/per-eye retention, missingness, raw jump coverage, retained speed and residual discontinuity rates for all nine methods. `comparison.csv`, `participant_summary.csv`, `analysis.md`: participant-balanced quality comparison. |
+| **Batch (primary)** | `quality.csv`: nine-method discontinuity and availability metrics; `synthetic_gaps.csv`, `synthetic_pulses.csv`: preservation controls; `comparison.csv`, `participant_summary.csv`, `three_pillars.csv`, `three_pillars.md`: participant-balanced three-pillar comparison. |
 | Validation | `budgets.csv`: matched 97/98/99% retention for **curvature, speed, size** under `common_triples` and `all_valid` scopes. `injections.csv`: clean/challenging contexts with spike, short step, long step, smooth dilation. `binocular_probes.csv`, `competitor_quality.csv`, `timing_audit.csv`. The summary command generates `retention_curve.csv`, `paired_differences.csv`, `injection_summary.csv` and figures. |
 | Geometry | `geometry_correlations.csv`, `blocked_geometry_association.csv` (time-only vs time-plus-geometry regression with contiguous folds and 2-second purge), `gaze_maps.csv`, `method_geometry.csv`, `events_geometry.csv`, `method_overview.csv`, plus up to six diagnostic PNGs per plotted recording. |
 
@@ -90,7 +116,8 @@ starting_notebooks/pupillometry/
   data/loader.py                        BDF + sidecar reader
   config.py                             Method parameters
   processing/                           Nine masks and numerical functions
-  evaluation/artefact_reduction.py      Detailed diagnostic metrics
+  evaluation/artefact_reduction.py      Artifact and availability metrics
+  evaluation/pillars.py                 Synthetic preservation and three-pillar report
   batch.py, analysis.py                 Fixed-threshold comparison
   validation/{run,budgets,injections,summary}.py
   validation/binocular_probe.py         Independent study protocols

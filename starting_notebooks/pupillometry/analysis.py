@@ -63,6 +63,22 @@ def summarize(quality_path, probes_path, out_dir):
         participant["residual_discontinuities"] = np.nan
         participant["evaluated_pair_duration_s"] = np.nan
         participant["residual_discontinuity_rate_per_min"] = np.nan
+    if {"total_2s_windows", "usable_2s_windows"}.issubset(q.columns):
+        window_counts = groups[["total_2s_windows", "usable_2s_windows"]].sum()
+        participant = participant.merge(window_counts, on=["participant", "method"],
+                                        validate="one_to_one")
+        windows = participant.total_2s_windows
+        participant["usable_2s_window_pct"] = np.where(
+            windows > 0, 100*participant.usable_2s_windows/windows, np.nan)
+    else:
+        participant["usable_2s_window_pct"] = np.nan
+    if "output_present_fraction" in q.columns:
+        finite = groups["output_present_fraction"].mean()
+        participant = participant.merge(finite, on=["participant", "method"],
+                                        validate="one_to_one")
+        participant["final_finite_pct"] = 100*participant.output_present_fraction
+    else:
+        participant["final_finite_pct"] = np.nan
     participant.to_csv(out_dir / "participant_summary.csv", index=False)
 
     baseline = (participant[participant.method == "mask_only"]
@@ -91,6 +107,8 @@ def summarize(quality_path, probes_path, out_dir):
             "median_abs_speed_mm_s_participant_mean": p.median_abs_speed_mm_s.mean(),
             "p95_abs_speed_mm_s_participant_mean": p.p95_abs_speed_mm_s.mean(),
             "unchanged_retained_pct_participant_mean": p.unchanged_retained_pct.mean(),
+            "usable_2s_window_pct_participant_mean": p.usable_2s_window_pct.mean(),
+            "final_finite_pct_participant_mean": p.final_finite_pct.mean(),
         })
     comparison = pd.DataFrame(rows)
     comparison.to_csv(out_dir / "comparison.csv", index=False)
@@ -121,12 +139,14 @@ def summarize(quality_path, probes_path, out_dir):
         "# Nine-method descriptive comparison", "",
         f"Participants: {q.participant.nunique()}; recording-eyes: {q[key].drop_duplicates().shape[0]}.",
         "All methods were evaluated on the same recordings at their declared fixed thresholds.",
-        "", "| Method | Retained % | Raw jump coverage % | Residual jumps/min | Median speed (mm/s) | P95 speed (mm/s) |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
+        "", "| Method | Retained % | Final finite % | Usable 2-s windows % | Raw jump coverage % | Residual jumps/min | Median speed (mm/s) | P95 speed (mm/s) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for item in comparison.itertuples():
         lines.append(
             f"| `{item.method}` | {fmt(item.retained_pct_participant_mean)} | "
+            f"{fmt(item.final_finite_pct_participant_mean)} | "
+            f"{fmt(item.usable_2s_window_pct_participant_mean)} | "
             f"{fmt(item.jump_coverage_pct_participant_mean)} | "
             f"{fmt(item.residual_discontinuity_rate_per_min_participant_mean)} | "
             f"{fmt(item.median_abs_speed_mm_s_participant_mean)} | "
@@ -145,6 +165,9 @@ def summarize(quality_path, probes_path, out_dir):
         "exposure within each participant, and speed summaries first average",
         "recording-eye medians/95th percentiles within each participant.",
         "These speed summaries are not pooled quantiles of all samples.",
+        "Usable windows are nonoverlapping 2-second intervals retaining at least",
+        "80% of samples; they are not video trials. The numerator and denominator",
+        "of usable-window coverage are summed within participant first.",
         "Eye timestamps are reconstructed from BDF export metadata.",
         "",
     ])

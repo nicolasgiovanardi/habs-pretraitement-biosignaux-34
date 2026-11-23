@@ -7,6 +7,7 @@ import numpy as np
 
 from ..config import EYES
 from ..processing.robust import speed, speed_threshold
+from .pillars import window_availability
 
 
 def jump_coverage(t, x, threshold, removed):
@@ -67,6 +68,7 @@ def quality_summary(recording, cleaned, pipeline, config):
             raw_jump_episodes=total, covered_jump_episodes=covered,
             jump_coverage_pct=pct,
             **discontinuities(t, output, threshold),
+            **window_availability(t, np.isfinite(output)),
             input_present_fraction=float(observed.mean()),
             flagged_fraction=float(cleaned[f"{eye}_flagged"].mean()),
             interpolated_fraction=float(cleaned[f"{eye}_interpolated"].mean()),

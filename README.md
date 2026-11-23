@@ -1,5 +1,7 @@
 # HABS biosignal preprocessing
 
+See the [23 November experiment log](#experiment-log-for-23-november-2026) for the pilot, full-dataset comparisons, held-out results and blinded-review status.
+
 ## HABS submission
 
 Set `RUN = "batch"` in the root `process.py` to run the eye-only comparison on curated
@@ -183,8 +185,40 @@ commands use matplotlib. The validation runner requires no video timestamps or l
   stratified and participant-balanced; pooled reviewer votes from this panel
   do not directly estimate population precision.
 
-**Held-out validation** ([HABS run 45199429171](https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/45199429171)).
-Across 350 participants and 1,378 recordings, the ranking comparison gave:
+### Experiment log for 23 November 2026
+
+The afternoon experiments asked whether a centre sample that differs sharply from its two neighbours can identify more suspicious jumps at a given data-retention level. The CURATED comparisons used only the eye timeline because HABS reported misalignment with videos and other modalities. **Jump coverage** is the percentage of raw speed-defined episodes for which masking breaks every above-threshold transition. **Observed retention** is the percentage of originally finite samples kept. All five production methods leave every retained diameter unchanged, so that metric alone cannot distinguish them.
+
+#### Development and calibration
+
+| Experiment | Data and procedure | Result |
+| --- | --- | --- |
+| Existing pipeline rerun | Ran the existing `pupil_checks` entry point at `a04eab5` on PREPROCESSED data. | 346 of 354 participant directories analysed in 261 s. This run used a different dataset layer and pipeline. [HABS run 45180078924](https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/45180078924) |
+| Local baseline checks | Ran raw, blink/range masking and the speed rule in `out/eye-objectives`, then added the size rule in `out/eye-objectives-comparison`. Of 27 CURATED recordings, nine had eye data across P001, P002, P004 and P047. | Across 45,604 raw jumps, coverage was 0.00% for raw, 0.01% for blink/range masking, 12.45% for speed and 16.94% for size. The [recording-level table](#recording-level-quality-outputs) gives retention. |
+| Full baseline comparison | Ran the same four methods at `8199bf9`. Processed 1,390 of 1,408 recordings across 354 people. Eighteen recordings lacked eye data. | Across 6,189,556 jumps, coverage / observed retention was 0.00% / 100.00% for raw, 0.28% / 99.97% for blink/range masking, 12.71% / 98.88% for speed and 21.56% / 97.91% for size. [HABS run 45183092474](https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/45183092474) |
+| Curvature prototype | On the nine pilot recordings, predicted each eligible centre by time-weighted linear interpolation between its adjacent samples. Ranked centres by absolute prediction error. For each eye, masked the same number of extra samples as the comparator. | At the speed rule’s retention (98.47%), curvature covered 15.85% of jumps versus 12.45% for speed. At the size rule’s retention (97.83%), curvature covered 27.17% versus 16.94% for size. |
+| Freeze a deployable cutoff | Pooled 1,624,659 eligible pilot residuals. The size rule removed 35,293 extra samples, so its pooled removal budget selected the 35,293rd largest residual, 0.29305664 mm. Froze the rounded threshold at 0.293 mm in `aba2d8d`. | At the fixed cutoff, curvature covered 28.68% of pilot jumps and retained 97.82% of original observations. Local output is in `out/curvature-standalone-pilot`. |
+| Artificial-gap reconstruction | The pilot batch also hid observed segments and reconstructed them by linear interpolation. Pooled errors are weighted by scored samples. | At 50, 100 and 200 ms, respectively, MAE was 0.0475, 0.0491 and 0.0505 mm. RMSE was 0.0652, 0.0692 and 0.0696 mm. All 3,360, 6,640 and 13,400 hidden samples were scored. This tests the interpolation routine separately from the five masking methods. |
+
+#### Frozen thresholds on new participants
+
+The full curvature run processed 1,390 recordings. Excluding **all** recordings from the four calibration participants left 350 people, 1,378 recordings, 302,926,928 finite eye samples and 6,125,481 raw jump episodes. Percentages below pool counts across recordings. [HABS run 45185055857](https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/45185055857)
+
+| Frozen method | Jump episodes fully covered | Original observations retained |
+| --- | ---: | ---: |
+| Raw | 0.00% | 100.00% |
+| Blink/range mask | 0.28% | 99.97% |
+| Speed MAD | 12.70% | 98.88% |
+| Size z-score | 21.54% | 97.92% |
+| Curvature | 32.26% | 97.80% |
+
+Curvature covered 10.72 percentage points more jumps than the size rule and retained 0.12 percentage points fewer observations. It covered more jumps than size in 231 of 350 participants and more than speed in 326. Retention fell below 95% for 17 participants with curvature, 14 with size and zero with speed.
+
+#### Equal retention, synthetic perturbations and blinded review
+
+**Pilot check.** We exercised the validation code on the nine pilot recordings before evaluating held-out participants. At 97%, 98% and 99% retention, respectively, curvature covered 43.83%, 27.82% and 12.25% of raw jumps. Speed covered 32.62%, 20.23% and 9.14%, and size covered 27.49%, 19.45% and 10.24%. Across 333 sites per injection type, curvature detected 332 spikes, preserved all smooth peaks and touched 61.56% of steps while masking 6.12% of affected step samples. We generated 16 pilot review windows and checked the scoring code with mock ratings.
+
+**Held-out comparison.** We ran the frozen validation protocol at `c36b9b6`. Matching the number of samples removed per eye tests whether curvature’s coverage advantage persists when methods have the same retention. The 97% and 98% comparisons included 2,750 recording-eye pairs. The 99% comparison included 2,749. All three included 350 participants. [HABS run 45199429171](https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/45199429171)
 
 | Observed samples retained | Curvature jump coverage | Speed jump coverage | Size jump coverage |
 | ---: | ---: | ---: | ---: |
@@ -192,14 +226,22 @@ Across 350 participants and 1,378 recordings, the ranking comparison gave:
 | 98% | 38.31% | 29.82% | 21.55% |
 | 99% | 18.23% | 13.60% | 12.40% |
 
-At 98%, the paired curvature advantage over speed was 8.50 percentage points
-(95% participant-bootstrap interval 8.05–8.93). At the frozen operating points,
-52,468 eligible windows from 349 participants received each injection type.
-Curvature masked 99.94% of spike centres and 0 of the smooth dilation peaks.
-It touched 67.04% of sustained steps but masked just 6.65% of corrupted step
-samples; it also masked 3.28% of the originally accepted samples in spike flanks.
-These results characterize the tested perturbations on jointly accepted segments.
-Real-artefact assessment awaits independent ratings of the blinded windows.
+At 98% retention, the paired curvature advantage was **8.50 percentage points over speed** (95% participant-bootstrap interval 8.05–8.93) and **16.76 points over size** (15.39–18.17).
+
+**Held-out injections.** Each perturbation was applied separately at the same 52,468 eligible sites from 349 participants. These tests used the frozen production thresholds. Flank loss measures collateral rejection in the 100 ms on either side of an injected spike.
+
+| Method | Spike centres masked ↑ | Smooth dilation peaks lost ↓ | Steps with any rejection ↑ | Corrupted step samples masked ↑ | Spike flank samples lost ↓ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Blink/range mask | 0.07% | 0.00% | 0.14% | 0.11% | 0.02% |
+| Speed MAD | 61.23% | 0.37% | 62.39% | 6.51% | 3.22% |
+| Size z-score | 10.44% | 11.28% | 13.63% | 10.56% | 0.02% |
+| Curvature | 99.94% | 0.00% | 67.04% | 6.65% | 3.28% |
+
+Curvature performed best on isolated spikes and preserved all injected smooth peaks. Sustained offsets remain a weakness. Curvature often caught a step edge while leaving most of the affected samples intact. Size removed the largest fraction of corrupted step samples and also rejected the most smooth peaks.
+
+**Independent review is pending.** We prepared 200 blinded windows from 149 held-out participants, 50 each where curvature and size both rejected, neither rejected, or only one rejected. The two reviewer packs contain the same traces in different orders. Independent ratings are still needed to estimate agreement and assess which real disturbances each method removed. No neural or ellipse-geometry model was trained or scored in these runs.
+
+**Reproduction and outputs.** The [validation commands and sampling rules](#validate-the-masking-methods) reproduce the pilot with `--pilot` and the held-out analysis with that flag omitted on the full data. The HABS job IDs, in run order, were `20261123T130454-abfe2c`, `20261123T132254-89ce10`, `20261123T133426-11578b` and `20261123T145620-1b56f8`. The local summaries for the last three are under `out/<job-id>/` in `comparison_summary.csv`, `held_out_summary.csv`, and the validation files `retention_curve.csv`, `paired_differences.csv` and `injection_summary.csv`, respectively. The default HABS entry point was restored to `batch` after validation.
 
 ### Recording-level quality outputs
 

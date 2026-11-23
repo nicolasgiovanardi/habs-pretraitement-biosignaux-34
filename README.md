@@ -183,6 +183,26 @@ commands use matplotlib. The validation runner requires no video timestamps or l
   stratified and participant-balanced; pooled reviewer votes from this panel
   do not directly estimate population precision.
 
+**Held-out validation** ([HABS run 45199429171](https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/45199429171)).
+Across 350 participants and 1,378 recordings, the ranking comparison gave:
+
+| Observed samples retained | Curvature jump coverage | Speed jump coverage | Size jump coverage |
+| ---: | ---: | ---: | ---: |
+| 97% | 54.57% | 46.25% | 28.73% |
+| 98% | 38.31% | 29.82% | 21.55% |
+| 99% | 18.23% | 13.60% | 12.40% |
+
+At 98%, the paired curvature advantage over speed was 8.50 percentage points
+(95% participant-bootstrap interval 8.05–8.93). At the frozen operating points,
+52,468 eligible windows from 349 participants received each injection type.
+Curvature masked 99.94% of spike centres and 0 of the smooth dilation peaks.
+It touched 67.04% of sustained steps but masked just 6.65% of corrupted step
+samples; it also masked 3.28% of the originally accepted samples in spike flanks.
+These results characterize the tested perturbations on jointly accepted segments.
+Real-artefact assessment awaits independent ratings of the blinded windows.
+
+### Recording-level quality outputs
+
 All five process each eye separately and leave gaps unfilled. In
 `quality_by_recording_eye.csv`, compare `jump_episode_coverage_pct` (every
 above-threshold transition in a raw episode must lose at least one endpoint),

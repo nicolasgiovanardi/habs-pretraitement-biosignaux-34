@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 import process
+from starting_notebooks.pupillometry.batch import run_batch
 from starting_notebooks.pupillometry.config import PupilConfig
 from starting_notebooks.pupillometry.data.loader import estimated_timestamps
 from starting_notebooks.pupillometry.processing.pipeline import clean_eye
@@ -105,6 +106,44 @@ class ProcessingTests(unittest.TestCase):
     def test_negative_timebase_tolerance_rejected(self):
         with self.assertRaisesRegex(ValueError, "finite and nonnegative"):
             run("sample", "out/test", max_rate_discrepancy_pct=-.5)
+
+
+class LeanBatchTests(unittest.TestCase):
+    def test_batch_writes_only_recording_and_eye_quality_tables(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            data.mkdir()
+            output = root / "results"
+            path = data / "CURATED" / "P001" / "P001_day-1_task-artefact_multimodal.bdf"
+            summary = {
+                "recording": path.stem, "participant": "P001",
+                "task": "artefact", "pipeline": "mask_only",
+                "eye": "left", "observed_retention_pct": 98.,
+            }
+            inventory = {
+                "participant": "P001", "day": 1, "task": "artefact",
+                "recording": path.stem, "samples": 1000,
+            }
+            with patch("starting_notebooks.pupillometry.batch.discover_recordings",
+                       return_value=[path]), patch(
+                "starting_notebooks.pupillometry.batch._safe_evaluate",
+                return_value=((inventory, [summary]), None)):
+                meta = run_batch(data, output, n_jobs=1)
+            self.assertEqual(meta["processed_recordings"], 1)
+            self.assertEqual(
+                pd.read_csv(output / "quality_by_recording_eye.csv").pipeline.tolist(),
+                ["mask_only"])
+            self.assertTrue((output / "recordings.csv").is_file())
+            self.assertTrue((output / "processing_errors.csv").is_file())
+            self.assertFalse((output / "reconstruction_errors.csv").exists())
+            self.assertFalse((output / "quality_by_trial_eye.csv").exists())
+
+    def test_batch_rejects_output_inside_source(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaisesRegex(ValueError, "outside the input"):
+                run_batch(root, root / "out")
 
 
 class ReportingTests(unittest.TestCase):

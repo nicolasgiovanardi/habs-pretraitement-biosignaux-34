@@ -11,7 +11,7 @@ import process
 from starting_notebooks.pupillometry.config import PupilConfig
 from starting_notebooks.pupillometry.data.loader import estimated_timestamps
 from starting_notebooks.pupillometry.processing.pipeline import clean_eye
-from starting_notebooks.pupillometry.processing.robust import curvature_error
+from starting_notebooks.pupillometry.processing.robust import curvature_error, signed_innovation
 from starting_notebooks.pupillometry.validation.budgets import compare_budgets
 from starting_notebooks.pupillometry.validation.injections import injection_rows
 from starting_notebooks.pupillometry.validation.run import run
@@ -24,6 +24,26 @@ class ProcessingTests(unittest.TestCase):
         t = np.array([0., .1, .25, .31, .6])
         x = 4. + 2. * t
         np.testing.assert_allclose(curvature_error(t, x)[1:-1], 0, atol=1e-14)
+
+    def test_signed_innovation_matches_interpolation_on_irregular_grid(self):
+        t = np.array([0., .1, .25, .31, .6])
+        x = np.array([4.0, 4.1, 4.8, 4.2, 4.5])
+        w = (t[1:-1] - t[:-2]) / (t[2:] - t[:-2])
+        expected = x[1:-1] - (x[:-2] + w * (x[2:] - x[:-2]))
+        observed = signed_innovation(t, x)
+        np.testing.assert_allclose(observed[1:-1], expected)
+        self.assertTrue(np.isnan(observed[0]))
+        self.assertTrue(np.isnan(observed[-1]))
+        np.testing.assert_allclose(curvature_error(t, x)[1:-1], np.abs(expected))
+
+    def test_signed_innovation_propagates_missing_neighbors(self):
+        t = np.arange(9, dtype=float) / 100
+        x = np.full(9, 4.)
+        x[4] = np.nan
+        innovation = signed_innovation(t, x)
+        self.assertTrue(np.isnan(innovation[3:6]).all())
+        self.assertTrue(np.isfinite(innovation[1:3]).all())
+        self.assertTrue(np.isfinite(innovation[6:8]).all())
 
     def test_curvature_finds_single_spike_not_linear_trend(self):
         t = np.arange(21, dtype=float) / 100

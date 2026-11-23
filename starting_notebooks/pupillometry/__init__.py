@@ -1,5 +1,4 @@
-"""Pupil preprocessing, coverage, and roughness."""
+"""Pupil preprocessing methods and diagnostics."""
+from .config import BATCH_PIPELINES, EYES, PupilConfig
 
-from .config import ReconstructionConfig, EYES, PIPELINES, PupilConfig, config_dict
-
-__all__ = ["EYES", "PIPELINES", "PupilConfig", "ReconstructionConfig", "config_dict"]
+__all__ = ["BATCH_PIPELINES", "EYES", "PupilConfig"]

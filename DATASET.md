@@ -12,19 +12,16 @@ def process(data_dir: Path, out_dir: Path) -> None:
     bdf = data_dir / "CURATED" / "P001" / "P001_day-1_task-resting-state_multimodal.bdf"
 ```
 
-The example loader is part of the repository at
-[`starting_notebooks/bdf_loader.py`](starting_notebooks/bdf_loader.py). See the 
-[notebook guide](README.md#explore-a-bdf-recording) for usage. To reuse it in a
-submitted job, make the module available to your code and check its dependencies
-(`mne`, `numpy`, `pandas`, and `pyedflib`) are in the root `requirements.txt`.
+This repository now supplies a pupil-focused BDF loader at
+[`starting_notebooks/pupillometry/data/loader.py`](starting_notebooks/pupillometry/data/loader.py).
+It reads the oculometry stream and its record map without loading the full
+EEG, ECG, respiratory, or GSR channels.
 
 **The dataset is 351 GB.** Read what you need and nothing else: a resting-state
 recording is about 20 MB, an artefact block about 45 MB, and an
-emotion-video recording 150–280 MB. Walking every BDF is 171 GB of reading
-before your code does anything. `load_bdf` returns the whole recording as a DataFrame.
-For a 22-minute emotion-video recording, the DataFrame can require close to a gigabyte
-of memory, with additional memory needed while loading. The exact amount depends on the
-number of channels and sampling rate; take the channels and the window you want.
+emotion-video recording 150–280 MB. Walking every full BDF is expensive. The project's pupil loader reads only
+oculometry channels at their stored sampling rate; avoid constructing a
+master-rate DataFrame of all modalities for pupil analyses.
 
 ---
 
@@ -80,7 +77,8 @@ Available days and task segments differ between participants. Released segments 
 
 The recordings combine 64-channel electroencephalography (EEG) with electrocardiography (ECG), skin conductance, respiratory activity, gaze and pupil size. An event status channel is also described in the manuscript. Use the record map and loading code to identify the channels, units and sampling rates in each file.
 
-GSR is stored in microvolts (µV) in the BDF. When loading the BDF with `load_bdf` from `bdf_loader.py`, GSR values are converted to microsiemens (µS).
+GSR is stored in microvolts (µV) in the BDF. The project's pupil-only
+loader does not read or convert GSR channels.
 
 Eye-tracking data were acquired at approximately 200 Hz, while the other physiological signals were acquired at 1,000 Hz. The eye-tracking samples are stored at a lower rate; aligning them with the other signals requires accounting for their sampling rate and onset. Check the record map and loader documentation before combining modalities.
 
@@ -178,6 +176,6 @@ Join participant information to trials using `participant_id`, after checking th
 
 ## Using the data
 
-Start with the [example loader](starting_notebooks/bdf_loader.py) in this repository to load a BDF and its matching record map. Use the session metadata to locate events within the relevant segment, then connect trials to `labels_train.csv` using the participant, day and verified marker. Inspect missing values, available modalities and quality flags before analysis.
+Start with the [eye-channel loader](starting_notebooks/pupillometry/data/loader.py) in this repository to read the oculometry signals and matching record map. Use the session metadata to locate events within the relevant segment, then connect trials to `labels_train.csv` using the participant, day and verified marker. Inspect missing values, available modalities and quality flags before analysis.
 
 When evaluating models, choose train/test splits that match the intended question. Recordings can share videos, and repeated sessions or participant IDs can introduce dependencies. A model evaluated on videos also present in training may recognize video-specific patterns, so its accuracy alone does not establish that it decodes emotion.

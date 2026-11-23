@@ -1,137 +1,99 @@
-# HABS biosignal preprocessing
+# Pupillometry — HABS
 
-Pupil-diameter artifact masking and validation for HABS multimodal BDF recordings.
-The active implementation is under `starting_notebooks/pupillometry/`. HABS calls
-`process(data_dir, out_dir)` in [`process.py`](process.py).
+Focused, training-free pupil-artifact detection and visualization on the
+HABS `CURATED` BDF eye streams. The repository implements **one proposed
+binocular differential-innovation detector and eight comparisons**.
 
-## Execution modes
+## Run
 
-Set the `RUN` constant in `process.py`:
-
-| Mode | Purpose | Data layer |
-| --- | --- | --- |
-| `batch` (default) | Compare five masking methods, report trial/recording quality and synthetic-gap reconstruction | `CURATED` |
-| `validation` | Matched-retention rankings, synthetic perturbations, timebase audit, blinded-review packet creation | `CURATED` |
-| `pupil_checks` | Separate, older gaze-angle / binocular agreement study, not part of the current curvature comparison | `PREPROCESSED` |
-
-Unknown modes raise `ValueError`. The optional legacy mode is documented in
-[`pupil_checks/README.md`](pupil_checks/README.md); neither `batch` nor
-`validation` imports that package.
-
-HABS runs are manually dispatched from [GitHub Actions](.github/workflows/submit.yml).
-A commit or push alone does not submit an HABS job.
-
-## Install and run locally
-
-Use Python 3.12 from the repository root and install
-[`requirements.txt`](requirements.txt). The checked-in `sample/` contains
-a small P001 subset, not the complete validation cohort.
+Install the Python 3.12 dependencies in [requirements.txt](requirements.txt).
 
 ```bash
-python -m pip install -r requirements.txt
-
-# Compare masking methods on the available CURATED sample:
+# Nine methods, one quality table and recording/timebase inventory
 python -m starting_notebooks.pupillometry.batch \
-  --data-dir sample --out-dir out/batch --continue-on-error --n-jobs 1
+  --data-dir sample --out-dir out/batch --n-jobs 1
 
-# Pilot validation using available sample recordings:
+# Pupil/gaze/eye-geometry figures and CSVs for the checked-in artifact sample
+python -m starting_notebooks.pupillometry.geometry_report \
+  sample out/geometry --task artefact --max-recordings 1 --max-plots 1
+
+# Synthetic injection, matched-retention and binocular negative controls
 python -m starting_notebooks.pupillometry.validation.run \
   sample out/pilot --pilot --n-jobs 1
-python -m starting_notebooks.pupillometry.validation.summary out/pilot
-python -m starting_notebooks.pupillometry.validation.ratings out/pilot
 
-# Synthetic regression tests:
+# Unit tests (requires runtime dependencies)
 python -m unittest discover -s tests -v
 ```
 
-The batch CLI returns a nonzero exit status when recordings without eye streams
-are skipped, even with `--continue-on-error`; consult `processing_errors.csv`.
-For held-out validation, supply the **full** dataset root to the validation runner
-and omit `--pilot`. A P001-only sample has no held-out participants.
+HABS uses [process.py](process.py) with `RUN = "batch"` (default),
+`"geometry"`, or `"validation"`. Runs are submitted separately;
+a Git push does not execute HABS.
 
-## Preprocessing methods
+The sample contains only **CURATED/P001** eye streams. For held-out
+validation, supply the full dataset root and omit `--pilot`.
 
-All methods use the same initial invalid-value/blink mask; the extra rejection
-methods act per eye and preserve values of samples they retain.
+## What is implemented?
 
-| Method | Definition |
+| Name | Purpose |
 | --- | --- |
-| `raw` | Original observations (flags reported separately) |
-| `mask_only` | Nonfinite/out-of-range values, detected blinks and margins |
-| `mask_speed_mad` | Extra rejection when maximum neighboring dilation speed exceeds median + 16 unscaled MADs |
-| `mask_size_zscore` | Extra rejection at >2.5 SD from mean when SD exceeds 10% of the mean |
-| `mask_curvature` | Extra rejection for time-weighted neighbor-interpolation residual >0.293 mm |
+| `mask_binocular_innovation` | **Proposed method:** identify isolated interocular *signed innovation* disagreement and mask the likely corrupted eye |
+| `mask_binocular_disagreement` | Local-median left/right disagreement baseline |
+| `mask_curvature` | Three-point interpolation-residual threshold |
+| `mask_speed_mad` | Robust pupil-speed threshold |
+| `mask_size_zscore` | Diameter z-score threshold |
+| `mask_loess` | Robust local-trend outlier filter |
+| `mask_kret_filter` | Kret–Sjak-Shie-inspired rejection stages (not the complete published pipeline) |
+| `mask_only` | Nonfinite/range/blink rejection only |
+| `raw` | Unmodified measurements |
 
-The curvature residual is
+All methods retain the original sampling grid. No method trains a neural network
+or claims to reconstruct a missing physiological signal. See
+[the method derivation](docs/BINOCULAR_METHOD.md) and
+[competitor definitions](docs/COMPETITOR_BASELINES.md).
+
+## Results
+
+The minimal batch writes:
+
+- `recordings.csv`: file inventory and reconstructed timebase diagnostics.
+- `quality_by_recording_eye.csv`: all nine methods on every processed eye.
+- `processing_errors.csv`: recordings skipped for missing eye streams.
+- `run_metadata.json`: methods, parameters and run provenance.
+
+The held-out validation runner separately writes `budgets.csv`,
+`injections.csv`, `competitor_quality.csv`, `binocular_probes.csv`,
+timebase audits, and independent-review materials.
+Use `python -m starting_notebooks.pupillometry.validation.summary out/pilot`
+for retention/injection summaries and
+`python -m starting_notebooks.pupillometry.validation.ratings out/pilot`
+for reviewer packets.
+
+The geometry workflow writes six diagnostic figures per plotted recording,
+plus CSVs for gaze maps, optical-axis deflection, relative eyeball-center
+movement, event-aligned summaries and held-out time-block associations.
+See [geometry documentation](docs/PUPIL_GEOMETRY.md).
+
+The original full-cohort results remain in Git history at
+[`ffb99bcb`](https://github.com/XuananLe/habs-pretraitement-biosignaux-34/commit/ffb99bcbafeea1e7387aa0d251ee3ca556889fd8).
+**No current performance superiority claim is established.** Raw-speed jump
+coverage is a proxy, not independent artifact ground truth. Eye timestamps are
+uniform reconstructions from BDF export metadata, not the acquisition clock.
+
+## Layout
 
 ```text
-r_i = |x_i - (x_(i-1) + (t_i - t_(i-1)) / (t_(i+1) - t_(i-1)) *
-                    (x_(i+1) - x_(i-1)))|
+process.py                        HABS entry point
+starting_notebooks/pupillometry/
+  config.py                       Method settings
+  data/                           Minimal BDF eye-stream reader
+  processing/                     Nine method implementations and dispatch
+  evaluation/artefact_reduction.py Quality metrics
+  batch.py                        Simple batch comparison
+  geometry*.py                    Geometry analysis, plots, CLI
+  validation/                     Held-out tests, injections, blind review
+tests/                             Synthetic unit tests
+docs/                              Mathematical methods, audits, dataset paper
+sample/CURATED/P001/               Two sample recordings with sidecars
 ```
 
-and is defined only when the center and both neighbors are valid.
-The fixed threshold was selected on nine recordings from P001, P002, P004 and P047.
-These four participant IDs are excluded from subsequent held-out comparisons.
-
-## Validation and outputs
-
-`batch` writes `recordings.csv`, `quality_by_recording_eye.csv`,
-`quality_by_trial_eye.csv`, `reconstruction_errors.csv`,
-`processing_errors.csv`, and `run_metadata.json`.
-Reconstruction MAE/RMSE evaluate hidden *observed* segments, not real-blink
-ground truth.
-
-`validation` writes `budgets.csv`, `injections.csv`, `timing_audit.csv`,
-`skipped.csv`, `private_review_key.csv`, and `review_traces.json`.
-Postprocessing writes `retention_curve.csv`, `paired_differences.csv`,
-`injection_summary.csv`, reviewer ZIPs, and plots. The review-rating command
-accepts two completed reviewer CSVs; no labels are fabricated by the runner.
-
-Two matched-retention scopes must be reported **separately**:
-`common_triples` (original common finite-neighborhood protocol) and
-`all_valid` (all initially valid samples, with infeasible ranking budgets
-excluded consistently across methods). All methods have the same retained
-sample count for feasible recording-eye comparisons. Participant-cluster
-bootstrap intervals quantify participant sampling variation, not reference-label
-error. Injection reports separate clean and challenging contexts, short and
-sustained steps, and newly versus previously rejected samples.
-
-Pupil timestamps are uniformly estimated from BDF export and sidecars, **not**
-measured per-sample acquisition timestamps. The audit exposes reconstructed
-sampling-rate discrepancies; `--max-rate-discrepancy-pct` optionally fails
-validation on discrepancies above an explicit tolerance. It is not an estimate
-of individual timestamp error. See [`docs/VALIDATION_AUDIT.md`](docs/VALIDATION_AUDIT.md)
-for the precise protocol differences.
-
-## Historical results (23 November 2026; not updated by the cleanup)
-
-The original experimental protocol is frozen at
-[`ffb99bcb`](https://github.com/XuananLe/habs-pretraitement-biosignaux-34/commit/ffb99bcbafeea1e7387aa0d251ee3ca556889fd8).
-For 350 participants outside the four-person calibration cohort, it reported:
-
-| Frozen method | Suspected raw jump episodes covered | Finite observations retained |
-| --- | ---: | ---: |
-| Speed MAD | 12.70% | 98.88% |
-| Size z-score | 21.54% | 97.92% |
-| Curvature | 32.26% | 97.80% |
-
-At matched 98% retention on the **original common-triple scope**, it reported
-38.31% jump coverage for curvature, 29.82% for speed and 21.55% for size.
-These are **raw-speed-defined jump coverage proxies**, not independently
-annotated artifact-detection accuracy. The original independent review had
-prepared windows but no completed reviewer ratings. Updated protocol results
-must be computed anew from the full CURATED dataset.
-
-## Core project files
-
-- [`DATASET.md`](DATASET.md): source format, dataset semantics and label availability.
-- [`docs/Dataset_Paper.pdf`](docs/Dataset_Paper.pdf): dataset reference.
-- [`starting_notebooks/pupillometry/config.py`](starting_notebooks/pupillometry/config.py): parameters and masking methods.
-- [`starting_notebooks/pupillometry/data/`](starting_notebooks/pupillometry/data): BDF loading, timestamp provenance and trial annotations.
-- [`starting_notebooks/pupillometry/processing/`](starting_notebooks/pupillometry/processing): masking and interpolation operators.
-- [`starting_notebooks/pupillometry/evaluation/`](starting_notebooks/pupillometry/evaluation): coverage, discontinuity and reconstruction diagnostics.
-- [`starting_notebooks/pupillometry/validation/`](starting_notebooks/pupillometry/validation): held-out evaluations and reviewer materials.
-- [`tests/`](tests): synthetic regression tests.
-
-Unmaintained exploratory scripts, generated plots and starter notebooks have
-been removed from the active tree. Their history remains accessible through Git.
+See [DATASET.md](DATASET.md) for the dataset schema and event time origins.

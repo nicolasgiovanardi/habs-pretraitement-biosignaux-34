@@ -4,10 +4,15 @@ import numpy as np
 import pandas as pd
 from ..config import BATCH_PIPELINES, EYES, PupilConfig
 from .masking import artefact_mask
+from .binocular import differential_innovation_masks
+from .competitors import (loess_mask, kret_rejection_mask,
+                          binocular_disagreement_masks)
 from .robust import curvature_error, dilation_speed_outliers
 
 
 def clean_eye(t, x, pipeline, config):
+    if pipeline in ("mask_binocular_innovation", "mask_binocular_disagreement"):
+        raise ValueError("Binocular mask requires both eyes; use clean_pupil")
     if pipeline not in BATCH_PIPELINES:
         raise ValueError(f"Unknown pipeline: {pipeline}")
     dt = np.diff(t)
@@ -18,6 +23,10 @@ def clean_eye(t, x, pipeline, config):
         invalid |= dilation_speed_outliers(t, x, invalid, config.rejection_speed_mads)
     elif pipeline == "mask_curvature":
         invalid |= curvature_error(t, np.where(invalid, np.nan, x)) > config.curvature_cutoff_mm
+    elif pipeline == "mask_loess":
+        invalid |= loess_mask(t, x, invalid, config)
+    elif pipeline == "mask_kret_filter":
+        invalid |= kret_rejection_mask(t, x, invalid, config)
     elif pipeline == "mask_size_zscore" and (~invalid).any():
         # PupEyes size rejection defaults, applied per recording and eye.
         valid = x[~invalid]
@@ -58,11 +67,23 @@ def clean_pupil(frame, pipeline, config=PupilConfig(), *, algorithm=None):
         result["pupil_mean_mm"] = result[[f"pupildiameter_{eye}" for eye in EYES]].mean(axis=1)
         return result
     result = frame.copy()
-    for eye in EYES:
-        name = f"pupildiameter_{eye}"
-        x = frame[name].to_numpy(dtype=float)
-        y, invalid, filled = clean_eye(result.time_s.to_numpy(), x, pipeline, config)
-        result[name] = y
+    t = frame.time_s.to_numpy(dtype=float)
+    original = [frame[f"pupildiameter_{eye}"].to_numpy(dtype=float) for eye in EYES]
+    binocular = pipeline in ("mask_binocular_innovation", "mask_binocular_disagreement")
+    if binocular:
+        base_masks = [clean_eye(t, x, "mask_only", config)[1] for x in original]
+        detector = (differential_innovation_masks if pipeline == "mask_binocular_innovation"
+                    else binocular_disagreement_masks)
+        extra_masks = detector(t, *original, *base_masks, config)
+    for i, eye in enumerate(EYES):
+        if binocular:
+            invalid = base_masks[i] | extra_masks[i]
+            y = original[i].copy()
+            y[invalid] = np.nan
+            filled = np.zeros(len(y), dtype=bool)
+        else:
+            y, invalid, filled = clean_eye(t, original[i], pipeline, config)
+        result[f"pupildiameter_{eye}"] = y
         result[f"{eye}_flagged"] = invalid
         result[f"{eye}_interpolated"] = filled
     result["pupil_mean_mm"] = result[[f"pupildiameter_{eye}" for eye in EYES]].mean(axis=1)

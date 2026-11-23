@@ -4,6 +4,7 @@ from dataclasses import asdict as config_dict, dataclass
 
 
 PIPELINES = ("raw", "mask_only")
+BATCH_PIPELINES = (*PIPELINES, "mask_speed_mad", "mask_size_zscore")
 EYES = ("left", "right")
 
 
@@ -20,12 +21,15 @@ class PupilConfig:
     max_gap_s: float = 0.25
     speed_mad_multiplier: float = 6.0  # Exploratory diagnostic, not a rejection rule.
     max_trial_missing_fraction: float = 0.2  # Protocol choice, not a universal cutoff.
+    rejection_speed_mads: float = 16.0
 
     def __post_init__(self):
         from math import isfinite
 
         if not isfinite(self.speed_mad_multiplier) or self.speed_mad_multiplier <= 0:
             raise ValueError("Speed MAD multiplier must be finite and positive")
+        if not isfinite(self.rejection_speed_mads) or self.rejection_speed_mads <= 0:
+            raise ValueError("Rejection MAD multiplier must be finite and positive")
         if not 0 <= self.max_trial_missing_fraction <= 1:
             raise ValueError("Trial missing fraction must be between zero and one")
 

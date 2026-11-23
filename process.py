@@ -3,12 +3,12 @@
 RUN chooses what the HABS job does:
   "pupil_checks" -> compare raw / standard / gaze_linear / ours_U / ours_U_down / ours_full
                     on every PREPROCESSED participant (pupil_checks/run.py)
-  "batch"        -> the original raw vs mask_only preprocessing batch on CURATED
+  "batch"        -> compare raw, mask_only, mask_speed_mad and mask_size_zscore on CURATED
 """
 
 from pathlib import Path
 
-RUN = "pupil_checks"
+RUN = "batch"
 
 # None processes everyone; use an integer for a smoke run.
 MAX_RECORDINGS = None

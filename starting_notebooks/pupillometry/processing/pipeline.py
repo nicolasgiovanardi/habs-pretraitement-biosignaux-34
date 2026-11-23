@@ -2,17 +2,26 @@
 
 import numpy as np
 import pandas as pd
-from ..config import EYES, PupilConfig
+from ..config import BATCH_PIPELINES, EYES, PupilConfig
 from .masking import artefact_mask
+from .robust import dilation_speed_outliers
 
 
 def clean_eye(t, x, pipeline, config):
-    if pipeline not in {"raw", "mask_only"}:
+    if pipeline not in BATCH_PIPELINES:
         raise ValueError(f"Unknown pipeline: {pipeline}")
     dt = np.diff(t)
     if len(x) < 2 or len(t) != len(x) or not np.isfinite(t).all() or np.any(dt <= 0):
         raise ValueError("Need matching samples and finite, strictly increasing times")
     invalid = artefact_mask(t, x, config)
+    if pipeline == "mask_speed_mad":
+        invalid |= dilation_speed_outliers(t, x, invalid, config.rejection_speed_mads)
+    elif pipeline == "mask_size_zscore" and (~invalid).any():
+        # PupEyes size rejection defaults, applied per recording and eye.
+        valid = x[~invalid]
+        mean, sd = valid.mean(), valid.std()
+        if sd > 0.1 * mean:
+            invalid |= np.abs(x - mean) > 2.5 * sd
     y = x.copy()
     filled = np.zeros(len(x), dtype=bool)
     if pipeline != "raw":
@@ -28,7 +37,7 @@ def clean_pupil(frame, pipeline, config=PupilConfig(), *, algorithm=None):
     interpolated masks. Fit on permitted calibration/training data upstream.
     """
     if algorithm is not None:
-        if pipeline in {"raw", "mask_only"}:
+        if pipeline in BATCH_PIPELINES:
             raise ValueError("Custom algorithm needs its own pipeline name")
         output = algorithm.transform(frame.copy())
         if not isinstance(output, pd.DataFrame) or not output.index.equals(frame.index):

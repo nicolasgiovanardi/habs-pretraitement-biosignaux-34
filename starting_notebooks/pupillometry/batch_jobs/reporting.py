@@ -21,6 +21,7 @@ TABLE_COLUMNS = {
         "input_missing_pct", "output_missing_pct", "rejected_observed_pct",
         "interpolated_pct", "p95_abs_speed_mm_s", "speed_outlier_threshold_mm_s",
         "speed_outlier_pct",
+        "raw_jump_episodes", "covered_jump_episodes", "jump_episode_coverage_pct", "unchanged_retained_pct",
         "retained_observed_coverage_pct", "observed_retention_pct", "final_available_coverage_pct",
         "residual_discontinuities", "residual_discontinuity_rate_per_min", "evaluated_pair_duration_s",
         "retained_trials_pct", "evaluated_trials",
@@ -78,6 +79,7 @@ def write_results(tables, out_dir, metadata):
 def batch_metadata(paths, data_dir, tables, config, layer):
     return {"layer": layer, "data_dir": str(data_dir), "config": asdict(config),
             "metrics": ["sample_coverage", "median_abs_speed_mm_s",
+                        "jump_episode_coverage_pct", "observed_retention_pct", "unchanged_retained_pct",
                         "missing_pct", "rejected_observed_pct", "interpolated_pct",
                         "p95_abs_speed_mm_s", "speed_outlier_pct"],
             "additional_metrics": ["residual_discontinuity_rate_per_min", "retained_observed_coverage_pct",

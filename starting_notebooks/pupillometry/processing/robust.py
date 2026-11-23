@@ -1,4 +1,4 @@
-"""SciPy-backed speed diagnostics; thresholds do not change preprocessing."""
+"""SciPy-backed pupil speed diagnostics and sample rejection."""
 
 import numpy as np
 from scipy.stats import median_abs_deviation
@@ -14,3 +14,12 @@ def speed_threshold(values, multiplier):
     """Unscaled MAD rule inspired by Kret & Sjak-Shie (2019), Eq. 3."""
     return (np.median(values) + multiplier * median_abs_deviation(values)
             if len(values) else np.nan)
+
+
+def dilation_speed_outliers(t, pupil, invalid, multiplier):
+    """Kret & Sjak-Shie (2019), Eqs. 1–3, on adjacent remaining observations."""
+    observed = np.where(invalid, np.nan, pupil)
+    edge_speed = np.abs(np.diff(observed) / np.diff(t))
+    peak = np.fmax(np.r_[np.nan, edge_speed], np.r_[edge_speed, np.nan])
+    cutoff = speed_threshold(peak[np.isfinite(peak)], multiplier)
+    return peak > cutoff

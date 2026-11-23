@@ -28,6 +28,8 @@ def sample_coverage(original, output, flagged, interpolated, pipeline):
     if pipeline != "raw":
         retained &= ~flagged
     return {"retained_observed_coverage_pct": 100 * retained.mean(),
+            "unchanged_retained_pct": (100 * np.mean(output[retained] == original[retained])
+                                       if retained.any() else np.nan),
             "final_available_coverage_pct": 100 * np.isfinite(output).mean(),
             "observed_retention_pct": (100 * retained.sum() / observed.sum()
                                        if observed.any() else np.nan)}

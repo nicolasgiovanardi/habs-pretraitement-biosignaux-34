@@ -2,8 +2,8 @@
 
 ## HABS submission
 
-The root `process.py` runs the pupil preprocessing comparison on all curated
-recordings. It compares `raw` and `mask_only`, reports recording/trial quality,
+Set `RUN = "batch"` in the root `process.py` to run the eye-only comparison on curated
+recordings. It compares four methods listed below, reports recording/trial quality,
 and evaluates synthetic-gap reconstruction. Outputs include recording inventory,
 quality tables, reconstruction errors, processing errors, and run metadata.
 `MAX_RECORDINGS = None` processes the full curated dataset; use an integer for a smoke test.
@@ -136,9 +136,31 @@ The current pipelines are:
 | --- | --- |
 | `raw` | Keeps original samples and reports candidate invalid flags. |
 | `mask_only` | Replaces non-finite values, out-of-range diameters (default 1–9 mm), detected blinks, and their default 20 ms margins with missing values. |
+| `mask_speed_mad` | Adds a per-eye maximum-neighbour speed filter after the baseline mask. Reject speeds above median + 16 unscaled MADs, using adjacent finite samples. Adapted from [Kret & Sjak-Shie, Eqs. 1–3](https://doi.org/10.3758/s13428-018-1075-y). |
+| `mask_size_zscore` | Adds the [PupEyes size-outlier rule](https://pupeyes.readthedocs.io/en/latest/api.html) after the baseline mask. Apply per recording and eye: reject diameters beyond 2.5 SD from the mean only when SD exceeds 10% of the mean. |
 
-Both process each eye separately. Neither fills missing values or smooths
-the signal. Interpolated percentages are therefore zero for these pipelines.
+All four process each eye separately and leave gaps unfilled. In
+`quality_by_recording_eye.csv`, compare `jump_episode_coverage_pct` (every
+above-threshold transition in a raw episode must lose at least one endpoint),
+`observed_retention_pct` (denominator: finite inputs), and `unchanged_retained_pct`
+(exact equality on retained observations). Undefined percentages have empty cells.
+All three measures use the eye timeline independently of task markers.
+
+Local CURATED pilot (9 recordings, 4 participants, 18 recording-eye pairs;
+18 other recordings had no eye stream). Percentages pool 45,604 raw jump
+episodes and 1,624,706 originally finite eye samples across recordings:
+
+| Method | Jump episodes fully covered | Original observations retained | Retained values unchanged |
+| --- | ---: | ---: | ---: |
+| raw | 0.000% | 100% | 100% |
+| mask_only | 0.011% | 99.999% | 100% |
+| mask_speed_mad | 12.448% | 98.474% | 100% |
+| mask_size_zscore | 16.937% | 97.827% | 100% |
+
+Episode coverage measures rejection of a speed-defined proxy. Rapid or extreme
+physiological changes can also be rejected; checking the retained values alone
+does not validate the removed intervals.
+
 Linear interpolation is used only in the separate synthetic-gap evaluation.
 The MAD speed threshold is diagnostic and selects eligible reconstruction
 reference regions; it does not reject samples in `mask_only`.
@@ -252,7 +274,7 @@ motivated by the cited literature, not a claim to reproduce a published composit
 
 ### Evaluation status and planned objectives
 
-The implemented pipelines are `raw` and `mask_only`. These compare original
+The batch pipelines above compare original
 measurements with artefact masking. The proposed
 comparison of raw, standard cleaning, simple gaze regression, and a
 calibration-based correction is not implemented yet. Neither gaze-correction
@@ -376,7 +398,7 @@ The transformer returns a DataFrame with the same index and `time_s`, both
 The dispatcher preserves input geometry, copies its input, and recalculates
 the mean pupil diameter. It never fits the supplied transformer.
 
-The current batch/CV commands still compare only `raw` and `mask_only`.
+The batch compares all four methods above. The separate CV command uses `raw` and `mask_only`.
 Before adding a learned algorithm to automatic comparisons, wire its fitting
 and transformation into the calibration/training boundary of the workflow;
 adding its name to `PIPELINES` alone is insufficient and raises rather than

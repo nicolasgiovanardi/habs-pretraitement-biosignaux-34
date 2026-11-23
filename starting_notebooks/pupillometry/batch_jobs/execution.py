@@ -3,7 +3,7 @@
 from joblib import Parallel, delayed, parallel_config
 import pandas as pd
 
-from ..config import ReconstructionConfig, PIPELINES
+from ..config import ReconstructionConfig, BATCH_PIPELINES
 from ..evaluation.reconstruction import evaluate_reconstruction
 from ..evaluation.artefact_reduction import quality_summary
 from ..evaluation.data_availability import trial_quality
@@ -34,7 +34,7 @@ def recording_tables(path, config, reconstruction_config=ReconstructionConfig())
     rec = load_pupil_recording(path)
     quality, trial_rows = [], []
     trials = recording_trials(rec.events, path)
-    for pipeline in PIPELINES:
+    for pipeline in BATCH_PIPELINES:
         cleaned = clean_pupil(rec.samples, pipeline, config)
         quality.extend(quality_summary(rec, cleaned, pipeline, config))
         trial_rows.append(trial_quality(rec, cleaned, pipeline, trials, config))

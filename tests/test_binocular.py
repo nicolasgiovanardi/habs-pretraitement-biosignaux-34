@@ -142,7 +142,7 @@ class DifferentialInnovationTests(unittest.TestCase):
             participant="P001", samples=frame,
         )
         result = pd.DataFrame(probe_recording(rec, self.config))
-        self.assertEqual(len(result), 8)
+        self.assertEqual(len(result), 12)
         left = result[(result.scenario == "left_spike") &
                       (result.method == "mask_binocular_innovation")].iloc[0]
         self.assertEqual(left.newly_left_rejected, left.injection_sites)

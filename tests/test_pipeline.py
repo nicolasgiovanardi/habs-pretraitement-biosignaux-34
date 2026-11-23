@@ -89,6 +89,11 @@ class ResearchPipelineTests(unittest.TestCase):
             for participant in ("P001", "P002"):
                 for method in BATCH_PIPELINES:
                     rows.append({
+                        "residual_discontinuities": 2 if method == "raw" else 1,
+                        "evaluated_pair_duration_s": 2.0,
+                        "median_abs_speed_mm_s": 0.1 if method == "raw" else 0.05,
+                        "p95_abs_speed_mm_s": 0.3 if method == "raw" else 0.2,
+                        "unchanged_retained_pct": 100.0,
                         "participant": participant, "recording": participant + "_day-1",
                         "eye": "left", "method": method,
                         "observed_samples": 100,
@@ -109,6 +114,11 @@ class ResearchPipelineTests(unittest.TestCase):
                 result.loc[result.method.eq("mask_curvature"),
                            "retained_pct_participant_mean"].item(), 90.
             )
+            row = result[result.method.eq("mask_curvature")].iloc[0]
+            self.assertAlmostEqual(row.residual_discontinuity_rate_per_min_participant_mean, 30.)
+            self.assertAlmostEqual(row.median_abs_speed_mm_s_participant_mean, .05)
+            self.assertAlmostEqual(row.p95_abs_speed_mm_s_participant_mean, .2)
+            self.assertIn("Residual jumps/min", (root / "analysis.md").read_text())
 
     def test_export_grid_is_not_hardware_time(self):
         times, rate, drift = estimated_timestamps(2., 11., 1001, 100.)

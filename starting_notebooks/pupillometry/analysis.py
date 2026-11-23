@@ -1,4 +1,4 @@
-"""Participant-balanced descriptive analysis of all nine fixed-threshold methods.
+"""Primary preprocessing-quality comparison across all nine fixed-threshold methods.
 
 Not a matched-retention experiment or a ground-truth artifact benchmark.
 """
@@ -39,6 +39,30 @@ def summarize(quality_path, probes_path, out_dir):
         participant.raw_jump_episodes > 0,
         100 * participant.covered_jump_episodes / participant.raw_jump_episodes, np.nan
     )
+    # These are means of recording-eye speed summaries, not pooled-sample quantiles.
+    diagnostics = ["median_abs_speed_mm_s", "p95_abs_speed_mm_s",
+                   "unchanged_retained_pct"]
+    groups = q.groupby(["participant", "method"], as_index=False)
+    for metric in diagnostics:
+        if metric in q.columns:
+            by_person = groups[metric].mean()
+            participant = participant.merge(by_person, on=["participant", "method"],
+                                            validate="one_to_one")
+        else:
+            participant[metric] = np.nan
+
+    if {"residual_discontinuities", "evaluated_pair_duration_s"}.issubset(q.columns):
+        summed = groups[["residual_discontinuities", "evaluated_pair_duration_s"]].sum(min_count=1)
+        participant = participant.merge(summed, on=["participant", "method"],
+                                        validate="one_to_one")
+        exposure = participant.evaluated_pair_duration_s
+        participant["residual_discontinuity_rate_per_min"] = np.where(
+            exposure > 0,
+            60 * participant.residual_discontinuities / exposure, np.nan)
+    else:
+        participant["residual_discontinuities"] = np.nan
+        participant["evaluated_pair_duration_s"] = np.nan
+        participant["residual_discontinuity_rate_per_min"] = np.nan
     participant.to_csv(out_dir / "participant_summary.csv", index=False)
 
     baseline = (participant[participant.method == "mask_only"]
@@ -62,6 +86,11 @@ def summarize(quality_path, probes_path, out_dir):
                 paired.retained_pct - paired.retained_pct_baseline).mean(),
             "jump_coverage_delta_pp_vs_mask_only": (
                 paired.jump_coverage_pct - paired.jump_coverage_pct_baseline).mean(),
+            "residual_discontinuity_rate_per_min_participant_mean":
+                p.residual_discontinuity_rate_per_min.mean(),
+            "median_abs_speed_mm_s_participant_mean": p.median_abs_speed_mm_s.mean(),
+            "p95_abs_speed_mm_s_participant_mean": p.p95_abs_speed_mm_s.mean(),
+            "unchanged_retained_pct_participant_mean": p.unchanged_retained_pct.mean(),
         })
     comparison = pd.DataFrame(rows)
     comparison.to_csv(out_dir / "comparison.csv", index=False)
@@ -92,13 +121,16 @@ def summarize(quality_path, probes_path, out_dir):
         "# Nine-method descriptive comparison", "",
         f"Participants: {q.participant.nunique()}; recording-eyes: {q[key].drop_duplicates().shape[0]}.",
         "All methods were evaluated on the same recordings at their declared fixed thresholds.",
-        "", "| Method | Retained % (participant mean) | Raw jump proxy % (participant mean) |",
-        "| --- | ---: | ---: |",
+        "", "| Method | Retained % | Raw jump coverage % | Residual jumps/min | Median speed (mm/s) | P95 speed (mm/s) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for item in comparison.itertuples():
         lines.append(
             f"| `{item.method}` | {fmt(item.retained_pct_participant_mean)} | "
-            f"{fmt(item.jump_coverage_pct_participant_mean)} |"
+            f"{fmt(item.jump_coverage_pct_participant_mean)} | "
+            f"{fmt(item.residual_discontinuity_rate_per_min_participant_mean)} | "
+            f"{fmt(item.median_abs_speed_mm_s_participant_mean)} | "
+            f"{fmt(item.p95_abs_speed_mm_s_participant_mean)} |"
         )
     lines.extend([
         "", "## Interpretation", "",
@@ -109,6 +141,10 @@ def summarize(quality_path, probes_path, out_dir):
         "are both in `comparison.csv`; missing jump episodes are excluded from",
         "the participant-level coverage mean. Synthetic controls evaluate only",
         "curvature and the two binocular rules, and are not natural artifact truth.",
+        "All columns are participant means: residual jumps/min uses valid-pair",
+        "exposure within each participant, and speed summaries first average",
+        "recording-eye medians/95th percentiles within each participant.",
+        "These speed summaries are not pooled quantiles of all samples.",
         "Eye timestamps are reconstructed from BDF export metadata.",
         "",
     ])

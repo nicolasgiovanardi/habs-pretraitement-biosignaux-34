@@ -1,6 +1,7 @@
 # HABS pupil-artifact study
 
-Nine fixed-threshold masking methods, with three separate research workflows.
+Nine fixed-threshold masking methods. **Preprocessing quality is the primary analysis**;
+matched-retention stress tests and pupil geometry remain separate supporting workflows.
 No interpolation or model training is used in the method comparison.
 The BDF eye-stream loader reads only the oculometry channels.
 
@@ -41,11 +42,24 @@ P001/P002/P004/P047. HABS `process.py` selects `RUN = "batch"`,
 `"validation"`, or `"geometry"`. Jobs are submitted manually, not by
 ordinary Git pushes.
 
+## Primary preprocessing-quality metrics
+
+For each of the nine methods, the batch workflow measures observed-sample retention,
+rejected-observation fraction, raw jump-episode coverage, residual jump episodes per
+minute of valid-pair exposure, and median and 95th-percentile absolute pupil speed.
+It also records missingness and whether retained pupil values are unchanged.
+
+`quality.csv` reports recording/eye-level values; `comparison.csv` and
+`analysis.md` report participant-balanced results. The speed columns in
+`comparison.csv` are **means of recording-eye quantiles**, not pooled-sample
+quantiles. Raw jump coverage is not ground-truth artifact recall, and increased
+masking can inflate jump coverage while reducing data availability.
+
 ## Outputs
 
 | Workflow | Main outputs |
 | --- | --- |
-| Batch | `quality.csv`: nine-method per-recording/per-eye retention, observed missingness, raw jump coverage, residual speed and discontinuity rates. `comparison.csv`, `participant_summary.csv`, `analysis.md`: paired, participant-balanced summaries. |
+| **Batch (primary)** | `quality.csv`: per-recording/per-eye retention, missingness, raw jump coverage, retained speed and residual discontinuity rates for all nine methods. `comparison.csv`, `participant_summary.csv`, `analysis.md`: participant-balanced quality comparison. |
 | Validation | `budgets.csv`: matched 97/98/99% retention for **curvature, speed, size** under `common_triples` and `all_valid` scopes. `injections.csv`: clean/challenging contexts with spike, short step, long step, smooth dilation. `binocular_probes.csv`, `competitor_quality.csv`, `timing_audit.csv`. The summary command generates `retention_curve.csv`, `paired_differences.csv`, `injection_summary.csv` and figures. |
 | Geometry | `geometry_correlations.csv`, `blocked_geometry_association.csv` (time-only vs time-plus-geometry regression with contiguous folds and 2-second purge), `gaze_maps.csv`, `method_geometry.csv`, `events_geometry.csv`, `method_overview.csv`, plus up to six diagnostic PNGs per plotted recording. |
 

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from ..config import BATCH_PIPELINES, EYES, PupilConfig
 from .masking import artefact_mask
-from .robust import dilation_speed_outliers
+from .robust import curvature_outliers, dilation_speed_outliers
 
 
 def clean_eye(t, x, pipeline, config):
@@ -16,6 +16,8 @@ def clean_eye(t, x, pipeline, config):
     invalid = artefact_mask(t, x, config)
     if pipeline == "mask_speed_mad":
         invalid |= dilation_speed_outliers(t, x, invalid, config.rejection_speed_mads)
+    elif pipeline == "mask_curvature":
+        invalid |= curvature_outliers(t, x, invalid, config.curvature_cutoff_mm)
     elif pipeline == "mask_size_zscore" and (~invalid).any():
         # PupEyes size rejection defaults, applied per recording and eye.
         valid = x[~invalid]

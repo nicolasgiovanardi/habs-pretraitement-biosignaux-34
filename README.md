@@ -3,7 +3,7 @@
 ## HABS submission
 
 Set `RUN = "batch"` in the root `process.py` to run the eye-only comparison on curated
-recordings. It compares four methods listed below, reports recording/trial quality,
+recordings. It compares five methods listed below, reports recording/trial quality,
 and evaluates synthetic-gap reconstruction. Outputs include recording inventory,
 quality tables, reconstruction errors, processing errors, and run metadata.
 `MAX_RECORDINGS = None` processes the full curated dataset; use an integer for a smoke test.
@@ -138,8 +138,15 @@ The current pipelines are:
 | `mask_only` | Replaces non-finite values, out-of-range diameters (default 1–9 mm), detected blinks, and their default 20 ms margins with missing values. |
 | `mask_speed_mad` | Adds a per-eye maximum-neighbour speed filter after the baseline mask. Reject speeds above median + 16 unscaled MADs, using adjacent finite samples. Adapted from [Kret & Sjak-Shie, Eqs. 1–3](https://doi.org/10.3758/s13428-018-1075-y). |
 | `mask_size_zscore` | Adds the [PupEyes size-outlier rule](https://pupeyes.readthedocs.io/en/latest/api.html) after the baseline mask. Apply per recording and eye: reject diameters beyond 2.5 SD from the mean only when SD exceeds 10% of the mean. |
+| `mask_curvature` | Adds a timestamp-weighted linear prediction from the two adjacent valid neighbours. Mask the centre sample if the absolute error exceeds 0.293 mm. |
 
-All four process each eye separately and leave gaps unfilled. In
+The curvature cutoff was calibrated on nine CURATED pilot recordings (P001,
+P002, P004, P047). Pooling eligible triples, the 35,293rd largest residual
+matched the size rule's additional removal budget and rounded to 0.293 mm.
+The cutoff stays fixed on subsequent participants. It assumes the same sampling
+and measurement protocol. Exclude all four pilot IDs when reporting held-out results.
+
+All five process each eye separately and leave gaps unfilled. In
 `quality_by_recording_eye.csv`, compare `jump_episode_coverage_pct` (every
 above-threshold transition in a raw episode must lose at least one endpoint),
 `observed_retention_pct` (denominator: finite inputs), and `unchanged_retained_pct`
@@ -398,7 +405,7 @@ The transformer returns a DataFrame with the same index and `time_s`, both
 The dispatcher preserves input geometry, copies its input, and recalculates
 the mean pupil diameter. It never fits the supplied transformer.
 
-The batch compares all four methods above. The separate CV command uses `raw` and `mask_only`.
+The batch compares all five methods above. The separate CV command uses `raw` and `mask_only`.
 Before adding a learned algorithm to automatic comparisons, wire its fitting
 and transformation into the calibration/training boundary of the workflow;
 adding its name to `PIPELINES` alone is insufficient and raises rather than

@@ -16,18 +16,20 @@ def speed_threshold(values, multiplier):
             if len(values) else np.nan)
 
 
+def peak_speed(t, observed):
+    edge_speed = np.abs(np.diff(observed) / np.diff(t))
+    return np.fmax(np.r_[np.nan, edge_speed], np.r_[edge_speed, np.nan])
+
+
 def dilation_speed_outliers(t, pupil, invalid, multiplier):
     """Kret & Sjak-Shie (2019), Eqs. 1–3, on adjacent remaining observations."""
-    observed = np.where(invalid, np.nan, pupil)
-    edge_speed = np.abs(np.diff(observed) / np.diff(t))
-    peak = np.fmax(np.r_[np.nan, edge_speed], np.r_[edge_speed, np.nan])
+    peak = peak_speed(t, np.where(invalid, np.nan, pupil))
     cutoff = speed_threshold(peak[np.isfinite(peak)], multiplier)
     return peak > cutoff
 
 
-def curvature_outliers(t, pupil, invalid, cutoff_mm):
-    """Flag the centre of each valid triple by leave-one-out linear prediction error."""
-    observed = np.where(invalid, np.nan, pupil)
+def curvature_error(t, observed):
+    """Absolute time-weighted leave-one-out residual (mm) on finite triples."""
     weight = (t[1:-1] - t[:-2]) / (t[2:] - t[:-2])
     predicted = observed[:-2] + weight * (observed[2:] - observed[:-2])
-    return np.r_[False, np.abs(observed[1:-1] - predicted) > cutoff_mm, False]
+    return np.r_[np.nan, np.abs(observed[1:-1] - predicted), np.nan]

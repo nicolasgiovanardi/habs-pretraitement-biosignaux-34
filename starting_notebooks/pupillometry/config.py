@@ -5,7 +5,8 @@ from dataclasses import asdict as config_dict, dataclass
 
 PIPELINES = ("raw", "mask_only")
 BATCH_PIPELINES = (*PIPELINES, "mask_speed_mad", "mask_size_zscore", "mask_curvature",
-                   "mask_binocular_innovation")
+                   "mask_binocular_innovation", "mask_binocular_disagreement",
+                   "mask_loess", "mask_kret_filter")
 EYES = ("left", "right")
 
 
@@ -30,6 +31,17 @@ class PupilConfig:
     binocular_min_dominance_mm: float = 0.03
     binocular_peak_ratio: float = 1.25
     binocular_min_calibration_triples: int = 40
+    disagreement_window_s: float = 1.0
+    disagreement_sigma_multiplier: float = 6.0
+    loess_span_s: float = 0.5
+    loess_mad_multiplier: float = 6.0
+    loess_floor_mm: float = 0.02
+    kret_trend_mads: float = 16.0
+    kret_trend_floor_mm: float = 0.02
+    kret_gap_min_s: float = 0.075
+    kret_edge_pad_s: float = 0.05
+    kret_island_gap_s: float = 0.04
+    kret_min_island_s: float = 0.05
 
     def __post_init__(self):
         from math import isfinite
@@ -51,6 +63,13 @@ class PupilConfig:
         if (not isinstance(self.binocular_min_calibration_triples, int)
                 or self.binocular_min_calibration_triples < 3):
             raise ValueError("Binocular minimum calibration triples must be >= 3")
+        for name in ("disagreement_window_s", "disagreement_sigma_multiplier",
+                     "loess_span_s", "loess_mad_multiplier", "loess_floor_mm",
+                     "kret_trend_mads", "kret_trend_floor_mm", "kret_gap_min_s",
+                     "kret_edge_pad_s", "kret_island_gap_s", "kret_min_island_s"):
+            value = getattr(self, name)
+            if not isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive")
         if not 0 <= self.max_trial_missing_fraction <= 1:
             raise ValueError("Trial missing fraction must be between zero and one")
 

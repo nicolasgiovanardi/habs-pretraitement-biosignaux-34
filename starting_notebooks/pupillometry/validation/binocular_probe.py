@@ -7,6 +7,7 @@ as physical artifact ground truth.
 import zlib
 import numpy as np
 from ..processing.binocular import differential_innovation_masks
+from ..processing.competitors import binocular_disagreement_masks
 from ..processing.robust import curvature_error
 from ..processing.pipeline import clean_pupil
 
@@ -14,6 +15,9 @@ from ..processing.pipeline import clean_pupil
 def _extra_masks(t, left, right, baseline_left, baseline_right, config, method):
     if method == "mask_binocular_innovation":
         return differential_innovation_masks(
+            t, left, right, baseline_left, baseline_right, config)
+    if method == "mask_binocular_disagreement":
+        return binocular_disagreement_masks(
             t, left, right, baseline_left, baseline_right, config)
     if method == "mask_curvature":
         return (
@@ -46,7 +50,8 @@ def probe_recording(rec, config, max_sites=16):
     centres = centres[:max_sites]
     if not centres:
         return []
-    methods = ("mask_curvature", "mask_binocular_innovation")
+    methods = ("mask_curvature", "mask_binocular_innovation",
+               "mask_binocular_disagreement")
     originals = {
         method: _extra_masks(t, left, right, invalid_left, invalid_right, config, method)
         for method in methods

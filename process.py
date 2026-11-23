@@ -7,7 +7,7 @@ RUN:
 """
 from pathlib import Path
 
-RUN = "validation"
+RUN = "batch"
 MAX_RECORDINGS = None
 MAX_PARTICIPANTS = None
 

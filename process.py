@@ -9,7 +9,7 @@ RUN chooses what the HABS job does:
 
 from pathlib import Path
 
-RUN = "validation"
+RUN = "batch"
 
 # None processes everyone; use an integer for a smoke run.
 MAX_RECORDINGS = None

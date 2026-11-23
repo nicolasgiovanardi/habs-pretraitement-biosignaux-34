@@ -146,6 +146,43 @@ matched the size rule's additional removal budget and rounded to 0.293 mm.
 The cutoff stays fixed on subsequent participants. It assumes the same sampling
 and measurement protocol. Exclude all four pilot IDs when reporting held-out results.
 
+### Validate the masking methods
+
+Set `RUN = "validation"` for the HABS validation job or run the module locally:
+
+```bash
+python -m starting_notebooks.pupillometry.validation.run sample out/validation --pilot --n-jobs 3
+python -m starting_notebooks.pupillometry.validation.summary out/validation
+python -m starting_notebooks.pupillometry.validation.ratings out/validation
+```
+
+Omit `--pilot` to evaluate the non-calibration IDs. The two local reporting
+commands use matplotlib. The validation runner requires no video timestamps or labels.
+
+- **Mask injections.** Sample up to 24 non-overlapping windows per eye and recording
+  that all four frozen masks originally accepted (including 100 ms flanks).
+  Test single-sample spikes and approximately 100 ms steps of ±0.5 or ±1 mm,
+  and approximately 1 s smooth Hann pulses of +0.5 or +1 mm. Each condition
+  uses its own copy of the recording at the same locations. Report any-event
+  detection, centre loss, affected-sample rejection and flanking-sample loss.
+- **Matched retention.** Rank by curvature, maximum-neighbour speed and absolute
+  deviation from mean diameter on the same finite triples after blink masking.
+  Use the same random ordering to break ties. Match total retained counts to
+  97%, 98%, or 99% of finite input (nearest sample); exclude an infeasible eye
+  for all methods at that target. These are score rankings; the size rule's
+  production SD gate and original fixed thresholds are disabled for this comparison.
+  Intervals use 4,000 paired participant-cluster bootstrap replicates.
+- **Blinded review.** Randomly sample up to 50 different participants per
+  decision group, reserving up to five places per group for participants with
+  curvature retention below 95%. Choose eligible recording/eye proportional
+  to its count of candidate centres, then use a uniformly sampled centre.
+  Keep the key private. Give each independent reviewer only their ZIP.
+  Score returned sheets with `python -m starting_notebooks.pupillometry.validation.ratings
+  out/validation --ratings ratings_A.csv ratings_B.csv`. Report per-group rating
+  fractions, uncertain votes, exact agreement and Cohen's kappa. Sampling is
+  stratified and participant-balanced; pooled reviewer votes from this panel
+  do not directly estimate population precision.
+
 All five process each eye separately and leave gaps unfilled. In
 `quality_by_recording_eye.csv`, compare `jump_episode_coverage_pct` (every
 above-threshold transition in a raw episode must lose at least one endpoint),

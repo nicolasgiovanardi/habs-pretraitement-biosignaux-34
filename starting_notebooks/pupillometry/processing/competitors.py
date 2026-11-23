@@ -10,7 +10,7 @@ import pandas as pd
 from scipy.ndimage import correlate1d
 from scipy.stats import median_abs_deviation
 
-from .robust import dilation_speed_outliers
+from .robust import dilation_speed_outliers, signed_innovation
 
 
 def _loess_pass(t, x, valid, weights, span_s):
@@ -193,13 +193,8 @@ def binocular_disagreement_masks(t, left, right, invalid_left, invalid_right, co
                     .rolling(pd.Timedelta(seconds=config.disagreement_window_s),
                              center=True, min_periods=5).median().to_numpy())
     residual = disparity - median_trace
-    w = (t[1:-1]-t[:-2])/(t[2:]-t[:-2])
-    l = np.where(invalid_left, np.nan, left)
-    r = np.where(invalid_right, np.nan, right)
-    rl = np.full(n, np.nan)
-    rr = np.full(n, np.nan)
-    rl[1:-1] = l[1:-1] - ((1-w)*l[:-2] + w*l[2:])
-    rr[1:-1] = r[1:-1] - ((1-w)*r[:-2] + w*r[2:])
+    rl = signed_innovation(t, np.where(invalid_left, np.nan, left))
+    rr = signed_innovation(t, np.where(invalid_right, np.nan, right))
     eligible = np.isfinite(residual) & np.isfinite(rl) & np.isfinite(rr)
     if eligible.sum() < config.binocular_min_calibration_triples:
         return false.copy(), false.copy()

@@ -28,8 +28,17 @@ def dilation_speed_outliers(t, pupil, invalid, multiplier):
     return peak > cutoff
 
 
-def curvature_error(t, observed):
-    """Absolute time-weighted leave-one-out residual (mm) on finite triples."""
+def signed_innovation(t, observed):
+    """Signed time-weighted leave-one-out residual, NaN at endpoints.
+
+    This primitive is shared by curvature and both binocular competitors.
+    The same interpolation is used for irregularly spaced observations.
+    """
     weight = (t[1:-1] - t[:-2]) / (t[2:] - t[:-2])
     predicted = observed[:-2] + weight * (observed[2:] - observed[:-2])
-    return np.r_[np.nan, np.abs(observed[1:-1] - predicted), np.nan]
+    return np.r_[np.nan, observed[1:-1] - predicted, np.nan]
+
+
+def curvature_error(t, observed):
+    """Absolute time-weighted leave-one-out residual (mm) on finite triples."""
+    return np.abs(signed_innovation(t, observed))

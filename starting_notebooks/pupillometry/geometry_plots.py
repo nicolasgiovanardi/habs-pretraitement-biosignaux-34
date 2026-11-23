@@ -3,14 +3,11 @@
 All plots are diagnostic; neither spatial association nor stimulus timing
 identifies the cause of any pupil response.
 """
-from pathlib import Path
-
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 import numpy as np
-import pandas as pd
 
 
 COLORS = {"left": "#2563eb", "right": "#dd6b20"}

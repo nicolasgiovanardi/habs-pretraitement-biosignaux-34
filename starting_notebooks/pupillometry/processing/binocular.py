@@ -5,6 +5,7 @@ the cancellation of an arbitrary *shared* signal; deployment requires testing
 the assumption that the two eyes have near-equal common-mode dynamics.
 """
 import numpy as np
+from .robust import signed_innovation
 
 
 def differential_innovation_masks(t, left, right, invalid_left, invalid_right, config):
@@ -40,12 +41,8 @@ def differential_innovation_masks(t, left, right, invalid_left, invalid_right, c
     # Signed innovations are necessary for exact common-mode cancellation.
     w = (t[1:-1] - t[:-2]) / (t[2:] - t[:-2])
     c = np.sqrt(1.0 + (1.0-w)**2 + w**2)
-    innovation_left = np.full(n, np.nan)
-    innovation_right = np.full(n, np.nan)
-    innovation_left[1:-1] = x_left[1:-1] - (
-        (1.0-w)*x_left[:-2] + w*x_left[2:])
-    innovation_right[1:-1] = x_right[1:-1] - (
-        (1.0-w)*x_right[:-2] + w*x_right[2:])
+    innovation_left = signed_innovation(t, x_left)
+    innovation_right = signed_innovation(t, x_right)
     differential = np.full(n, np.nan)
     differential[1:-1] = (innovation_left[1:-1] -
                            innovation_right[1:-1]) / c

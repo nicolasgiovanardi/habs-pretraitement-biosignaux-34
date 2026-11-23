@@ -12,6 +12,7 @@ Set the `RUN` constant in `process.py`:
 | --- | --- | --- |
 | `batch` (default) | Compare nine masking methods, report trial/recording quality and synthetic-gap reconstruction | `CURATED` |
 | `validation` | Matched-retention rankings, synthetic perturbations, timebase audit, blinded-review packet creation | `CURATED` |
+| `geometry` | Gaze/optical-axis/eyeball-center analysis with pupil figures, event windows and method-rejection maps (first four artifact recordings by default) | `CURATED` |
 | `pupil_checks` | Separate, older gaze-angle / binocular agreement study, not part of the current curvature comparison | `PREPROCESSED` |
 
 Unknown modes raise `ValueError`. The optional legacy mode is documented in
@@ -40,6 +41,10 @@ python -m starting_notebooks.pupillometry.validation.run \
 python -m starting_notebooks.pupillometry.validation.summary out/pilot
 python -m starting_notebooks.pupillometry.validation.ratings out/pilot
 
+# Visualize and analyze the artifact-task eye geometry in the P001 sample:
+python -m starting_notebooks.pupillometry.geometry_report \
+  sample out/geometry --task artefact --max-recordings 1 --max-plots 1
+
 # Synthetic regression tests:
 python -m unittest discover -s tests -v
 ```
@@ -48,6 +53,24 @@ The batch CLI returns a nonzero exit status when recordings without eye streams
 are skipped, even with `--continue-on-error`; consult `processing_errors.csv`.
 For held-out validation, supply the **full** dataset root to the validation runner
 and omit `--pilot`. A P001-only sample has no held-out participants.
+
+## Pupil geometry diagnostics
+
+The new `geometry_report` produces six visual diagnostics per plotted
+recording: the bilateral pupil/gaze/axis timeline, gaze-conditioned pupil maps,
+orientation and eye-center associations, a nine-method rejection raster,
+artifact-instruction windows and gaze-eccentricity-dependent rejection curves.
+It also writes per-recording descriptive correlations, five-block purged
+out-of-sample association statistics, event tables, method summaries and
+timebase diagnostics. Output is local and not committed to Git.
+
+The gaze coordinates are in **pixels**; optical-axis deflection is relative to
+each recording's median optical axis, and eyeball-center displacement is
+relative to each eye's own median center. These are not calibrated physical
+gaze angles or true interpupillary distance. Gaze/pupil correlations can reflect
+stimulus luminance, selection through missing data, and other confounding;
+they do not prove foreshortening. See
+[`docs/PUPIL_GEOMETRY.md`](docs/PUPIL_GEOMETRY.md) for precise definitions.
 
 ## Preprocessing methods
 
@@ -151,6 +174,7 @@ must be computed anew from the full CURATED dataset.
 - [`starting_notebooks/pupillometry/validation/`](starting_notebooks/pupillometry/validation): held-out evaluations and reviewer materials.
 - [`docs/BINOCULAR_METHOD.md`](docs/BINOCULAR_METHOD.md): mathematical proof, peer-reviewed prior art, and novelty boundary.
 - [`docs/COMPETITOR_BASELINES.md`](docs/COMPETITOR_BASELINES.md): additional comparator definitions and evaluation limits.
+- [`docs/PUPIL_GEOMETRY.md`](docs/PUPIL_GEOMETRY.md): geometry variables, plots, timebase assumptions and statistical limitations.
 - [`tests/`](tests): synthetic regression tests.
 
 Unmaintained exploratory scripts, generated plots and starter notebooks have

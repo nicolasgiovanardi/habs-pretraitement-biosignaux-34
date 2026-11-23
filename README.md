@@ -1,7 +1,8 @@
 # Nine-method pupil-artifact comparison (HABS)
 
 One small workflow compares **all nine original masking methods** on HABS
-`CURATED` oculometry recordings, then automatically summarizes the results.
+`CURATED` oculometry recordings, summarizes the results, and analyzes
+recorded pupil geometry (gaze, eyeball centers, optical axes).
 
 | Method | Role |
 | --- | --- |
@@ -43,6 +44,15 @@ The single runner produces:
 - `synthetic_probes.csv`, `probe_summary.csv`: unilateral versus shared spike
   controls for curvature and the two binocular methods.
 - `analysis.md`: compact, automatically generated descriptive comparison.
+- `geometry_features.csv`: per-recording, per-eye descriptive Spearman
+  association of baseline-retained pupil diameter with gaze, relative
+  optical-axis deflection and relative eyeball-center displacement.
+- `geometry_rejection.csv`, `geometry_comparison.csv`: nine-method rejected
+  fractions across within-recording gaze-eccentricity quartiles, with
+  participant-balanced and pooled summaries.
+- `geometry_gaze_map.csv`: gaze-bin pupil medians and baseline coverage.
+- `geometry_correlations_summary.csv`, `geometry_analysis.md`: concise
+  descriptive geometry summary and interpretation limits.
 - `recordings.csv`, `skipped.csv`, `run_metadata.json`: provenance.
 
 The methods have **different sample retention at fixed thresholds**.
@@ -66,6 +76,7 @@ starting_notebooks/pupillometry/
   data/loader.py                Read BDF eye channels
   processing/                  Nine masks and shared primitives
   evaluation/                  Retention and jump proxy
+  geometry.py                   Spatial features and descriptive analysis
   validation/binocular_probe.py Synthetic binocular controls
 tests/                           Algorithmic invariants
 ```

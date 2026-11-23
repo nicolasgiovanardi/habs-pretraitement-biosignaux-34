@@ -163,7 +163,7 @@ def plot_mask_comparison(rec, cleaned, events, target, seconds=25.0):
     t = rec.samples.time_s.to_numpy(dtype=float)
     start = _choose_window(t, events, seconds=seconds)
     visible = np.flatnonzero((t >= start) & (t <= start+seconds))
-    if visible.size == 0:
+    if visible.size < 2:
         return False
     ids = visible[_display_indices(len(visible), 5000)]
     methods = list(cleaned)

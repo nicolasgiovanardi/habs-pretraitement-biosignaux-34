@@ -209,8 +209,11 @@ def gaze_binned_rows(rec, features, clean, bins=16, min_count=30):
         finite = accepted & np.isfinite(x)
         # Median is calculated only on retained samples; coverage always uses
         # every sample with finite gaze, avoiding conditional-rate distortion.
-        median, _, _, _ = binned_statistic_2d(
-            gx[finite], gy[finite], x[finite], statistic="median", bins=edges)
+        if finite.any():
+            median, _, _, _ = binned_statistic_2d(
+                gx[finite], gy[finite], x[finite], statistic="median", bins=edges)
+        else:
+            median = np.full((bins, bins), np.nan)
         kept, _, _ = np.histogram2d(gx[finite], gy[finite], bins=edges)
         center = np.nanmedian(x[finite]) if finite.any() else np.nan
         for i in range(bins):

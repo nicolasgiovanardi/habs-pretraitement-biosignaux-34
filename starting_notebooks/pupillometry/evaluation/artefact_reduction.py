@@ -1,28 +1,15 @@
-"""Describe retention and residual noise, without claiming detection accuracy.
+"""Observed-sample retention and raw-speed diagnostics (not artifact ground truth).
 
-Related papers (motivation, not exact algorithm replication):
-- Kret & Sjak-Shie (2019), Preprocessing pupil size data: Guidelines and code.
-  Eqs. 1–3 motivate speed/MAD diagnostics: https://doi.org/10.3758/s13428-018-1075-y
-- Mathôt & Vilotijević (2023), Methods in cognitive pupillometry: Design,
-  preprocessing, and statistical analysis. Quality checks and visual inspection:
-  https://doi.org/10.3758/s13428-022-01957-7
-- Hayes & Petrov (2016), Mapping and correcting the influence of gaze position
-  on pupil size measurements: https://doi.org/10.3758/s13428-015-0588-x
-- Stribos et al. (2026), Snip & Stitch: a simple and accessible correction for
-  the pupil foreshortening error: https://doi.org/10.3758/s13428-026-02980-8
-  The latter two motivate gaze/saccade-specific evaluation, not implemented here.
-
-We use adjacent finite-pair speeds, not Kret's maximum neighboring speed per
-sample. The shared raw threshold, multiplier 6, and percentile summaries are
-project choices; rejection uses originally finite samples as its denominator.
-Contiguous speed-outlier episodes per finite-pair minute are our diagnostic,
-not a replicated Snip & Stitch metric or evidence of gaze correction.
+The shared speed-defined jump episodes are a proxy; independent artifact
+annotation is required for claims of detection performance.
 """
 
 import numpy as np
 
 from ..config import EYES, PupilConfig
 from ..processing.robust import speed as pupil_speed, speed_threshold
+
+
 def sample_coverage(original, output, flagged, interpolated, pipeline):
     observed = np.isfinite(original)
     retained = observed & np.isfinite(output) & ~interpolated
@@ -36,8 +23,6 @@ def sample_coverage(original, output, flagged, interpolated, pipeline):
         "observed_retention_pct": (100 * retained.sum() / observed.sum()
                                    if observed.any() else np.nan),
     }
-
-
 
 
 def quality_summary(recording, cleaned, pipeline, config=PupilConfig()):

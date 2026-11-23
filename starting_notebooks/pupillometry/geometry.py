@@ -1,252 +1,330 @@
-"""Descriptive pupil geometry analysis using the recorded oculometry channels.
+"""Conservative geometry diagnostics for HABS oculometry recordings.
 
-Axis deflection is relative to a recording median (not calibrated gaze angle).
-Eye-center displacement is relative to a median position (not physical head
-motion). Pixel gaze eccentricity is relative to observed median gaze.
+All statistics are descriptive. Spatial pupil effects are not necessarily
+foreshortening: stimulus luminance, accommodation, eye-tracker processing and
+selection through missing measurements can confound them.
 """
+import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
+from scipy.stats import binned_statistic_2d, spearmanr
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
-from .config import EYES, BATCH_PIPELINES
+from .config import EYES
 
 
-def geometry_features(frame):
-    """Geometry proxies on the *existing* sample grid, without imputation."""
-    t = frame["time_s"].to_numpy(dtype=float)
-    if len(t) < 2 or not np.isfinite(t).all() or np.any(np.diff(t) <= 0):
-        raise ValueError("Geometry requires strictly increasing finite times")
-    n = len(t)
-    result = pd.DataFrame(index=frame.index)
-    for name in ("gaze_x", "gaze_y"):
-        result[name] = (frame[name].to_numpy(dtype=float)
-                        if name in frame else np.full(n, np.nan))
-    gx, gy = result.gaze_x.to_numpy(), result.gaze_y.to_numpy()
-    gaze_valid = np.isfinite(gx) & np.isfinite(gy)
-    ecc = np.full(n, np.nan)
-    if gaze_valid.sum() >= 5:
-        ecc[gaze_valid] = np.hypot(
-            gx[gaze_valid] - np.median(gx[gaze_valid]),
-            gy[gaze_valid] - np.median(gy[gaze_valid]),
-        )
-    result["gaze_eccentricity_px"] = ecc
+def _unit_axis(frame, eye):
+    """Angle to the recording's median unit optical-axis vector, NOT gaze angle."""
+    names = [f"opticalaxis{axis}_{eye}" for axis in "xyz"]
+    if not set(names).issubset(frame.columns):
+        return np.full(len(frame), np.nan)
+    xyz = frame[names].to_numpy(dtype=float)
+    norms = np.linalg.norm(xyz, axis=1)
+    valid = np.isfinite(norms) & (norms > 0.1)
+    unit = np.full_like(xyz, np.nan)
+    unit[valid] = xyz[valid] / norms[valid, None]
+    if valid.sum() < 20:
+        return np.full(len(frame), np.nan)
+    ref = np.nanmedian(unit, axis=0)
+    norm = np.linalg.norm(ref)
+    if not np.isfinite(norm) or norm < 0.1:
+        return np.full(len(frame), np.nan)
+    dots = np.einsum("ij,j->i", unit, ref/norm)
+    return np.rad2deg(np.arccos(np.clip(dots, -1, 1)))
 
-    for eye in EYES:
-        axis_names = [f"opticalaxis{j}_{eye}" for j in "xyz"]
-        angle = np.full(n, np.nan)
-        if all(name in frame for name in axis_names):
-            vectors = frame[axis_names].to_numpy(dtype=float)
-            norms = np.linalg.norm(vectors, axis=1)
-            valid = np.isfinite(norms) & (norms > 0.1)
-            if valid.sum() >= 20:
-                unit = vectors[valid] / norms[valid, None]
-                reference = np.median(unit, axis=0)
-                reference_norm = np.linalg.norm(reference)
-                if reference_norm > 0.1:
-                    cosine = unit @ (reference / reference_norm)
-                    angle[valid] = np.rad2deg(np.arccos(np.clip(cosine, -1., 1.)))
-        result[f"axis_deflection_{eye}_deg"] = angle
 
-        center_names = [f"eyeballcenter{j}_{eye}" for j in "xyz"]
-        shift = np.full(n, np.nan)
-        if all(name in frame for name in center_names):
-            centers = frame[center_names].to_numpy(dtype=float)
-            valid = np.isfinite(centers).all(axis=1)
-            if valid.sum() >= 20:
-                reference = np.median(centers[valid], axis=0)
-                shift[valid] = np.linalg.norm(centers[valid] - reference, axis=1)
-        result[f"center_displacement_{eye}_mm"] = shift
+def _center_displacement(frame, eye):
+    """Distance from per-eye median center; never interpret as physical IPD."""
+    names = [f"eyeballcenter{axis}_{eye}" for axis in "xyz"]
+    if not set(names).issubset(frame.columns):
+        return np.full(len(frame), np.nan)
+    xyz = frame[names].to_numpy(dtype=float)
+    valid = np.isfinite(xyz).all(axis=1)
+    result = np.full(len(frame), np.nan)
+    if valid.sum() < 20:
+        return result
+    ref = np.median(xyz[valid], axis=0)
+    result[valid] = np.linalg.norm(xyz[valid] - ref, axis=1)
     return result
 
 
-def _rho(x, feature, accepted):
-    good = accepted & np.isfinite(x) & np.isfinite(feature)
-    n = int(good.sum())
-    if n < 40 or np.ptp(x[good]) < 1e-10 or np.ptp(feature[good]) < 1e-10:
-        return np.nan, n
-    return float(spearmanr(x[good], feature[good]).statistic), n
-
-
-def geometry_rows(recording, retained_by_method, *, gaze_bins=8, min_bin_n=20):
-    """Return feature-association, nine-method rejection, and gaze-map rows.
-
-    Each input mask indicates an originally finite sample still retained;
-    raw and all eight filters must use the identical source recording.
-    """
-    if set(retained_by_method) != set(BATCH_PIPELINES):
-        raise ValueError("Expected retention masks for all nine methods")
-    frame = recording.samples
-    features = geometry_features(frame)
-    n = len(frame)
-    for method, eye_masks in retained_by_method.items():
-        for eye in EYES:
-            m = np.asarray(eye_masks[eye], dtype=bool)
-            if m.shape != (n,):
-                raise ValueError(f"Invalid retention shape for {method}/{eye}")
-    common = dict(participant=recording.participant, recording=recording.path.stem,
-                  task=recording.task)
-    feature_rows, rejection_rows, map_rows = [], [], []
+def geometry_features(frame):
+    """Return physically labeled features without modifying observed signals."""
+    if "time_s" not in frame or frame.time_s.isna().any():
+        raise ValueError("A finite common time_s axis is required")
+    t = frame.time_s.to_numpy(dtype=float)
+    if not np.isfinite(t).all() or np.any(np.diff(t) <= 0):
+        raise ValueError("Time must be finite and strictly increasing")
+    features = pd.DataFrame(index=frame.index)
+    for name in ("gaze_x", "gaze_y"):
+        features[name] = (frame[name].to_numpy(dtype=float)
+                          if name in frame else np.full(len(frame), np.nan))
     for eye in EYES:
-        x = frame[f"pupildiameter_{eye}"].to_numpy(dtype=float)
-        accepted = retained_by_method["mask_only"][eye]
-        for name in ("gaze_x", "gaze_y", "gaze_eccentricity_px",
-                     f"axis_deflection_{eye}_deg",
-                     f"center_displacement_{eye}_mm"):
-            z = features[name].to_numpy(dtype=float)
-            rho, paired = _rho(x, z, accepted)
-            observed = np.isfinite(z)
-            feature_rows.append(dict(
-                **common, eye=eye, feature=name,
-                available_samples=int(observed.sum()),
-                baseline_paired_samples=paired,
-                spearman_rho=rho,
-                feature_median=float(np.median(z[observed])) if observed.any() else np.nan,
-                feature_p95=float(np.quantile(z[observed], .95)) if observed.any() else np.nan,
-            ))
-
-    ecc = features["gaze_eccentricity_px"].to_numpy(dtype=float)
-    valid_ecc = np.isfinite(ecc)
-    if valid_ecc.sum() >= 20:
-        edges = np.unique(np.quantile(ecc[valid_ecc], [0., .25, .5, .75, 1.]))
-        if len(edges) == 5:
-            for b in range(len(edges)-1):
-                inside = valid_ecc & (ecc >= edges[b]) & (
-                    (ecc <= edges[b+1]) if b == len(edges)-2 else (ecc < edges[b+1]))
-                for eye in EYES:
-                    observed = inside & np.isfinite(
-                        frame[f"pupildiameter_{eye}"].to_numpy(dtype=float))
-                    denominator = int(observed.sum())
-                    for method in BATCH_PIPELINES:
-                        retained = int(np.count_nonzero(observed & retained_by_method[method][eye]))
-                        rejection_rows.append(dict(
-                            **common, eye=eye, method=method, gaze_bin=b,
-                            gaze_lower_px=float(edges[b]),
-                            gaze_upper_px=float(edges[b+1]),
-                            observed_samples=denominator,
-                            retained_samples=retained,
-                            rejected_samples=denominator-retained,
-                            rejected_pct=(100*(denominator-retained)/denominator
-                                          if denominator else np.nan),
-                        ))
-
+        features[f"axis_deflection_{eye}_deg"] = _unit_axis(frame, eye)
+        features[f"center_displacement_{eye}_mm"] = _center_displacement(frame, eye)
     gx = features.gaze_x.to_numpy(dtype=float)
     gy = features.gaze_y.to_numpy(dtype=float)
-    valid_gaze = np.isfinite(gx) & np.isfinite(gy)
-    if valid_gaze.sum() >= 40:
-        xbounds = np.quantile(gx[valid_gaze], [.01, .99])
-        ybounds = np.quantile(gy[valid_gaze], [.01, .99])
-        if np.ptp(xbounds) > 1e-6 and np.ptp(ybounds) > 1e-6:
-            xx = np.linspace(*xbounds, gaze_bins+1)
-            yy = np.linspace(*ybounds, gaze_bins+1)
-            ix = np.searchsorted(xx, gx, side="right")-1
-            iy = np.searchsorted(yy, gy, side="right")-1
-            ix[gx == xx[-1]] = gaze_bins-1
-            iy[gy == yy[-1]] = gaze_bins-1
-            within = valid_gaze & (ix >= 0) & (ix < gaze_bins) & (iy >= 0) & (iy < gaze_bins)
-            for i in range(gaze_bins):
-                for j in range(gaze_bins):
-                    cell = within & (ix == i) & (iy == j)
-                    cell_total = int(cell.sum())
-                    if not cell_total:
-                        continue
-                    for eye in EYES:
-                        keep = cell & retained_by_method["mask_only"][eye]
-                        x = frame[f"pupildiameter_{eye}"].to_numpy(dtype=float)
-                        count = int(keep.sum())
-                        map_rows.append(dict(
-                            **common, eye=eye, gaze_x_bin=i, gaze_y_bin=j,
-                            gaze_x_mid_px=float((xx[i]+xx[i+1])/2),
-                            gaze_y_mid_px=float((yy[j]+yy[j+1])/2),
-                            samples_with_gaze=cell_total,
-                            baseline_retained=count,
-                            baseline_retained_pct=100*count/cell_total,
-                            median_pupil_mm=(float(np.median(x[keep]))
-                                             if count >= min_bin_n else np.nan),
-                        ))
-    return feature_rows, rejection_rows, map_rows
+    finite = np.isfinite(gx) & np.isfinite(gy)
+    ecc = np.full(len(frame), np.nan)
+    if finite.sum() >= 5:
+        cx, cy = np.median(gx[finite]), np.median(gy[finite])
+        ecc[finite] = np.hypot(gx[finite]-cx, gy[finite]-cy)
+    features["gaze_eccentricity_px"] = ecc
+    return features
 
 
-FEATURE_COLUMNS = [
-    "participant", "recording", "task", "eye", "feature", "available_samples",
-    "baseline_paired_samples", "spearman_rho", "feature_median", "feature_p95",
-]
-REJECTION_COLUMNS = [
-    "participant", "recording", "task", "eye", "method", "gaze_bin",
-    "gaze_lower_px", "gaze_upper_px", "observed_samples",
-    "retained_samples", "rejected_samples", "rejected_pct",
-]
-MAP_COLUMNS = [
-    "participant", "recording", "task", "eye", "gaze_x_bin", "gaze_y_bin",
-    "gaze_x_mid_px", "gaze_y_mid_px", "samples_with_gaze",
-    "baseline_retained", "baseline_retained_pct", "median_pupil_mm",
-]
+def _correlation(x, y, mask):
+    valid = mask & np.isfinite(x) & np.isfinite(y)
+    if valid.sum() < 40 or np.ptp(x[valid]) < 1e-8 or np.ptp(y[valid]) < 1e-8:
+        return np.nan, int(valid.sum())
+    # Spearman rho is descriptive; temporally autocorrelated samples do not
+    # provide independent-observation significance.
+    return float(spearmanr(x[valid], y[valid]).statistic), int(valid.sum())
 
-def summarize_geometry(out_dir):
-    """Participant-balanced summary across recording-specific eccentricity quartiles.
 
-    These quantiles are *relative within a recording*; the pooled summary
-    never conflates their physical pixel boundaries.
+def descriptive_rows(rec, features, clean):
+    rows = []
+    time = rec.samples.time_s.to_numpy(dtype=float)
+    for eye in EYES:
+        observed = rec.samples[f"pupildiameter_{eye}"].to_numpy(dtype=float)
+        acceptable = ~clean[f"{eye}_flagged"].to_numpy(dtype=bool)
+        rho_cols = ["gaze_x", "gaze_y", "gaze_eccentricity_px",
+                    f"axis_deflection_{eye}_deg", f"center_displacement_{eye}_mm"]
+        for col in rho_cols:
+            rho, n = _correlation(observed, features[col].to_numpy(dtype=float), acceptable)
+            rows.append(dict(
+                participant=rec.participant, recording=rec.path.stem, task=rec.task,
+                eye=eye, variable=col, spearman_rho=rho, paired_samples=n,
+                total_samples=len(time), retained_pct=100*acceptable.mean(),
+                effective_rate_hz=rec.info["effective_rate_hz"],
+                reconstructed_rate_hz=rec.info["reconstructed_rate_hz"],
+                rate_discrepancy_pct=rec.info["rate_discrepancy_percent"],
+            ))
+    return rows
+
+
+def _regression_matrix(t, features, eye):
+    span = max(float(np.ptp(t)), 1e-8)
+    time = 2*(t-t[0])/span - 1
+    baseline = np.column_stack([time, time*time])
+    gx = features.gaze_x.to_numpy(dtype=float)
+    gy = features.gaze_y.to_numpy(dtype=float)
+    # No whole-recording feature standardization: scaling is fit within each fold.
+    extra = np.column_stack([
+        gx, gy, gx*gx, gy*gy, gx*gy,
+        features[f"axis_deflection_{eye}_deg"].to_numpy(dtype=float),
+        features[f"center_displacement_{eye}_mm"].to_numpy(dtype=float),
+    ])
+    return baseline, np.column_stack([baseline, extra])
+
+
+def blocked_geometry_association(t, target, features, eye, accepted,
+                                 n_folds=5, max_rows=12000, purge_s=2.0):
+    """Blocked out-of-sample error reduction over a quadratic time baseline.
+
+    Folds are non-overlapping, contiguous in time; train observations within
+    purge_s of each test interval are removed. Both models see the same
+    eligible observations. Negative improvements are permitted.
+    These associations are NOT causal or a prediction of real artifact labels.
     """
-    out_dir = Path(out_dir)
-    rejection = pd.read_csv(out_dir / "geometry_rejection.csv")
-    features = pd.read_csv(out_dir / "geometry_features.csv")
+    t = np.asarray(t, dtype=float)
+    y = np.asarray(target, dtype=float)
+    baseline, extended = _regression_matrix(t, features, eye)
+    usable = (np.asarray(accepted, dtype=bool) & np.isfinite(y)
+              & np.isfinite(extended).all(axis=1))
+    ids = np.flatnonzero(usable)
+    if ids.size < max(200, n_folds*30):
+        return dict(paired_samples=int(ids.size), evaluated_samples=0,
+                    baseline_rmse_mm=np.nan, geometry_rmse_mm=np.nan,
+                    mse_reduction_pct=np.nan)
+    if ids.size > max_rows:
+        ids = ids[np.unique(np.linspace(0, ids.size-1, max_rows).astype(int))]
+    tx, yy, b, z = t[ids], y[ids], baseline[ids], extended[ids]
+    intervals = np.linspace(t[0], t[-1], n_folds + 1)
+    baseline_sse = 0.0
+    geometric_sse = 0.0
+    evaluated = 0
+    for f in range(n_folds):
+        test = ((tx >= intervals[f]) &
+                ((tx <= intervals[f+1]) if f == n_folds-1
+                 else (tx < intervals[f+1])))
+        if test.sum() < 20:
+            continue
+        lo, hi = np.min(tx[test]), np.max(tx[test])
+        train = ~test & ((tx < lo-purge_s) | (tx > hi+purge_s))
+        if train.sum() < 100:
+            continue
+        for X, label in ((b, "baseline"), (z, "geometry")):
+            estimator = make_pipeline(StandardScaler(), Ridge(alpha=20.))
+            estimator.fit(X[train], yy[train])
+            sq = float(np.square(yy[test] - estimator.predict(X[test])).sum())
+            if label == "baseline":
+                baseline_sse += sq
+            else:
+                geometric_sse += sq
+        evaluated += int(test.sum())
+    if evaluated == 0 or baseline_sse <= 1e-12:
+        return dict(paired_samples=int(usable.sum()), evaluated_samples=evaluated,
+                    baseline_rmse_mm=np.nan, geometry_rmse_mm=np.nan,
+                    mse_reduction_pct=np.nan)
+    return dict(
+        paired_samples=int(usable.sum()), evaluated_samples=evaluated,
+        baseline_rmse_mm=float(np.sqrt(baseline_sse/evaluated)),
+        geometry_rmse_mm=float(np.sqrt(geometric_sse/evaluated)),
+        mse_reduction_pct=float(100*(baseline_sse-geometric_sse)/baseline_sse))
 
-    if rejection.empty:
-        comparison = pd.DataFrame(columns=[
-            "method", "gaze_bin", "participants", "observed_samples",
-            "rejected_pct_pooled", "rejected_pct_participant_mean",
-        ])
-    else:
-        p = (rejection.groupby(["participant", "method", "gaze_bin"], as_index=False)
-             [["observed_samples", "rejected_samples"]].sum())
-        p["pct"] = np.where(p.observed_samples > 0,
-                            100*p.rejected_samples/p.observed_samples, np.nan)
-        comparison = (p.groupby(["method", "gaze_bin"], as_index=False)
-                      .agg(participants=("pct", "count"),
-                           observed_samples=("observed_samples", "sum"),
-                           rejected_samples=("rejected_samples", "sum"),
-                           rejected_pct_participant_mean=("pct", "mean")))
-        comparison["rejected_pct_pooled"] = np.where(
-            comparison.observed_samples > 0,
-            100*comparison.rejected_samples/comparison.observed_samples, np.nan
-        )
-        comparison = comparison.drop(columns="rejected_samples")
-    comparison.to_csv(out_dir / "geometry_comparison.csv", index=False)
 
-    # Median within participant first, then across participants; no iid p-values.
-    valid = features.dropna(subset=["spearman_rho"])
-    if valid.empty:
-        correlation = pd.DataFrame(columns=[
-            "eye", "feature", "participants", "median_participant_rho",
-        ])
-    else:
-        p = (valid.groupby(["participant", "eye", "feature"], as_index=False)
-             .spearman_rho.median())
-        correlation = (p.groupby(["eye", "feature"], as_index=False)
-                       .agg(participants=("spearman_rho", "size"),
-                            median_participant_rho=("spearman_rho", "median")))
-    correlation.to_csv(out_dir / "geometry_correlations_summary.csv", index=False)
+def geometry_association_rows(rec, features, clean):
+    t = rec.samples.time_s.to_numpy(dtype=float)
+    rows = []
+    for eye in EYES:
+        y = rec.samples[f"pupildiameter_{eye}"].to_numpy(dtype=float)
+        accepted = ~clean[f"{eye}_flagged"].to_numpy(dtype=bool)
+        rows.append(dict(participant=rec.participant, recording=rec.path.stem,
+                         task=rec.task, eye=eye,
+                         **blocked_geometry_association(t, y, features, eye, accepted)))
+    return rows
 
-    summary = [
-        "# Descriptive pupil geometry analysis", "",
-        f"Geometry correlations: {len(valid)} recording-eye-feature observations",
-        f"across {features.participant.nunique()} participants.", "",
-        "Axis deflection means angle to the within-recording median unit axis,",
-        "not physical screen gaze angle. Eye-center displacement is from the",
-        "within-recording median center, not calibrated head motion.",
-        "Gaze eccentricity means pixel distance from median recorded gaze.",
-        "Spearman associations are descriptive; no sample-independent p-values",
-        "or causal interpretations are reported.", "",
-        "The nine-method analysis bins observations by *within-recording* gaze",
-        "eccentricity quartile. Each bin's denominator is all originally finite",
-        "pupil observations with valid gaze in that bin. Quartiles are omitted",
-        "when repeated boundaries prevent a four-bin split.",
-        "See geometry_comparison.csv and geometry_correlations_summary.csv.",
-        "The gaze-map median requires at least 20 baseline-retained observations",
-        "per spatial bin; the occupancy fraction includes missing pupil samples.",
-        "Sample times are estimates based on export metadata.", "",
-    ]
-    (out_dir / "geometry_analysis.md").write_text("\n".join(summary), encoding="utf-8")
-    return comparison
+
+def gaze_binned_rows(rec, features, clean, bins=16, min_count=30):
+    """Per-eye gaze-bin occupancy, robust pupil median and missingness."""
+    gx, gy = features.gaze_x.to_numpy(), features.gaze_y.to_numpy()
+    valid_gaze = np.isfinite(gx) & np.isfinite(gy)
+    if valid_gaze.sum() < 100:
+        return []
+    xlim = np.quantile(gx[valid_gaze], [0.01, 0.99])
+    ylim = np.quantile(gy[valid_gaze], [0.01, 0.99])
+    if np.ptp(xlim) < 1e-6 or np.ptp(ylim) < 1e-6:
+        return []
+    edges = (np.linspace(*xlim, bins+1), np.linspace(*ylim, bins+1))
+    counts, _, _ = np.histogram2d(gx[valid_gaze], gy[valid_gaze], bins=edges)
+    rows = []
+    for eye in EYES:
+        x = rec.samples[f"pupildiameter_{eye}"].to_numpy(dtype=float)
+        accepted = valid_gaze & ~clean[f"{eye}_flagged"].to_numpy(dtype=bool)
+        finite = accepted & np.isfinite(x)
+        # Median is calculated only on retained samples; coverage always uses
+        # every sample with finite gaze, avoiding conditional-rate distortion.
+        if finite.any():
+            median, _, _, _ = binned_statistic_2d(
+                gx[finite], gy[finite], x[finite], statistic="median", bins=edges)
+        else:
+            median = np.full((bins, bins), np.nan)
+        kept, _, _ = np.histogram2d(gx[finite], gy[finite], bins=edges)
+        center = np.nanmedian(x[finite]) if finite.any() else np.nan
+        for i in range(bins):
+            for j in range(bins):
+                n = int(counts[i, j])
+                if n == 0:
+                    continue
+                rows.append(dict(
+                    participant=rec.participant, recording=rec.path.stem,
+                    task=rec.task, eye=eye,
+                    bin_x=i, bin_y=j, gaze_x_mid_px=float((edges[0][i]+edges[0][i+1])/2),
+                    gaze_y_mid_px=float((edges[1][j]+edges[1][j+1])/2),
+                    total_with_gaze=n, retained_with_gaze=int(kept[i, j]),
+                    retained_fraction=float(kept[i, j]/n),
+                    median_pupil_mm=float(median[i, j]) if n >= min_count and kept[i,j] >= min_count else np.nan,
+                    median_shift_mm=float(median[i,j]-center) if n >= min_count and kept[i,j] >= min_count else np.nan,
+                ))
+    return rows
+
+
+def metadata_events(rec):
+    """Align full-session metadata events to the exported task segment."""
+    path = rec.path.parent / f"{rec.participant}_day-{rec.day}_metadata.json"
+    if not path.is_file():
+        return []
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    segment = metadata.get("dataset_export", {}).get("segments", {}).get(rec.task, {})
+    origin = segment.get("metadata_time_origin_s")
+    if origin is None or not np.isfinite(float(origin)):
+        return []
+    t0, t1 = float(rec.samples.time_s.iloc[0]), float(rec.samples.time_s.iloc[-1])
+    events = []
+    for e in metadata.get("events", []):
+        onset = e.get("onset_s")
+        if onset is None or not np.isfinite(float(onset)):
+            continue
+        duration = float(e.get("duration_s") or 0.)
+        relative = float(onset) - float(origin)
+        if relative + max(0., duration) < t0 or relative > t1:
+            continue
+        events.append(dict(onset_s=relative, duration_s=max(0., duration),
+                           marker=e.get("marker_id"), label=e.get("instruction_text") or e.get("trial_type") or "",
+                           trial_type=e.get("trial_type", "")))
+    return sorted(events, key=lambda e: e["onset_s"])
+
+
+def event_geometry_rows(rec, features, clean, events):
+    """Record window summaries; metadata instruction does not label artifact truth."""
+    t = rec.samples.time_s.to_numpy(dtype=float)
+    gx = features.gaze_x.to_numpy(dtype=float)
+    gy = features.gaze_y.to_numpy(dtype=float)
+    left = rec.samples.pupildiameter_left.to_numpy(dtype=float)
+    right = rec.samples.pupildiameter_right.to_numpy(dtype=float)
+    rows = []
+    for e in events:
+        start = float(e["onset_s"])
+        stop = min(float(t[-1]), start + max(0.5, float(e["duration_s"])))
+        inside = (t >= start) & (t <= stop)
+        if not inside.any():
+            continue
+        row = dict(participant=rec.participant, recording=rec.path.stem, task=rec.task,
+                   marker=e["marker"], trial_type=e["trial_type"], instruction=e["label"],
+                   segment_onset_s=start, event_duration_s=e["duration_s"],
+                   samples=int(inside.sum()),
+                   median_gaze_x_px=float(np.nanmedian(gx[inside])) if np.isfinite(gx[inside]).any() else np.nan,
+                   median_gaze_y_px=float(np.nanmedian(gy[inside])) if np.isfinite(gy[inside]).any() else np.nan)
+        pair = inside & np.isfinite(left) & np.isfinite(right)
+        row["median_abs_interocular_difference_mm"] = (
+            float(np.median(np.abs(left[pair]-right[pair]))) if pair.any() else np.nan)
+        for eye in EYES:
+            y = rec.samples[f"pupildiameter_{eye}"].to_numpy(dtype=float)
+            invalid = clean[f"{eye}_flagged"].to_numpy(dtype=bool)
+            row[f"{eye}_rejected_pct"] = float(100*invalid[inside].mean())
+            v = inside & ~invalid & np.isfinite(y)
+            row[f"{eye}_median_retained_diameter_mm"] = (
+                float(np.median(y[v])) if v.any() else np.nan)
+            axis = features[f"axis_deflection_{eye}_deg"].to_numpy(dtype=float)
+            row[f"{eye}_median_axis_deflection_deg"] = (
+                float(np.median(axis[inside & np.isfinite(axis)]))
+                if (inside & np.isfinite(axis)).any() else np.nan)
+        rows.append(row)
+    return rows
+
+def method_geometry_rows(rec, features, cleaned, bins=8):
+    """Rejection rate conditional on gaze eccentricity, relative to observed data.
+
+    "raw" retains all observed samples even though it reports diagnostic masks.
+    """
+    ecc = features.gaze_eccentricity_px.to_numpy(dtype=float)
+    finite = np.isfinite(ecc)
+    if finite.sum() < 100:
+        return []
+    edges = np.unique(np.quantile(ecc[finite], np.linspace(0, 1, bins+1)))
+    if len(edges) < 3:
+        return []
+    rows = []
+    for eye in EYES:
+        original = rec.samples[f"pupildiameter_{eye}"].to_numpy(dtype=float)
+        observed = np.isfinite(original) & finite
+        for method, cleaned_frame in cleaned.items():
+            output = cleaned_frame[f"pupildiameter_{eye}"].to_numpy(dtype=float)
+            rejected = np.isfinite(original) & ~np.isfinite(output)
+            for i, (lo, hi) in enumerate(zip(edges[:-1], edges[1:])):
+                members = observed & (ecc >= lo) & (
+                    (ecc <= hi) if i == len(edges)-2 else (ecc < hi))
+                count = int(members.sum())
+                if not count:
+                    continue
+                rows.append(dict(participant=rec.participant, recording=rec.path.stem,
+                                 task=rec.task, method=method, eye=eye,
+                                 eccentricity_bin=i, median_eccentricity_px=float(np.median(ecc[members])),
+                                 observed_samples=count, rejected_observed=int(rejected[members].sum()),
+                                 rejected_observed_pct=float(100*rejected[members].mean())))
+    return rows

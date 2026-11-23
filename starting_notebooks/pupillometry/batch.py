@@ -1,15 +1,13 @@
-"""One experiment: nine masking methods, common metrics, simple descriptive analysis."""
+"""Run all nine masking methods and summarize fixed-threshold results."""
 import argparse
 from dataclasses import asdict
 import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from .config import BATCH_PIPELINES, PupilConfig
 from .analysis import summarize
-from .geometry import (geometry_rows, summarize_geometry, FEATURE_COLUMNS, REJECTION_COLUMNS, MAP_COLUMNS)
 from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
 from .evaluation.artefact_reduction import quality_summary
 from .processing.pipeline import clean_pupil
@@ -32,7 +30,6 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
         raise FileNotFoundError("No CURATED recordings found")
     config = PupilConfig() if config is None else config
     inventories, quality, probes, skipped = [], [], [], []
-    geometry_features_rows, geometry_rejection_rows, gaze_map_rows = [], [], []
     for path in paths:
         try:
             recording = load_pupil_recording(path)
@@ -41,19 +38,9 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
                 raise
             skipped.append({"recording": path.stem, "reason": str(exc)})
             continue
-        retained = {}
         for method in BATCH_PIPELINES:
             cleaned = clean_pupil(recording.samples, method, config)
             quality.extend(quality_summary(recording, cleaned, method, config))
-            retained[method] = {
-                eye: (np.isfinite(recording.samples[f"pupildiameter_{eye}"].to_numpy())
-                      & np.isfinite(cleaned[f"pupildiameter_{eye}"].to_numpy()))
-                for eye in ("left", "right")
-            }
-        feature_rows, rejection_rows, map_rows = geometry_rows(recording, retained)
-        geometry_features_rows.extend(feature_rows)
-        geometry_rejection_rows.extend(rejection_rows)
-        gaze_map_rows.extend(map_rows)
         probes.extend(probe_recording(recording, config))
         inventories.append({
             "recording": path.stem,
@@ -70,12 +57,6 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
     out_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(inventories).to_csv(out_dir / "recordings.csv", index=False)
     pd.DataFrame(quality).to_csv(out_dir / "quality.csv", index=False)
-    pd.DataFrame(geometry_features_rows, columns=FEATURE_COLUMNS).to_csv(
-        out_dir / "geometry_features.csv", index=False)
-    pd.DataFrame(geometry_rejection_rows, columns=REJECTION_COLUMNS).to_csv(
-        out_dir / "geometry_rejection.csv", index=False)
-    pd.DataFrame(gaze_map_rows, columns=MAP_COLUMNS).to_csv(
-        out_dir / "geometry_gaze_map.csv", index=False)
     pd.DataFrame(probes, columns=[
         "participant", "recording", "scenario", "method", "injection_sites",
         "newly_left_rejected", "newly_right_rejected",
@@ -91,11 +72,9 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
         "timebase": "uniform export estimate; not hardware sample times",
         "jump_proxy": "raw speed episodes; not artifact labels",
         "probes": "synthetic interventions; not real artifact ground truth",
-        "geometry": "recording-relative optical axes and eye centers; gaze in pixels",
     }
     (out_dir / "run_metadata.json").write_text(json.dumps(metadata, indent=2))
     summarize(out_dir / "quality.csv", out_dir / "synthetic_probes.csv", out_dir)
-    summarize_geometry(out_dir)
     return metadata
 
 

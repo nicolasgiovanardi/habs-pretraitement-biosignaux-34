@@ -1,82 +1,94 @@
-# Nine-method pupil-artifact comparison (HABS)
+# HABS pupil-artifact study
 
-One small workflow compares **all nine original masking methods** on HABS
-`CURATED` oculometry recordings, summarizes the results, and analyzes
-recorded pupil geometry (gaze, eyeball centers, optical axes).
+Nine fixed-threshold masking methods, with three separate research workflows.
+No interpolation or model training is used in the method comparison.
+The BDF eye-stream loader reads only the oculometry channels.
 
-| Method | Role |
-| --- | --- |
-| `raw` | Original values; no rejection |
-| `mask_only` | Shared range, nonfinite and blink mask |
-| `mask_speed_mad` | Adjacent dilation-speed MAD outliers |
-| `mask_size_zscore` | Extreme pupil diameters |
-| `mask_curvature` | Three-point interpolation residual |
-| `mask_binocular_innovation` | Proposed signed differential innovation |
-| `mask_binocular_disagreement` | Local-median interocular difference |
-| `mask_loess` | Robust local-linear trend residual |
-| `mask_kret_filter` | Kret–Sjak-Shie-inspired *rejection stages* |
+## Methods
 
-All methods operate on the same input, use the same baseline invalid/blink
-rule, and leave retained observations unchanged. They **do not interpolate**.
+`raw`, `mask_only`, `mask_speed_mad`, `mask_size_zscore`,
+`mask_curvature`, `mask_binocular_innovation`,
+`mask_binocular_disagreement`, `mask_loess`, and `mask_kret_filter`.
+
+The binocular differential-innovation rule is an exploratory proposed
+method. The Kret-inspired implementation uses rejection stages only,
+not the complete published interpolation and smoothing pipeline.
 
 ## Run
 
-Python 3.12:
+Python 3.12; `pip install -r requirements.txt`.
 
 ```bash
-pip install -r requirements.txt
-python -m starting_notebooks.pupillometry.batch sample out/pilot --max-recordings 1
+# Descriptive quality comparison, all nine methods
+python -m starting_notebooks.pupillometry.batch sample out/batch --max-recordings 1
+
+# Matched-retention budgets, four kinds of synthetic injections,
+# binocular negative controls, and blinded review candidates
+python -m starting_notebooks.pupillometry.validation.run sample out/validation --pilot --n-jobs 1
+python -m starting_notebooks.pupillometry.validation.summary out/validation
+python -m starting_notebooks.pupillometry.validation.ratings out/validation
+# After independently completed review sheets are returned:
+# python -m starting_notebooks.pupillometry.validation.ratings out/validation --ratings A.csv B.csv
+
+# Detailed geometry analysis and six figures per selected recording
+python -m starting_notebooks.pupillometry.geometry_report sample out/geometry \
+  --task artefact --max-recordings 1 --max-plots 1
+
+# Regression tests
 python -m unittest discover -s tests -v
 ```
 
-The `process(data_dir, out_dir)` entry point runs the same analysis over
-the full HABS `CURATED` dataset. HABS submission is manual.
+For full-cohort analyses use the mounted dataset root instead of `sample`.
+Validation without `--pilot` **excludes** the four pilot participants
+P001/P002/P004/P047. HABS `process.py` selects `RUN = "batch"`,
+`"validation"`, or `"geometry"`. Jobs are submitted manually, not by
+ordinary Git pushes.
 
-## Results and analysis
+## Outputs
 
-The single runner produces:
+| Workflow | Main outputs |
+| --- | --- |
+| Batch | `quality.csv`: nine-method per-recording/per-eye retention, observed missingness, raw jump coverage, residual speed and discontinuity rates. `comparison.csv`, `participant_summary.csv`, `analysis.md`: paired, participant-balanced summaries. |
+| Validation | `budgets.csv`: matched 97/98/99% retention for **curvature, speed, size** under `common_triples` and `all_valid` scopes. `injections.csv`: clean/challenging contexts with spike, short step, long step, smooth dilation. `binocular_probes.csv`, `competitor_quality.csv`, `timing_audit.csv`, blind-review key/traces. The summary command generates `retention_curve.csv`, `paired_differences.csv`, `injection_summary.csv` and figures. The review command creates two independent reviewer packets; ratings must be supplied by people. |
+| Geometry | `geometry_correlations.csv`, `blocked_geometry_association.csv` (time-only vs time-plus-geometry regression with contiguous folds and 2-second purge), `gaze_maps.csv`, `method_geometry.csv`, `events_geometry.csv`, `method_overview.csv`, plus up to six diagnostic PNGs per plotted recording. |
 
-- `quality.csv`: each method, recording, and eye; observed retention and
-  raw-speed-defined jump episode coverage.
-- `comparison.csv`: **all nine methods** with pooled and participant-mean
-  retention/coverage plus paired differences versus `mask_only`.
-- `participant_summary.csv`: participant-level aggregation before comparison.
-- `synthetic_probes.csv`, `probe_summary.csv`: unilateral versus shared spike
-  controls for curvature and the two binocular methods.
-- `analysis.md`: compact, automatically generated descriptive comparison.
-- `geometry_features.csv`: per-recording, per-eye descriptive Spearman
-  association of baseline-retained pupil diameter with gaze, relative
-  optical-axis deflection and relative eyeball-center displacement.
-- `geometry_rejection.csv`, `geometry_comparison.csv`: nine-method rejected
-  fractions across within-recording gaze-eccentricity quartiles, with
-  participant-balanced and pooled summaries.
-- `geometry_gaze_map.csv`: gaze-bin pupil medians and baseline coverage.
-- `geometry_correlations_summary.csv`, `geometry_analysis.md`: concise
-  descriptive geometry summary and interpretation limits.
-- `recordings.csv`, `skipped.csv`, `run_metadata.json`: provenance.
+Batch, validation, and geometry outputs are **separate experiments**:
+fixed-threshold comparisons do not control sample retention, while
+matched-retention ranks only three single-eye methods. Raw-speed jump
+episodes are proxies, not independently labeled sensor artifacts.
+Synthetic injections and agreeing reviewers also do not establish
+population-level detection accuracy.
 
-The methods have **different sample retention at fixed thresholds**.
-Therefore this is *not* a matched-retention ranking or independent
-artifact-detection accuracy benchmark. Raw jump coverage is a discontinuity
-proxy, not ground truth. The P001-only sample cannot support general claims.
-Actual hardware timestamps are unavailable; export timestamps are estimated.
+Gaze coordinates are in pixels, eye centers in millimeters, and optical-axis
+vectors are unitless. Axis angles and center positions are relative to
+within-recording references, **not** calibrated physical gaze direction or
+head motion. All eye timestamps are uniform estimates from BDF export
+metadata, not recovered acquisition timestamps.
 
-See [METHOD.md](docs/METHOD.md) for precise assumptions and
-[DATASET.md](DATASET.md) for input provenance. Historical exploratory
-geometry and elaborate validation workflows remain in Git history.
+The repository contains two CURATED P001 example recordings; these do not
+establish full-cohort results. The binary `docs/Dataset_Paper.pdf` is
+included but was not accessible for text reading through the connected
+GitHub interface; channel names/units were checked against the sample
+record map, not attributed to unread PDF text.
 
-## Code layout
+## Lean source layout
 
 ```text
-process.py
+process.py                              HABS mode selection
 starting_notebooks/pupillometry/
-  batch.py                      Run all nine methods and analyze
-  analysis.py                   Participant-balanced comparison
-  config.py                     Fixed thresholds
-  data/loader.py                Read BDF eye channels
-  processing/                  Nine masks and shared primitives
-  evaluation/                  Retention and jump proxy
-  geometry.py                   Spatial features and descriptive analysis
-  validation/binocular_probe.py Synthetic binocular controls
-tests/                           Algorithmic invariants
+  data/loader.py                        BDF + sidecar reader
+  config.py                             Method parameters
+  processing/                           Nine masks and numerical functions
+  evaluation/artefact_reduction.py      Detailed diagnostic metrics
+  batch.py, analysis.py                 Fixed-threshold comparison
+  validation/{run,budgets,injections,review,ratings,summary}.py
+  validation/binocular_probe.py         Independent study protocols
+  geometry.py, geometry_plots.py, geometry_report.py
+                                        Spatial diagnostics and figures
+tests/                                  Synthetic regression tests
 ```
+
+See `docs/METHOD.md`, `docs/VALIDATION_AUDIT.md`,
+`docs/PUPIL_GEOMETRY.md`, and `DATASET.md` for definitions and caveats.
+Legacy batch-job wrappers, duplicated pupil-check scripts, reconstruction
+experiments and trial-discovery abstractions are not restored.

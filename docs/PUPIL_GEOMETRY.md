@@ -1,66 +1,139 @@
-# Pupil geometry variables and interpretation
+# Geometry-aware analysis of the HABS pupil measurements
 
-The P001 `CURATED` artifact-task BDF `.record_map` declares an **oculometry**
-stream with 16 channels. Pupil diameters are in mm; `gaze_x`, `gaze_y` in
-pixels; `eyeballcenter{x,y,z}_left/right` in mm; and
-`opticalaxis{x,y,z}_left/right` are unitless vectors.
+The source dataset is multimodal and the pupil stream contains substantially
+more information than two diameters. The `CURATED` P001 artifact-task record
+map explicitly lists 16 eye-tracking channels:
 
-The sample reports a nominal sampling frequency of 200 Hz but an **effective
-frequency of 166.3576488644 Hz**. The loader reconstructs a uniform time axis
-from the BDF/record-map export, not hardware timestamps. Pupil geometry is
-computed on the same export samples as the nine-method mask comparison.
+- `gaze_x`, `gaze_y` in pixels (shared gaze position);
+- `pupildiameter_left` and `pupildiameter_right` in millimeters;
+- `eyeballcenter{x,y,z}_left/right` in millimeters;
+- `opticalaxis{x,y,z}_left/right` in unitless coordinates.
 
-## Operational definitions
+The P001 artifact sidecar reports **166.35765 Hz effective**, not the
+nominal acquisition rate of 200 Hz. Sampling and segment timing must use
+the individual recording's record map. The loader estimates sample times
+uniformly from the export; hardware timestamps are not recovered.
 
-Let `u_e(t)` be the normalized recorded optical-axis vector and `u_ref`
-the normalized componentwise median of its valid unit vectors in a recording.
-The reported `axis_deflection_e_deg` is
+The repository's `DATASET.md` documents the three tasks, canonical full
+session event onsets, and per-segment `metadata_time_origin_s`.
+For artifact instructions we plot at
+`t_event,segment = event.onset_s - metadata_time_origin_s`.
+Markers/instructions provide **task context, not annotated artifact truth**.
 
-```text
-(180/pi) * arccos(clip(u_e(t) dot u_ref, -1, +1)).
+The checked-in `docs/Dataset_Paper.pdf` is a binary reference; the
+connected GitHub text reader did not expose its contents during this
+implementation. No claims here are attributed to unverified PDF passages.
+The schema and timing claims are grounded in the actual record map and
+`DATASET.md`.
+
+## Command
+
+From the repository root, with the pinned dependencies installed:
+
+```bash
+python -m starting_notebooks.pupillometry.geometry_report \
+  sample out/geometry --task artefact --max-recordings 1 --max-plots 1
 ```
 
-This is *relative deflection*, **not calibrated gaze angle** to a screen.
+For another cohort, supply the root containing `CURATED/` and use
+`--task emotion-video` or `--task all`, with a larger
+`--max-recordings` if desired. `--participant P001` can be repeated
+to constrain the cohort. The command reads **only eye channels** and
+sidecar annotations, avoiding full-rate EEG loading.
 
-For eye-center coordinates `c_e(t)` in millimeters, define
+The HABS entry point supports `RUN = "geometry"`, using artifact-task
+`CURATED` recordings with a four-recording limit by default. HABS
+workflows are manually dispatched. The normal `RUN = "batch"` remains
+unchanged.
+
+## Generated figures
+
+Per selected recording (within `figures/<recording>/`):
+
+| File | Interpretation |
+| --- | --- |
+| `01_raw_geometry_timeline.png` | Both raw pupil diameters, interocular difference, gaze x/y, relative optical-axis deflection; shaded metadata windows |
+| `02_gaze_pupil_maps.png` | 16x16 gaze-bin median pupil deviation and baseline-retained fraction; missing or low-count bins blank |
+| `03_geometry_dependence.png` | Pupil deviation vs optical-axis deflection and eye-center displacement, and absolute interocular difference vs gaze eccentricity |
+| `04_mask_comparison.png` | Raw diameter and mask raster for all nine methods, each eye separately; red means an originally observed sample was rejected |
+| `05_instruction_windows.png` | Artifact-task instruction-aligned pupil, gaze and axis traces; no assertions of exact sensor artifact onset |
+| `06_mask_vs_gaze.png` | Method rejection percentages among observed samples across gaze-eccentricity quantiles |
+
+Time-series plots are display-decimated to avoid enormous raster files;
+CSV statistics use full observations except for the explicitly capped
+out-of-sample regression diagnostic.
+
+## Generated CSV outputs
+
+- `geometry_correlations.csv`: Spearman correlations between retained
+  pupil diameter and gaze position, pixel eccentricity, optical-axis
+  deflection and eye-center displacement. Autocorrelation invalidates
+  naive independent-sample significance tests, so only descriptive rho
+  and paired sample counts are reported.
+- `blocked_geometry_association.csv`: five contiguous, time-blocked
+  held-out folds with a **two-second training purge** around each test
+  interval. Compares a quadratic time baseline against time plus gaze
+  x/y, quadratic gaze terms, optical-axis deflection, and center
+  displacement, on exactly the same complete-case rows.
+  Both Ridge models use training-only standardization, and at most 12,000
+  evenly distributed eligible samples are used per eye for this analysis.
+- `gaze_maps.csv`: 16x16 gaze positions between the 1st and 99th
+  percentiles of measured gaze x/y. A median pupil value is provided
+  only when the bin has at least 30 baseline-retained observations.
+  The denominator of the retained fraction is **all samples with
+  finite gaze** in the bin, not just retained pupils.
+- `method_geometry.csv`: rejection fractions for each method, eye
+  and gaze-eccentricity quantile. The denominator is originally
+  observed pupil samples in the bin. The `raw` pipeline rejects zero
+  originally observed samples.
+- `method_overview.csv`: per-recording retained and rejected fractions
+  of the originally finite pupil samples, for all nine methods.
+- `events_geometry.csv`: median retained pupil, relative optical-axis
+  deflection, gaze position and binocular disagreement within each
+  instruction-marked segment.
+- `recording_timebases.csv`, `errors.csv`, `report_manifest.json`:
+  provenance, timebase estimates, errors and protocol metadata.
+
+## Mathematical interpretation
+
+For normalized optical axes `u_e(t)`, let
+`u_e,ref = normalize(median_t u_e(t))`, with the median taken componentwise.
+The plotted angle is
 
 ```text
-center_displacement_e_mm = norm(c_e(t) - component_median_t(c_e(t))).
+theta_e(t) = (180/pi)*arccos(clip(u_e(t) dot u_e,ref, -1, 1)).
 ```
 
-This is a within-recording spatial proxy, **not absolute head displacement**
-or true interpupillary distance.
+This measures deviation from a **within-recording reference direction**.
+It is **not** a physical gaze angle to the display, because the camera
+coordinate transform and calibration are not recovered.
 
-For finite pixel gaze coordinates, `gaze_eccentricity_px` is Euclidean
-distance to the within-recording median gaze coordinate. It is **not visual
-angle in degrees** or necessarily distance from screen center.
+For center positions `c_e(t)`, the plotted quantity is
 
-## Outputs and denominators
+```text
+delta_c_e(t) = || c_e(t) - median_t c_e(t) ||_2.
+```
 
-- `geometry_features.csv`: per-eye Spearman correlations between raw pupil
-  diameter *retained by the shared `mask_only` baseline* and each geometry
-  feature. Report correlations only with >=40 nonconstant complete samples.
-  These are descriptive; autocorrelated samples are not independent trials.
-- `geometry_gaze_map.csv`: 8x8 map over the 1st--99th percentile ranges
-  of finite pixel gaze. Map-cell coverage is baseline-retained pupils divided
-  by **all samples with finite gaze in the cell**. Display the pupil median
-  only with >=20 retained pupil observations.
-- `geometry_rejection.csv`: for each of the nine methods, the percentage
-  of originally observed pupil values rejected within each of four *local*
-  gaze-eccentricity quartiles. Skip recordings with tied quartile boundaries.
-- `geometry_comparison.csv`: participant-mean and pooled rejection fractions
-  by method and local eccentricity quartile.
-- `geometry_correlations_summary.csv`: per-participant median correlations,
-  then median over participants, without naive p-values.
+It is a relative tracking/position diagnostic, **not** a measurement of
+true interpupillary distance or physical head translation.
 
-This code cannot establish that gaze changes *cause* changes in pupil diameter
-or that all spatial effects are camera foreshortening: light reflex, stimulus
-content, accommodation, missingness and tracker performance may confound them.
-The analysis is conducted on the dataset's available BDF export channels and
-does not presume image- or calibration-level recovery.
+Let `M_0` denote pooled squared prediction error on held-out time blocks
+for the quadratic-time-only model and `M_1` the same for the extended
+geometry model, evaluated on the **same observations**. The reported
+association diagnostic is `100*(M_0-M_1)/M_0` percent. It may be negative.
+A positive value shows additional **out-of-block predictive association**,
+not a causal effect of gaze on measured pupil size or the presence of a
+physiological artifact.
 
-**Paper-reading status:** The repository includes `docs/Dataset_Paper.pdf`,
-but its binary content was unavailable through the connected GitHub text
-interface at authoring time. Channel names, units, and sampling values above
-were verified against `sample/CURATED/P001/*.record_map`, **not** inferred
-from unread PDF passages.
+The visualizations can expose systematic spatial measurement effects and
+data loss. They cannot on their own separate foreshortening from pupil
+light reflex, video content, vergence, ocular physiology or camera tracking
+artifacts. Synthetic examples and individual P001 recordings cannot
+establish performance across 350+ participants.
+
+## Privacy and data retention
+
+BDF recordings are loaded from the user's local/HABS dataset; figures and
+aggregate CSVs are written to a user-specified output directory and are not
+checked into Git. Do not publicly distribute participant traces or their
+derivatives without permission under the dataset agreement.

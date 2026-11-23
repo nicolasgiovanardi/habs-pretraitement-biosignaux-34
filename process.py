@@ -1,8 +1,21 @@
-"""Single HABS entry point for the pupil-masking experiment."""
+"""HABS entrypoint. Set RUN to choose one of three research workflows."""
 from pathlib import Path
 
-from starting_notebooks.pupillometry.batch import run_batch
+RUN = "batch"  # "batch", "validation", "geometry"
+MAX_RECORDINGS = None
+MAX_GEOMETRY_RECORDINGS = 4
 
 
 def process(data_dir: Path, out_dir: Path) -> None:
-    run_batch(data_dir, out_dir, continue_on_error=True)
+    if RUN == "batch":
+        from starting_notebooks.pupillometry.batch import run_batch
+        run_batch(data_dir, out_dir, max_recordings=MAX_RECORDINGS,
+                  continue_on_error=True)
+    elif RUN == "validation":
+        from starting_notebooks.pupillometry.validation.run import run
+        run(data_dir, out_dir)
+    elif RUN == "geometry":
+        from starting_notebooks.pupillometry.geometry_report import run
+        run(data_dir, out_dir, max_recordings=MAX_GEOMETRY_RECORDINGS)
+    else:
+        raise ValueError(f"Unknown HABS RUN mode: {RUN!r}")

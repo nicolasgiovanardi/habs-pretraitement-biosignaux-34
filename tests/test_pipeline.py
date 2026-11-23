@@ -1,6 +1,7 @@
 """Focused regression checks independent of real artifact labels."""
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -10,7 +11,7 @@ import pandas as pd
 from starting_notebooks.pupillometry.config import BATCH_PIPELINES, PupilConfig
 from starting_notebooks.pupillometry.analysis import summarize
 from starting_notebooks.pupillometry.data.loader import estimated_timestamps
-from starting_notebooks.pupillometry.evaluation.artefact_reduction import jump_coverage
+from starting_notebooks.pupillometry.evaluation.artefact_reduction import jump_coverage, quality_summary
 from starting_notebooks.pupillometry.processing.pipeline import clean_pupil
 from starting_notebooks.pupillometry.processing.robust import curvature_error
 
@@ -51,6 +52,35 @@ class ResearchPipelineTests(unittest.TestCase):
         removed[3] = True
         total, covered, pct = jump_coverage(t, x, 0.5, removed)
         self.assertEqual((total, covered, pct), (1, 1, 100.))
+
+    @patch("starting_notebooks.pupillometry.processing.pipeline.artefact_mask")
+    def test_quality_includes_detailed_recording_metrics(self, artefact_mask):
+        artefact_mask.side_effect = lambda t, x, config: np.zeros(len(t), bool)
+        t = np.arange(101, dtype=float)/100.
+        x = np.full(len(t), 4.)
+        x[50] += 1.
+        frame = pd.DataFrame({
+            "time_s": t,
+            "pupildiameter_left": x,
+            "pupildiameter_right": np.full(len(t), 4.),
+        })
+        rec = SimpleNamespace(samples=frame, path=Path("P001_test.bdf"),
+                              participant="P001", task="artefact")
+        raw = quality_summary(rec, clean_pupil(frame, "raw"), "raw", PupilConfig())
+        masked = quality_summary(rec, clean_pupil(frame, "mask_curvature"),
+                                 "mask_curvature", PupilConfig())
+        left_raw, left_masked = raw[0], masked[0]
+        self.assertEqual(left_raw["observed_samples"], 101)
+        self.assertEqual(left_raw["retained_samples"], 101)
+        self.assertEqual(left_raw["raw_jump_episodes"], 1)
+        self.assertEqual(left_raw["covered_jump_episodes"], 0)
+        self.assertEqual(left_masked["raw_jump_episodes"], 1)
+        self.assertEqual(left_masked["covered_jump_episodes"], 1)
+        for field in ("residual_discontinuity_rate_per_min", "evaluated_pair_duration_s",
+                      "p95_abs_speed_mm_s", "speed_outlier_pct",
+                      "rejected_observed_pct", "unchanged_retained_pct"):
+            self.assertIn(field, left_masked)
+        self.assertGreater(left_masked["rejected_observed_pct"], 0.)
 
     def test_participant_balanced_analysis_of_all_methods(self):
         with TemporaryDirectory() as directory:

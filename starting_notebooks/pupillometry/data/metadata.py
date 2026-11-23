@@ -1,13 +1,31 @@
-"""Validate eye-stream sidecars and read channels using shared BDF helpers."""
+"""Validate and read only the eye channels used by this project."""
 
 import re
 
 import numpy as np
 
-if __package__ and __package__.startswith("starting_notebooks."):
-    from ...bdf_loader import channel_indices, channel_label_matches, read_record_map, record_groups
-else:
-    from bdf_loader import channel_indices, channel_label_matches, read_record_map, record_groups
+import json
+from pathlib import Path
+
+
+def read_record_map(path):
+    return json.loads(Path(path).with_suffix(".record_map").read_text(encoding="utf-8"))
+
+
+def record_groups(record_map):
+    return [(name, spec) for stream in record_map["stream_map"].values()
+            for name, spec in stream.items()]
+
+
+def channel_indices(spec):
+    if "channel_ranges" in spec:
+        first, last = spec["channel_ranges"]
+        return list(range(int(first), int(last) + 1))
+    return list(spec["channel_indices"])
+
+
+def channel_label_matches(name, label):
+    return name == label or (len(label) == 16 and name.startswith(label))
 
 
 class MissingOculometryError(ValueError):

@@ -1,7 +1,7 @@
 """HABS entrypoint. Set RUN to choose the research workflows."""
 from pathlib import Path
 
-RUN = "adaptive"  # "all", "batch", "study", "validation", "geometry", "curvature", "efficiency", "adaptive"
+RUN = "efficiency"  # "all", "batch", "study", "validation", "geometry", "curvature", "efficiency", "adaptive"
 MAX_RECORDINGS = None
 MAX_GEOMETRY_RECORDINGS = 4
 
@@ -35,7 +35,14 @@ def process(data_dir: Path, out_dir: Path) -> None:
         run_curvature_experiments(data_dir, out_dir, n_jobs=8)
     elif RUN == "efficiency":
         from starting_notebooks.pupillometry.efficiency import run_benchmark
-        run_benchmark(data_dir, out_dir)
+        from shutil import copyfile
+        from tempfile import TemporaryDirectory
+
+        # Keep the atomic history rename off the remote output filesystem.
+        with TemporaryDirectory() as temporary:
+            tracking = Path(temporary) / "performance_tracking.csv"
+            run_benchmark(data_dir, out_dir, tracking_csv=tracking)
+            copyfile(tracking, out_dir / tracking.name)
     elif RUN == "adaptive":
         from starting_notebooks.pupillometry.adaptive_experiments import run
         run(data_dir, out_dir, n_jobs=8)

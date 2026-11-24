@@ -34,7 +34,7 @@ def bootstrap_means(values, rng, repeats):
     return (weights.astype(float) @ x)/n
 
 
-def point_interval(values, rng, repeats=REPEATS):
+def point_interval(values, rng, repeats=REPEATS, weights=None):
     x = np.asarray(values, float)
     x = x[np.isfinite(x)]
     n = len(x)
@@ -47,7 +47,7 @@ def point_interval(values, rng, repeats=REPEATS):
         row.update(percentile_low=float(x[0]), percentile_high=float(x[0]),
                    interval_status="constant_empirical_sample")
         return row
-    boot = bootstrap_means(x, rng, repeats)
+    boot = bootstrap_means(x, rng, repeats) if weights is None else weights @ x/n
     lo, hi = np.quantile(boot, [.025,.975])
     row.update(percentile_low=lo, percentile_high=hi, interval_status="ok")
     # BCa for the participant mean: centered jackknife influence is
@@ -141,12 +141,27 @@ def curve_table(people, keys, metrics, family, rng, repeats, references=None):
         raise ValueError(f"Duplicate participant-condition rows: {family}")
     conditions = {condition_label(r,keys):r for r in people[keys].drop_duplicates().to_dict("records")}
     rows, contrasts = [], []
+    # Marginal bootstrap draws can be reused by sample size. The complete-case
+    # simultaneous bands still resample aligned participant rows together.
+    # Keep the cache bounded for families with varying missingness.
+    weight_cache = {}
+    def point(values):
+        x = np.asarray(values, float)
+        x = x[np.isfinite(x)]
+        n = len(x)
+        if n < 2 or np.ptp(x) == 0:
+            return point_interval(x,rng,repeats)
+        if n not in weight_cache:
+            if len(weight_cache) >= 4:
+                del weight_cache[next(iter(weight_cache))]
+            weight_cache[n] = rng.multinomial(n,np.full(n,1/n),size=repeats).astype(float)
+        return point_interval(x,rng,repeats,weights=weight_cache[n])
     for metric in metrics:
         wide = people.pivot(index="participant",columns="condition",values=metric).sort_index()
         band = simultaneous_band(wide,rng,repeats)
         for c in wide.columns:
             rows.append(dict(family=family,metric=metric,condition=c,
-                             **point_interval(wide[c],rng,repeats),**band[c]))
+                             **point(wide[c]),**band[c]))
         if references is None:
             continue
         delta = {}
@@ -164,7 +179,7 @@ def curve_table(people, keys, metrics, family, rng, repeats, references=None):
         batch = []
         for c in paired:
             batch.append(dict(family=family,metric=metric,contrast=c,
-                              **point_interval(paired[c],rng,repeats),**bands[c],
+                              **point(paired[c]),**bands[c],
                               p_raw=mean_test(paired[c])["p"]))
         for r,p in zip(batch,holm([r["p_raw"] for r in batch]),strict=True):
             r["p_holm"] = p
@@ -328,15 +343,21 @@ def run(out_dir, *, curvature_dir=None, adaptive_dir=None, external_dir=None,
         if efficiency_dir:
             p = pd.read_csv(Path(efficiency_dir)/"runtime_participant_speedups.csv")
             p["log_speedup"] = np.log(p.curvature_speedup.where(p.curvature_speedup>0))
-            a,b = curve_table(p,["method"],["log_speedup"],"efficiency_fixed_reference",
-                              rng,repeats,fixed_reference("method","mask_curvature"))
-            # Exponentiate means, intervals and contrasts back to speedup ratios.
-            for r in a+b:
-                for field in ("estimate","percentile_low","percentile_high","bca_low","bca_high",
-                              "band_estimate","band_low","band_high"):
-                    r[field] = np.exp(r[field])
-                r["metric"] = "geometric_speedup"
-            levels.extend(a); contrasts.extend(b)
+            wide = p.pivot(index="participant",columns="method",values="log_speedup")
+            for reference in ("mask_curvature","mask_curvature_quantile","mask_curvature_mad"):
+                if reference not in wide:
+                    continue
+                relative = wide.sub(wide[reference],axis=0).stack().rename("log_speedup").reset_index()
+                a,b = curve_table(relative,["method"],["log_speedup"],
+                                  "efficiency_reference:"+reference,
+                                  rng,repeats,fixed_reference("method",reference))
+                # Exponentiate log means, intervals and contrasts to speedup ratios.
+                for r in a+b:
+                    for field in ("estimate","percentile_low","percentile_high","bca_low","bca_high",
+                                  "band_estimate","band_low","band_high"):
+                        r[field] = np.exp(r[field])
+                    r["metric"] = "geometric_speedup"
+                levels.extend(a); contrasts.extend(b)
     out = Path(out_dir)
     out.mkdir(parents=True,exist_ok=True)
     pd.DataFrame(levels).to_csv(out/"uncertainty_pointwise_and_bands.csv",index=False)

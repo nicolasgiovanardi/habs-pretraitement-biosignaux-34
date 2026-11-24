@@ -37,8 +37,8 @@ The paired sampling contrast is scaled vs fixed within the same rate.
 
 For adaptive and external evaluation, use the participant CSVs as produced
 by the corresponding runner. For efficiency use log participant speedups,
-then exponentiate estimates and intervals; all speedups retain the fixed
-curvature reference. For retrospective threshold generalization, use the
+then exponentiate estimates and intervals. Each available curvature variant
+is a separate reference family; ratios are recomputed on paired participants. For retrospective threshold generalization, use the
 already computed participant metrics, including the development-derived
 threshold conditional on its selected value. Calibration uncertainty is
 not propagated. The existing cohort-size empirical subsampling ranges are
@@ -71,7 +71,7 @@ row, and Holm-adjusted two-sided paired t p-values within family/metric.
 References are fixed 0.293 mm for threshold, 3 points within retention
 target for neighborhood, fixed threshold within rate for sampling, level
 zero for noise/missingness, fixed for adaptive/external/generalization and
-fixed curvature for efficiency. Injection conditions have bands but no
+each curvature reference for its own efficiency family. Injection conditions have bands but no
 arbitrary pairwise hypothesis tests. Development-grid inference is
 descriptive: adjusted p-values are suppressed after selection.
 

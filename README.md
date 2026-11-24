@@ -156,6 +156,23 @@ nine-method benchmark. Use `--tracking-csv PATH` to share a
 persistent history across distinct output directories. See
 [EFFICIENCY.md](docs/EFFICIENCY.md) for protocol, outputs and caveats.
 
+## Statistical uncertainty (postprocessing)
+
+Run the participant-level bootstrap, BCa intervals, simultaneous confidence
+bands, Holm correction and exploratory retention noninferiority/equivalence
+tests on existing result CSVs, without rereading the raw BDF recordings:
+
+```bash
+python -m starting_notebooks.pupillometry.uncertainty out/uncertainty \
+    --curvature-dir out/curvature --adaptive-dir out/adaptive \
+    --efficiency-dir out/efficiency
+```
+
+Supply only available result directories (also `--external-dir` for independent
+cohort results). The default 0.5 percentage-point retention margin is
+exploratory; see [UNCERTAINTY.md](docs/UNCERTAINTY.md) for estimands, hypothesis
+families, assumptions, limitations and output CSVs.
+
 ## Outputs
 
 | Workflow | Main outputs |

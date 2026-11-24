@@ -58,6 +58,9 @@ python -m starting_notebooks.pupillometry.efficiency /data out/efficiency
 # Bundled sample smoke benchmark
 python -m starting_notebooks.pupillometry.efficiency sample out/efficiency-pilot --include-pilot --max-recordings 1 --sizes 1000 5000 --repeats 2
 
+# Calibrate adaptive curvature on development participants, evaluate held-out participants
+python -m starting_notebooks.pupillometry.adaptive_experiments /data out/adaptive --n-jobs 3
+
 # Regression tests
 python -m unittest discover -s tests -v
 ```
@@ -119,6 +122,16 @@ an automatically adopted replacement.
 See [EVALUATION.md](docs/EVALUATION.md) and
 [CURVATURE_EXPERIMENTS.md](docs/CURVATURE_EXPERIMENTS.md) for precise
 estimands and caveats.
+
+## Adaptive curvature
+
+The optional methods mask_curvature_quantile and mask_curvature_mad use
+the same three-point residual and baseline mask, with per-recording-eye
+thresholds. The default nine-method panel remains frozen. The separate
+adaptive experiment calibrates the MAD multiplier on a development split
+and evaluates a frozen choice against fixed and quantile variants on held-out
+participants. See [ADAPTIVE_CURVATURE.md](docs/ADAPTIVE_CURVATURE.md).
+Set RUN="adaptive" for the HABS workflow.
 
 ## Computational efficiency
 

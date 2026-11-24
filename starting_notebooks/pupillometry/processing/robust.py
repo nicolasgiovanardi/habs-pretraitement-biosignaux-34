@@ -51,3 +51,28 @@ def moving_average_error(t, observed):
     window = max(1, round((23 / 120) / np.median(np.diff(t))))
     trend = pd.Series(observed).rolling(window, min_periods=window).mean()
     return np.abs(observed - trend.to_numpy())
+
+
+def adaptive_curvature_threshold(score, method, config):
+    """Recording-eye calibration, unscaled MAD; no Gaussian model.
+
+    Returns (cutoff_mm, status). Insufficient or numerically degenerate
+    calibration uses the existing fixed threshold, not a fabricated scale.
+    """
+    if method not in ("mask_curvature_mad", "mask_curvature_quantile"):
+        raise ValueError(f"Unknown adaptive curvature method: {method}")
+    values = np.asarray(score, dtype=float)
+    values = values[np.isfinite(values)]
+    if len(values) < config.curvature_min_scores:
+        return config.curvature_cutoff_mm, "insufficient_scores"
+    if method == "mask_curvature_quantile":
+        cutoff = float(np.quantile(values, config.curvature_quantile))
+    else:
+        center = float(np.median(values))
+        mad = float(np.median(np.abs(values-center)))
+        if mad <= 1e-12:
+            return config.curvature_cutoff_mm, "degenerate_mad"
+        cutoff = center + config.curvature_mad_multiplier*mad
+    if not np.isfinite(cutoff) or cutoff <= 1e-12:
+        return config.curvature_cutoff_mm, "degenerate_cutoff"
+    return cutoff, "adaptive"

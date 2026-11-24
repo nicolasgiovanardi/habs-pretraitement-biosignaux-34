@@ -136,8 +136,9 @@ def condition_label(row, keys):
 def curve_table(people, keys, metrics, family, rng, repeats, references=None):
     """Pointwise intervals plus simultaneous bands for levels and paired contrasts."""
     people = people.copy()
-    people["condition"] = [condition_label(r,keys) for r in people.to_dict("records")]
-    if people.duplicated(["participant","condition"]).any():
+    label_column = "__condition_label"
+    people[label_column] = [condition_label(r,keys) for r in people.to_dict("records")]
+    if people.duplicated(["participant",label_column]).any():
         raise ValueError(f"Duplicate participant-condition rows: {family}")
     conditions = {condition_label(r,keys):r for r in people[keys].drop_duplicates().to_dict("records")}
     rows, contrasts = [], []
@@ -157,7 +158,7 @@ def curve_table(people, keys, metrics, family, rng, repeats, references=None):
             weight_cache[n] = rng.multinomial(n,np.full(n,1/n),size=repeats).astype(float)
         return point_interval(x,rng,repeats,weights=weight_cache[n])
     for metric in metrics:
-        wide = people.pivot(index="participant",columns="condition",values=metric).sort_index()
+        wide = people.pivot(index="participant",columns=label_column,values=metric).sort_index()
         band = simultaneous_band(wide,rng,repeats)
         for c in wide.columns:
             rows.append(dict(family=family,metric=metric,condition=c,

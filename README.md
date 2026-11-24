@@ -52,6 +52,12 @@ python -m starting_notebooks.pupillometry.validation.summary out/validation
 python -m starting_notebooks.pupillometry.geometry_report sample out/geometry \
   --task artefact --max-recordings 1 --max-plots 1
 
+# Computational efficiency, sampled real recordings and synthetic length scaling
+python -m starting_notebooks.pupillometry.efficiency /data out/efficiency
+
+# Bundled sample smoke benchmark
+python -m starting_notebooks.pupillometry.efficiency sample out/efficiency-pilot --include-pilot --max-recordings 1 --sizes 1000 5000 --repeats 2
+
 # Regression tests
 python -m unittest discover -s tests -v
 ```
@@ -62,7 +68,8 @@ P001/P002/P004/P047. HABS `process.py` defaults to `RUN = "all"` for the study, 
 Each workflow can also run separately with `"batch"`, `"validation"`,
 `"geometry"`, `"study"`, or `"curvature"`. The curvature experiment
 is separate from RUN=all because it is computationally intensive. Jobs are
-submitted manually, not by ordinary Git pushes.
+submitted manually, not by ordinary Git pushes. Set RUN="efficiency" in
+process.py to run the standalone computational benchmark.
 
 ## Primary evaluation: three pillars
 
@@ -112,6 +119,15 @@ an automatically adopted replacement.
 See [EVALUATION.md](docs/EVALUATION.md) and
 [CURVATURE_EXPERIMENTS.md](docs/CURVATURE_EXPERIMENTS.md) for precise
 estimands and caveats.
+
+## Computational efficiency
+
+The standalone efficiency workflow compares the actual nine production
+pipelines with randomized repeated single-process timings, participant-paired
+speedups and bootstrap intervals, throughput, separate peak traced allocation
+measurements, and synthetic signal-length scaling. It reports measured
+results without assuming curvature is fastest. See
+[EFFICIENCY.md](docs/EFFICIENCY.md) for protocol, outputs and caveats.
 
 ## Outputs
 

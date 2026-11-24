@@ -1,7 +1,7 @@
 """HABS entrypoint. Set RUN to choose the research workflows."""
 from pathlib import Path
 
-RUN = "all"  # "all", "batch", "study", "validation", "geometry", "curvature"
+RUN = "curvature"  # "all", "batch", "study", "validation", "geometry", "curvature"
 MAX_RECORDINGS = None
 MAX_GEOMETRY_RECORDINGS = 4
 

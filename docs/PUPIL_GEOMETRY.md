@@ -55,7 +55,7 @@ Per selected recording (within `figures/<recording>/`):
 | `01_raw_geometry_timeline.png` | Both raw pupil diameters, interocular difference, gaze x/y, relative optical-axis deflection; shaded metadata windows |
 | `02_gaze_pupil_maps.png` | 16x16 gaze-bin median pupil deviation and baseline-retained fraction; missing or low-count bins blank |
 | `03_geometry_dependence.png` | Pupil deviation vs optical-axis deflection and eye-center displacement, and absolute interocular difference vs gaze eccentricity |
-| `04_mask_comparison.png` | Raw diameter and mask raster for all nine methods, each eye separately; red means an originally observed sample was rejected |
+| `04_mask_comparison.png` | Raw diameter and mask raster for all declared methods, each eye separately; red means an originally observed sample was rejected |
 | `05_instruction_windows.png` | Artifact-task instruction-aligned pupil, gaze and axis traces; no assertions of exact sensor artifact onset |
 | `06_mask_vs_gaze.png` | Method rejection percentages among observed samples across gaze-eccentricity quantiles |
 
@@ -87,7 +87,7 @@ out-of-sample regression diagnostic.
   observed pupil samples in the bin. The `raw` pipeline rejects zero
   originally observed samples.
 - `method_overview.csv`: per-recording retained and rejected fractions
-  of the originally finite pupil samples, for all nine methods.
+  of the originally finite pupil samples, for all declared methods.
 - `events_geometry.csv`: median retained pupil, relative optical-axis
   deflection, gaze position and binocular disagreement within each
   instruction-marked segment.

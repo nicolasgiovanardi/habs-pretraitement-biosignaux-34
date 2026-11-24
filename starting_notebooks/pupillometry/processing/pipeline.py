@@ -6,7 +6,7 @@ from .masking import artefact_mask
 from .binocular import differential_innovation_masks
 from .competitors import (loess_mask, kret_rejection_mask,
                           binocular_disagreement_masks)
-from .robust import curvature_error, dilation_speed_outliers
+from .robust import curvature_error, dilation_speed_outliers, moving_average_error
 
 
 def clean_eye(t, x, pipeline, config):
@@ -20,6 +20,11 @@ def clean_eye(t, x, pipeline, config):
     invalid = artefact_mask(t, x, config)
     if pipeline == "mask_speed_mad":
         invalid |= dilation_speed_outliers(t, x, invalid, config.rejection_speed_mads)
+    elif pipeline == "mask_moving_average":
+        error = moving_average_error(t, np.where(invalid, np.nan, x))
+        scored = error[np.isfinite(error)]
+        if scored.size:
+            invalid |= error > 18 * np.median(scored)
     elif pipeline == "mask_curvature":
         invalid |= curvature_error(t, np.where(invalid, np.nan, x)) > config.curvature_cutoff_mm
     elif pipeline == "mask_loess":

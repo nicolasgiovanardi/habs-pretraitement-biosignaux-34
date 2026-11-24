@@ -177,7 +177,7 @@ class GeometryTests(unittest.TestCase):
                          "method_overview", "recording_timebases"):
                 self.assertTrue((root/"out"/f"{name}.csv").is_file())
             self.assertEqual(
-                pd.read_csv(root/"out"/"method_overview.csv").method.nunique(), 9)
+                pd.read_csv(root/"out"/"method_overview.csv").method.nunique(), 10)
 
 
 if __name__ == "__main__":

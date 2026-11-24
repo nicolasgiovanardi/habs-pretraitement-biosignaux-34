@@ -1,4 +1,4 @@
-"""Per-recording metrics for all nine masking methods.
+"""Per-recording metrics for all ten masking methods.
 
 Extreme raw-speed episodes are a shared *proxy*, not artifact ground truth.
 A high rejection rate alone cannot establish cleaning quality.

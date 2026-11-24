@@ -1,6 +1,7 @@
 """SciPy-backed pupil speed diagnostics and sample rejection."""
 
 import numpy as np
+import pandas as pd
 from scipy.stats import median_abs_deviation
 
 
@@ -42,3 +43,11 @@ def signed_innovation(t, observed):
 def curvature_error(t, observed):
     """Absolute time-weighted leave-one-out residual (mm) on finite triples."""
     return np.abs(signed_innovation(t, observed))
+
+
+def moving_average_error(t, observed):
+    """Ong et al. (2025), Eqs. 4–5, on the uniformly sampled export grid."""
+    # Match the duration of 23 samples at 120 Hz on this recording's grid.
+    window = max(1, round((23 / 120) / np.median(np.diff(t))))
+    trend = pd.Series(observed).rolling(window, min_periods=window).mean()
+    return np.abs(observed - trend.to_numpy())

@@ -1,4 +1,4 @@
-"""Run all nine masking methods and summarize fixed-threshold results."""
+"""Run all ten masking methods and summarize fixed-threshold results."""
 import argparse
 from dataclasses import asdict
 import json

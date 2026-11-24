@@ -5,12 +5,12 @@ never selected merely to satisfy a target: such pairs are marked infeasible.
 """
 import numpy as np
 from ..evaluation.artefact_reduction import jump_coverage
-from ..processing.robust import curvature_error, peak_speed, speed, speed_threshold
+from ..processing.robust import curvature_error, moving_average_error, peak_speed, speed, speed_threshold
 
 SCOPES = ("common_triples", "all_valid")
 
 
-def compare_budgets(t, x, base, config, rng):
+def compare_budgets(t, x, base, config, rng, *, bdi_score=None):
     observed = np.isfinite(x)
     valid = ~base & observed
     y = np.where(valid, x, np.nan)
@@ -25,8 +25,14 @@ def compare_budgets(t, x, base, config, rng):
     tie_order = rng.permutation(np.flatnonzero(valid))
     limit = speed_threshold(speed(t, x), config.speed_mad_multiplier)
     rows = []
-    for scope in SCOPES:
-        if scope == "common_triples":
+    scopes = SCOPES
+    if bdi_score is not None:
+        scores.update(bdi=bdi_score, moving_average=moving_average_error(t, y))
+        scopes = ("attributed_peaks", "binocular_all_valid")
+    for scope in scopes:
+        if scope == "attributed_peaks":
+            allowed = np.isfinite(bdi_score)
+        elif scope == "common_triples":
             allowed = np.isfinite(curvature)
         else:
             allowed = valid
@@ -36,7 +42,7 @@ def compare_budgets(t, x, base, config, rng):
         for target in (97, 98, 99):
             keep = round(int(observed.sum()) * target / 100)
             k = int(valid.sum()) - keep
-            # Pairwise comparison requires all three methods to attain the budget.
+            # Pairwise comparison requires all compared methods to attain the budget.
             feasible = bool(observed.any() and 0 <= k <= min(rankable.values()))
             for name, score in scores.items():
                 finite = candidates[np.isfinite(score[candidates])]

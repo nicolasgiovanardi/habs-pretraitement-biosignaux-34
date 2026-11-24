@@ -1,4 +1,4 @@
-"""Primary preprocessing-quality comparison across all nine fixed-threshold methods.
+"""Primary preprocessing-quality comparison across all ten fixed-threshold methods.
 
 Not a matched-retention experiment or a ground-truth artifact benchmark.
 """
@@ -20,7 +20,7 @@ def summarize(quality_path, probes_path, out_dir):
         raise ValueError("Quality table must have distinct recording-eye-method rows")
     groups = q.groupby(key, dropna=False)
     if any(set(g.method) != expected for _, g in groups):
-        raise ValueError("Each recording-eye must contain all nine methods")
+        raise ValueError("Each recording-eye must contain all ten methods")
     if (groups.observed_samples.nunique() > 1).any():
         raise ValueError("Observed sample counts must be common across methods")
     if (groups.raw_jump_episodes.nunique() > 1).any():
@@ -136,7 +136,7 @@ def summarize(quality_path, probes_path, out_dir):
         return f"{x:.2f}" if pd.notna(x) else "N/A"
 
     lines = [
-        "# Nine-method descriptive comparison", "",
+        "# Ten-method descriptive comparison", "",
         f"Participants: {q.participant.nunique()}; recording-eyes: {q[key].drop_duplicates().shape[0]}.",
         "All methods were evaluated on the same recordings at their declared fixed thresholds.",
         "", "| Method | Retained % | Final finite % | Usable 2-s windows % | Raw jump coverage % | Residual jumps/min | Median speed (mm/s) | P95 speed (mm/s) |",

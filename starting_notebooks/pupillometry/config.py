@@ -1,4 +1,4 @@
-"""Settings for nine pupil-masking methods."""
+"""Settings for ten pupil-masking methods."""
 
 from dataclasses import dataclass
 
@@ -6,7 +6,7 @@ from dataclasses import dataclass
 PIPELINES = ("raw", "mask_only")
 BATCH_PIPELINES = (*PIPELINES, "mask_speed_mad", "mask_size_zscore", "mask_curvature",
                    "mask_binocular_innovation", "mask_binocular_disagreement",
-                   "mask_loess", "mask_kret_filter")
+                   "mask_loess", "mask_kret_filter", "mask_moving_average")
 EYES = ("left", "right")
 
 
@@ -29,6 +29,9 @@ class PupilConfig:
     binocular_min_dominance_mm: float = 0.03
     binocular_peak_ratio: float = 1.25
     binocular_min_calibration_triples: int = 40
+    binocular_local_peak: bool = True
+    binocular_dominance: bool = True
+    binocular_adaptive_scale: bool = True
     disagreement_window_s: float = 1.0
     disagreement_sigma_multiplier: float = 6.0
     loess_span_s: float = 0.5

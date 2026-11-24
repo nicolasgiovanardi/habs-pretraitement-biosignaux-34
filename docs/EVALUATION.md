@@ -1,6 +1,6 @@
 # Three-pillar evaluation protocol (HABS eye data)
 
-This protocol is **eye-stream only**. It evaluates all nine masking methods
+This protocol is **eye-stream only**. It evaluates all ten masking methods
 on exactly the same CURATED BDF samples. It does not use emotion labels,
 multimodal timing, or human annotations. A recording supplies pupil diameters
 in millimeters, gaze in pixels and eye geometry; sample times are reconstructed
@@ -45,7 +45,7 @@ speed and size ranks at 97/98/99% sample-retention targets.
 
 ## 2. Signal preservation
 
-Because the nine methods **mask without imputation**, unchanged retained
+Because the ten methods **mask without imputation**, unchanged retained
 values equal their original measurements. That identity is necessary but
 uninformative about whether meaningful responses have been deleted. We
 therefore use two controlled, label-free stress tests.
@@ -56,7 +56,7 @@ Find up to eight disjoint recording intervals of duration 2 seconds in which
 both eyes pass the common `mask_only` criterion and original diameters
 remain at least 0.25 mm within the configured valid-diameter bounds. Add a 0.25-mm raised cosine
 pulse **to both pupils simultaneously**, centered in each interval. Apply
-each of the nine methods to this modified recording; compare its new mask with
+each of the ten methods to this modified recording; compare its new mask with
 the same method's original mask.
 
 - `new_pulse_rejection_pct`: new rejected observations among originally
@@ -76,7 +76,7 @@ No fake video event alignment is introduced.
 ### B. Held-out gap reconstruction (secondary reference protocol)
 
 Choose up to 16 separated 100-ms and 200-ms hidden spans per eye, where
-`mask_only` accepts a 250-ms guard on both sides and **all nine methods**
+`mask_only` accepts a 250-ms guard on both sides and **all ten methods**
 accept the target samples. This is a *conditional* shared clean-sample panel,
 not a random sample of all artifacts.
 
@@ -91,7 +91,7 @@ MAE  = sum(abs(prediction - observation)) / scored_samples
 success_pct = 100 * reconstructed_gaps / eligible_gaps
 ```
 
-Do not interpret these as the nine methods' interpolation accuracy: the
+Do not interpret these as the ten methods' interpolation accuracy: the
 interpolator is an **identical downstream reference estimator** and the test
 sites have only *proxy-clean* observed targets. Errors are conditional on
 reconstructability and must always be reported with `success_pct`.
@@ -102,7 +102,7 @@ If no eligible sites exist, report `NaN`, not zero error.
 - `retained_pct = 100 * retained originally finite / originally finite`.
 - `rejected_observed_pct = 100 - retained_pct`.
 - `output_present_fraction = final finite / all source samples`.
-- `interpolated_fraction = 0` for these nine mask-only pipelines.
+- `interpolated_fraction = 0` for these ten mask-only pipelines.
 - `usable_2s_window_pct`: nonoverlapping, complete 2-second windows with
   at least 80% finite output samples divided by all complete windows.
 - `longest_valid_run_s`, `longest_missing_run_s`: longest contiguous

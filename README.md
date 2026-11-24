@@ -1,9 +1,10 @@
 # HABS pupil-artifact study
 
-Nine fixed-threshold masking methods evaluated under **three pillars**:
+Ten fixed-threshold masking methods evaluated under **three pillars**:
 artifact reduction, signal preservation, and data availability.
-Matched-retention stress tests and pupil geometry remain supporting workflows.
-The nine methods only *mask* samples; validation uses a shared linear interpolator
+The deadline study adds paired binocular stress tests, matched-retention analysis
+and participant-level comparisons. See [experiment protocols and results](docs/BDI_STUDY.md).
+The ten methods only *mask* samples; validation uses a shared linear interpolator
 on artificial gaps without changing those methods.
 The BDF eye-stream loader reads only the oculometry channels.
 
@@ -11,7 +12,15 @@ The BDF eye-stream loader reads only the oculometry channels.
 
 `raw`, `mask_only`, `mask_speed_mad`, `mask_size_zscore`,
 `mask_curvature`, `mask_binocular_innovation`,
-`mask_binocular_disagreement`, `mask_loess`, and `mask_kret_filter`.
+`mask_binocular_disagreement`, `mask_loess`, `mask_kret_filter`, and `mask_moving_average`.
+
+The moving-average competitor is the local trend-rejection stage of Ong et al.
+(2025). Its score is the absolute deviation from the trailing mean, including
+the current sample. The window spans 23 samples at 120 Hz and scales with
+the export sampling rate. Scoring resumes after a gap when the window refills.
+The fixed mask rejects scores above 18 times the recording-eye median score
+and uses the same initial blink/range mask as the other detectors.
+[Original method, equations 4–6](https://doi.org/10.3390/s25154737)
 
 The binocular differential-innovation rule is an exploratory proposed
 method. The Kret-inspired implementation uses rejection stages only,
@@ -22,7 +31,10 @@ not the complete published interpolation and smoothing pipeline.
 Python 3.12; `pip install -r requirements.txt`.
 
 ```bash
-# Primary three-pillar evaluation, all nine methods
+# Deadline study, including all ten fixed masks and BDI-specific comparisons
+python -m starting_notebooks.pupillometry.study sample out/study --participant P001
+
+# Primary three-pillar evaluation, all ten methods
 python -m starting_notebooks.pupillometry.batch sample out/batch --max-recordings 1
 
 # Matched-retention budgets, four kinds of synthetic injections,
@@ -41,7 +53,7 @@ python -m unittest discover -s tests -v
 For full-cohort analyses use the mounted dataset root instead of `sample`.
 Validation without `--pilot` **excludes** the four pilot participants
 P001/P002/P004/P047. HABS `process.py` selects `RUN = "batch"`,
-`"validation"`, or `"geometry"`. Jobs are submitted manually, not by
+`"validation"`, `"geometry"`, or `"study"`. Jobs are submitted manually, not by
 ordinary Git pushes.
 
 ## Primary evaluation: three pillars
@@ -56,10 +68,10 @@ it deletes most observations.
 0.25-mm / 2-second pulses into baseline-valid sections and measure the
 fraction of previously accepted samples **newly rejected**, center retention,
 and observed pulse-amplitude/peak-time deviations. Separately, hide
-100/200-ms baseline-valid spans accepted by *all nine* methods and score
+100/200-ms baseline-valid spans accepted by *all ten* methods and score
 **the same linear interpolator** against the observed values with RMSE, MAE
 and reconstruction success fraction. These are controlled diagnostics,
-not real physiological response ground truth; the nine methods do not impute.
+not real physiological response ground truth; the ten methods do not impute.
 
 **3. Data availability.** Originally observed retention, rejected samples,
 final finite coverage, interpolated fraction (zero for mask-only methods),
@@ -85,13 +97,13 @@ See [EVALUATION.md](docs/EVALUATION.md) for precise estimands and caveats.
 
 | Workflow | Main outputs |
 | --- | --- |
-| **Batch (primary)** | `quality.csv`: nine-method discontinuity and availability metrics; `synthetic_gaps.csv`, `synthetic_pulses.csv`: preservation controls; `comparison.csv`, `participant_summary.csv`, `three_pillars.csv`, `three_pillars.md`: participant-balanced three-pillar comparison. |
+| **Batch (primary)** | `quality.csv`: ten-method discontinuity and availability metrics; `synthetic_gaps.csv`, `synthetic_pulses.csv`: preservation controls; `comparison.csv`, `participant_summary.csv`, `three_pillars.csv`, `three_pillars.md`: participant-balanced three-pillar comparison. |
 | Validation | `budgets.csv`: matched 97/98/99% retention for **curvature, speed, size** under `common_triples` and `all_valid` scopes. `injections.csv`: clean/challenging contexts with spike, short step, long step, smooth dilation. `binocular_probes.csv`, `competitor_quality.csv`, `timing_audit.csv`. The summary command generates `retention_curve.csv`, `paired_differences.csv`, `injection_summary.csv` and figures. |
 | Geometry | `geometry_correlations.csv`, `blocked_geometry_association.csv` (time-only vs time-plus-geometry regression with contiguous folds and 2-second purge), `gaze_maps.csv`, `method_geometry.csv`, `events_geometry.csv`, `method_overview.csv`, plus up to six diagnostic PNGs per plotted recording. |
 
 Batch, validation, and geometry outputs are **separate experiments**:
 fixed-threshold comparisons do not control sample retention, while
-matched-retention ranks only three single-eye methods. Raw-speed jump
+the original validation ranks three single-eye methods. Study mode adds BDI and moving-average rankings. Raw-speed jump
 episodes are proxies, not independently labeled sensor artifacts.
 Controlled synthetic injections do not establish
 population-level detection accuracy.
@@ -115,7 +127,7 @@ process.py                              HABS mode selection
 starting_notebooks/pupillometry/
   data/loader.py                        BDF + sidecar reader
   config.py                             Method parameters
-  processing/                           Nine masks and numerical functions
+  processing/                           Ten masks and numerical functions
   evaluation/artefact_reduction.py      Artifact and availability metrics
   evaluation/pillars.py                 Synthetic preservation and three-pillar report
   batch.py, analysis.py                 Fixed-threshold comparison

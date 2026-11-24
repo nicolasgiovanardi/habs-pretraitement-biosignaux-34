@@ -66,5 +66,5 @@ within-recording diameters when variance is sufficiently high. Robust LOESS
 uses two-pass local-linear fitting and rejects large deviations. The
 Kret-inspired variant applies speed rejection, margin padding, trend filtering,
 and isolated-island removal. It is **not** the complete published reconstruction
-pipeline. All nine methods are compared at fixed parameters and different
+pipeline. All ten methods are compared at fixed parameters and different
 retention rates; no matched-retention or ground-truth superiority claim follows.

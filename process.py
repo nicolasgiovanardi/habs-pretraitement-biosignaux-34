@@ -32,6 +32,6 @@ def process(data_dir: Path, out_dir: Path) -> None:
         run(data_dir, out_dir, max_recordings=MAX_GEOMETRY_RECORDINGS)
     elif RUN == "curvature":
         from starting_notebooks.pupillometry.curvature_experiments import run_curvature_experiments
-        run_curvature_experiments(data_dir, out_dir, n_jobs=12)
+        run_curvature_experiments(data_dir, out_dir, n_jobs=8)
     else:
         raise ValueError(f"Unknown HABS RUN mode: {RUN!r}")

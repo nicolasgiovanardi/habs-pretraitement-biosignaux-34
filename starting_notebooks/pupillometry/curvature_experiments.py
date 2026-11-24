@@ -1,5 +1,6 @@
 """Curvature ablation and scaling experiments for HABS pupil preprocessing."""
 import argparse
+from time import sleep
 from collections import defaultdict
 from fractions import Fraction
 import json
@@ -437,12 +438,25 @@ def _participant_seed(seed, participant):
     return (int(seed)+zlib.crc32(participant.encode("utf-8"))) % (2**32)
 
 
+def load_curvature_recording(path):
+    """Retry PyEDFlib's cannot-open error on the HABS data mount."""
+    for delay in (1, 3, 8):
+        try:
+            return load_pupil_recording(path)
+        except OSError as exc:
+            if exc.errno != 123:
+                raise
+            print(f"Retrying oculometry read in {delay}s: {path.name}", flush=True)
+            sleep(delay)
+    return load_pupil_recording(path)
+
+
 def analyze_participant(participant, paths, config, replicates, seed):
     threshold_out, injection_out, neighborhood_out = [], [], []
     noise_out, sampling_out, score_chunks = [], [], []
     for path in paths:
         try:
-            rec = load_pupil_recording(path)
+            rec = load_curvature_recording(path)
         except MissingOculometryError:
             continue
         t = rec.samples.time_s.to_numpy(dtype=float)
@@ -474,7 +488,7 @@ def _participant_threshold_metrics(paths, strategies, config):
             for name, _ in strategies}
     for path in paths:
         try:
-            rec = load_pupil_recording(path)
+            rec = load_curvature_recording(path)
         except MissingOculometryError:
             continue
         t = rec.samples.time_s.to_numpy(dtype=float)

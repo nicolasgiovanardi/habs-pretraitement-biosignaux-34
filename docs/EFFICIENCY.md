@@ -53,8 +53,32 @@ the full HABS frames. The fixed-stencil curvature score is analytically
 O(N) time and O(N) vectorized auxiliary space; a streaming score needs
 constant state, excluding output and the common blink detector.
 
+## Tracking repeated runs
+
+Every completed benchmark writes performance_run.csv (current run only) and
+appends the same rows to performance_tracking.csv in the output directory.
+Use --tracking-csv PATH to keep one persistent history across separate output
+directories. Each row identifies its run UUID, UTC start time, Git revision,
+hardware, dependency versions, configuration, seed, repeats, and measurement
+panel. The real HABS panel contains one row per method; the synthetic panel
+contains one row per method and prefix size. Real-panel SHA-256 hashes the
+processed recording IDs and sample counts, not the raw signal values. Synthetic
+panel identity includes the seed, sampling rate and complete prefix-size grid.
+Real-panel timings are recording medians and throughput is pooled; synthetic
+timings are repeat medians at a single size. The speedup column is relative to
+curvature in both panels, with participant bootstrap intervals only for real
+recordings. Missing/inapplicable measurements stay blank.
+
+The history is replaced atomically after a successful run; earlier rows are
+preserved, duplicate run IDs and incompatible headers are rejected. Use only
+one writer per history file; simultaneous benchmark processes are not supported.
+Compare like-for-like panels, hardware, configuration and software; do not
+interpret differences between unmatched datasets or machines as regressions.
+Per-run details are overwritten if the same output directory is reused.
+
 ## Output
 
+- performance_run.csv and performance_tracking.csv: consolidated current run and cumulative history.
 - runtime_trials.csv: raw real-recording timing rounds.
 - runtime_recordings.csv: per-recording medians.
 - runtime_summary.csv: participant-paired speedup and efficiency metrics.

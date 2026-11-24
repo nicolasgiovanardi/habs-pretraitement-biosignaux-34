@@ -1,6 +1,7 @@
 """Efficiency benchmark tests: pairing and accounting, not machine speed."""
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
@@ -8,6 +9,7 @@ import pandas as pd
 from starting_notebooks.pupillometry.config import BATCH_PIPELINES, PupilConfig
 from starting_notebooks.pupillometry.efficiency import (
     benchmark_frame, recording_order, summarize_real, summarize_scaling, synthetic_frame,
+    tracking_rows, append_tracking, panel_fingerprint,
 )
 
 
@@ -65,6 +67,41 @@ class EfficiencyTests(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertEqual(len({p.parent.name for p in a[:3]}), 3)
         self.assertEqual(set(a), set(paths))
+
+    def test_tracking_retains_runs_and_distinguishes_panels(self):
+        rows = [dict(n_rows=n, method=m, wall_ns=n*(1 if m == "mask_curvature" else 2),
+                     cpu_ns=n, eye_samples=2*n, observed_samples=2*n, retained_samples=2*n,
+                     peak_traced_bytes=n)
+                for n in (100, 1000) for m in BATCH_PIPELINES]
+        scaling, slopes = summarize_scaling(pd.DataFrame(rows))
+        real_trials = pd.DataFrame([dict(r, participant="P1", recording="r1")
+                                    for r in rows if r["n_rows"] == 100])
+        real, recordings, _ = summarize_real(real_trials, bootstrap=10)
+        fingerprint = panel_fingerprint(recordings)
+        self.assertEqual(fingerprint, panel_fingerprint(recordings.iloc[::-1]))
+        metadata = dict(run_id="run1", seed=42, versions={}, config={},
+                        real_panel_sha256=fingerprint, scaling_sizes=[100, 1000],
+                        synthetic_fs_hz=200)
+        first = tracking_rows(metadata, real, scaling, slopes)
+        self.assertEqual(len(first), 3*len(BATCH_PIPELINES))
+        self.assertEqual(set(first.panel), {"real_habs", "synthetic_prefix"})
+        self.assertTrue(first.loc[first.method.eq("mask_curvature"), "curvature_speedup"].eq(1).all())
+        self.assertTrue(first.loc[first.panel.eq("real_habs"), "panel_sha256"].eq(fingerprint).all())
+        self.assertTrue(first.loc[first.panel.eq("synthetic_prefix"), "speedup_ci_low"].isna().all())
+        second = tracking_rows(dict(metadata, run_id="run2"), None, scaling, slopes)
+        self.assertEqual(first.columns.tolist(), second.columns.tolist())
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"performance_tracking.csv"
+            append_tracking(path, first)
+            append_tracking(path, second)
+            history = pd.read_csv(path)
+            self.assertEqual(len(history), 5*len(BATCH_PIPELINES))
+            self.assertEqual(set(history.run_id), {"run1", "run2"})
+            with self.assertRaises(ValueError):
+                append_tracking(path, first)
+            with self.assertRaises(ValueError):
+                append_tracking(path, second.drop(columns=["seed"]))
+            self.assertEqual(len(pd.read_csv(path)), len(history))
 
     def test_production_methods_smoke(self):
         rows = benchmark_frame(synthetic_frame(1000), PupilConfig(),

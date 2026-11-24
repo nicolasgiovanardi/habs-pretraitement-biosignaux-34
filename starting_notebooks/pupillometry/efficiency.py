@@ -1,5 +1,8 @@
 """Paired, single-process benchmarks of the production pupil-masking pipelines."""
 import argparse
+import csv
+from datetime import datetime, timezone
+import hashlib
 from dataclasses import asdict
 import gc
 from importlib.metadata import version
@@ -9,8 +12,10 @@ from pathlib import Path
 import platform
 import subprocess
 import sys
+import tempfile
 import time
 import tracemalloc
+import uuid
 
 import numpy as np
 import pandas as pd
@@ -144,6 +149,7 @@ def summarize_real(trials, seed=42, bootstrap=4000):
             p95_recording_wall_ms=r.wall_ns.quantile(.95)/1e6,
             median_recording_cpu_ms=r.cpu_ns.median()/1e6,
             total_wall_s=r.wall_ns.sum()/1e9,
+            total_eye_samples=int(r.eye_samples.sum()),
             pooled_eye_samples_s=1e9*r.eye_samples.sum()/r.wall_ns.sum(),
             median_participant_eye_samples_s=p.throughput_eye_samples_s.median(),
             median_peak_traced_mib=r.peak_traced_bytes.median()/2**20,
@@ -240,12 +246,113 @@ def _cpu_model():
     return platform.processor() or platform.machine()
 
 
+def panel_fingerprint(per_recording):
+    """Hash the recording inventory and counts, not the underlying signal values."""
+    if per_recording is None:
+        return None
+    cols = ["participant", "recording", "eye_samples", "observed_samples"]
+    panel = per_recording.loc[per_recording.method.eq(CURVATURE), cols].sort_values(cols[:2])
+    return hashlib.sha256(panel.to_csv(index=False).encode("utf-8")).hexdigest()
+
+
+def tracking_rows(metadata, real, scaling, slopes):
+    """One comparable real-cohort row per method and synthetic row per method/size."""
+    shared = {key: metadata.get(key) for key in (
+        "run_id", "started_utc", "git_commit", "cpu_model", "logical_cpus",
+        "platform", "python", "seed", "repeats", "warmups", "max_recordings",
+        "include_pilot", "memory_tracing", "synthetic_only")}
+    shared["versions_json"] = json.dumps(metadata["versions"], sort_keys=True)
+    shared["config_json"] = json.dumps(metadata["config"], sort_keys=True)
+    shared["scaling_sizes_json"] = json.dumps(sorted(metadata["scaling_sizes"]))
+    shared["threadpool_limit"] = 1
+    shared["tracking_schema_version"] = 1
+    rows = []
+    if real is not None:
+        for r in real.to_dict("records"):
+            rows.append(dict(**shared, panel="real_habs", method=r["method"],
+                panel_sha256=metadata["real_panel_sha256"], n_rows_per_eye=None,
+                participants=r["participants"], recordings=r["recordings"],
+                total_eye_samples=r["total_eye_samples"],
+                median_wall_ms=r["median_recording_wall_ms"],
+                p95_wall_ms=r["p95_recording_wall_ms"],
+                median_cpu_ms=r["median_recording_cpu_ms"],
+                throughput_eye_samples_s=r["pooled_eye_samples_s"],
+                peak_traced_mib=r["median_peak_traced_mib"],
+                max_peak_traced_mib=r["max_peak_traced_mib"],
+                retained_pct=r["participant_mean_retained_pct"],
+                curvature_speedup=r["curvature_speedup_geomean"],
+                speedup_ci_low=r["curvature_speedup_ci_low"],
+                speedup_ci_high=r["curvature_speedup_ci_high"],
+                faster_participants=r["curvature_faster_participants"],
+                scaling_loglog_slope=None, synthetic_fs_hz=None))
+    reference = scaling.loc[scaling.method.eq(CURVATURE)].set_index("n_rows").wall_ns
+    exponent = slopes.set_index("method").empirical_loglog_slope
+    for r in scaling.to_dict("records"):
+        rows.append(dict(**shared, panel="synthetic_prefix", method=r["method"],
+            panel_sha256=None, n_rows_per_eye=r["n_rows"],
+            participants=None, recordings=None, total_eye_samples=r["eye_samples"],
+            median_wall_ms=r["wall_ms"], p95_wall_ms=None,
+            median_cpu_ms=r["cpu_ns"]/1e6,
+            throughput_eye_samples_s=r["eye_samples_s"],
+            peak_traced_mib=r["peak_traced_mib"], max_peak_traced_mib=None,
+            retained_pct=(100*r["retained_samples"]/r["observed_samples"]
+                          if r["observed_samples"] else np.nan),
+            curvature_speedup=r["wall_ns"]/reference.loc[r["n_rows"]],
+            speedup_ci_low=None, speedup_ci_high=None, faster_participants=None,
+            scaling_loglog_slope=exponent.loc[r["method"]],
+            synthetic_fs_hz=metadata["synthetic_fs_hz"]))
+    return pd.DataFrame(rows)
+
+
+def append_tracking(path, table):
+    """Preserve completed runs with an atomic replacement; single writer only."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fields = table.columns.tolist()
+    previous = []
+    if path.exists() and path.stat().st_size:
+        with path.open(newline="", encoding="utf-8") as stream:
+            reader = csv.DictReader(stream)
+            if reader.fieldnames != fields:
+                raise ValueError("Tracking CSV schema differs; choose a new tracking path")
+            previous = list(reader)
+        if set(table.run_id).intersection(row["run_id"] for row in previous):
+            raise ValueError("Run ID already present in tracking CSV")
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", newline="", encoding="utf-8",
+                                         dir=path.parent, delete=False) as stream:
+            temp = Path(stream.name)
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(previous)
+            table.to_csv(stream, header=False, index=False, lineterminator="\n")
+        os.replace(temp, path)
+    finally:
+        if temp is not None and temp.exists():
+            temp.unlink()
+
+
 def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
                   warmups=1, seed=42, sizes=SIZES, memory=True, include_pilot=False,
-                  synthetic_only=False):
+                  synthetic_only=False, tracking_csv=None):
+    started_utc = datetime.now(timezone.utc).isoformat()
+    run_id = uuid.uuid4().hex
     data, out = Path(data_dir).resolve(), Path(out_dir).resolve()
     if data == out or data in out.parents:
         raise ValueError("Output must be outside dataset")
+    tracking_path = (out/"performance_tracking.csv" if tracking_csv is None
+                     else Path(tracking_csv).resolve())
+    if tracking_path == data or data in tracking_path.parents:
+        raise ValueError("Tracking CSV must be outside dataset")
+    reserved = {"runtime_trials.csv", "runtime_recordings.csv", "runtime_summary.csv",
+                "runtime_participant_speedups.csv", "scaling_trials.csv", "scaling_summary.csv",
+                "scaling_slopes.csv", "runtime_skipped.csv", "performance_run.csv",
+                "runtime_metadata.json", "runtime_report.md"}
+    if tracking_path.parent == out and tracking_path.name in reserved:
+        raise ValueError("Tracking path conflicts with a per-run output")
+    if tracking_path.suffix.lower() != ".csv":
+        raise ValueError("Tracking path must end in .csv")
     if max_recordings < 0 or repeats < 1 or warmups < 1 or len(sizes) < 2 or min(sizes) < 10:
         raise ValueError("Invalid recording count, repeats, warmups or scaling sizes")
     if len(set(sizes)) != len(sizes):
@@ -285,7 +392,7 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
         for n in sorted(sizes):
             measurements = benchmark_frame(frame.iloc[:n].copy(), config, rng, repeats, warmups, memory)
             scaling_rows.extend(dict(n_rows=n, **row) for row in measurements)
-    real = None
+    real = per_recording = None
     if rows:
         trials = pd.DataFrame(rows)
         trials.to_csv(out/"runtime_trials.csv", index=False)
@@ -304,7 +411,9 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
                                          text=True, stderr=subprocess.DEVNULL).strip()
     except (OSError, subprocess.CalledProcessError):
         commit = None
-    metadata = dict(python=sys.version, platform=platform.platform(), cpu=platform.processor(),
+    metadata = dict(run_id=run_id, started_utc=started_utc,
+                    real_panel_sha256=panel_fingerprint(per_recording),
+                    tracking_csv=str(tracking_path), python=sys.version, platform=platform.platform(), cpu=platform.processor(),
                     logical_cpus=os.cpu_count(), cpu_model=_cpu_model(),
                     threadpools=pools, git_commit=commit,
                     versions={p: version(p) for p in ("numpy", "pandas", "scipy", "pymovements",
@@ -338,6 +447,9 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
               "No fastest-method claim is assumed in advance."]
     (out/"runtime_report.md").write_text("\n".join(lines)+"\n", encoding="utf-8")
     plot_results(out, real, scaling)
+    tracking = tracking_rows(metadata, real, scaling, slopes)
+    tracking.to_csv(out/"performance_run.csv", index=False)
+    append_tracking(tracking_path, tracking)
     return metadata
 
 
@@ -353,6 +465,8 @@ def main():
     parser.add_argument("--no-memory", dest="memory", action="store_false")
     parser.add_argument("--include-pilot", action="store_true")
     parser.add_argument("--synthetic-only", action="store_true")
+    parser.add_argument("--tracking-csv", type=Path,
+                        help="Persistent history; default OUT/performance_tracking.csv")
     args = parser.parse_args()
     metadata = run_benchmark(**vars(args))
     print(f"Benchmarked {metadata['recordings']} recordings; results in {args.out_dir}")

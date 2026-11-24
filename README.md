@@ -126,7 +126,10 @@ The standalone efficiency workflow compares the actual nine production
 pipelines with randomized repeated single-process timings, participant-paired
 speedups and bootstrap intervals, throughput, separate peak traced allocation
 measurements, and synthetic signal-length scaling. It reports measured
-results without assuming curvature is fastest. See
+results without assuming curvature is fastest. Each run writes
+`performance_run.csv` and appends to `performance_tracking.csv`, including
+revision, hardware and panel metadata. Use `--tracking-csv PATH` to share a
+persistent history across distinct output directories. See
 [EFFICIENCY.md](docs/EFFICIENCY.md) for protocol, outputs and caveats.
 
 ## Outputs

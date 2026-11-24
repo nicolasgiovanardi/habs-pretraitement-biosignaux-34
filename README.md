@@ -33,6 +33,14 @@ Python 3.12; `pip install -r requirements.txt`.
 # Study with all nine methods and signed binocular injections
 python -m starting_notebooks.pupillometry.study sample out/study --participant P001
 
+# Curvature ablations and scaling (full non-pilot cohort)
+python -m starting_notebooks.pupillometry.curvature_experiments \
+  /data out/curvature-experiments --n-jobs 3
+
+# Small sample smoke test (P001 is a calibration participant)
+python -m starting_notebooks.pupillometry.curvature_experiments \
+  sample out/curvature-pilot --include-pilot --max-recordings 1 --n-jobs 1
+
 # Primary three-pillar evaluation, all nine methods
 python -m starting_notebooks.pupillometry.batch sample out/batch --max-recordings 1
 
@@ -52,8 +60,9 @@ For full-cohort analyses use the mounted dataset root instead of `sample`.
 Validation without `--pilot` **excludes** the four pilot participants
 P001/P002/P004/P047. HABS `process.py` defaults to `RUN = "all"` for the study, validation, and geometry.
 Each workflow can also run separately with `"batch"`, `"validation"`,
-`"geometry"`, or `"study"`. Jobs are submitted manually, not by
-ordinary Git pushes.
+`"geometry"`, `"study"`, or `"curvature"`. The curvature experiment
+is separate from RUN=all because it is computationally intensive. Jobs are
+submitted manually, not by ordinary Git pushes.
 
 ## Primary evaluation: three pillars
 
@@ -90,7 +99,19 @@ and `synthetic_pulses.csv` contain controlled experiments. The
 gap RMSE/MAE is **conditional on successful reconstruction**, so compare it
 with the success fraction, not alone.
 
-See [EVALUATION.md](docs/EVALUATION.md) for precise estimands and caveats.
+The curvature-focused investigation is a separate command:
+curvature_experiments.py runs seven studies without changing the production
+0.293-mm threshold: threshold sensitivity, anti-aliased sampling-rate robustness,
+artifact amplitude/duration sensitivity, 3/5/7/9-point leave-one-out linear
+neighborhood ablation at matched retention, noise/missingness robustness,
+participant-level threshold generalization (70/30 split), and participant
+cohort-size scaling. It writes eight CSV outputs and a Markdown report.
+The 97.7th-percentile development threshold is a calibration comparator, not
+an automatically adopted replacement.
+
+See [EVALUATION.md](docs/EVALUATION.md) and
+[CURVATURE_EXPERIMENTS.md](docs/CURVATURE_EXPERIMENTS.md) for precise
+estimands and caveats.
 
 ## Outputs
 

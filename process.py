@@ -1,7 +1,7 @@
 """HABS entrypoint. Set RUN to choose the research workflows."""
 from pathlib import Path
 
-RUN = "all"  # "all", "batch", "study", "validation", "geometry"
+RUN = "all"  # "all", "batch", "study", "validation", "geometry", "curvature"
 MAX_RECORDINGS = None
 MAX_GEOMETRY_RECORDINGS = 4
 
@@ -30,5 +30,8 @@ def process(data_dir: Path, out_dir: Path) -> None:
     elif RUN == "geometry":
         from starting_notebooks.pupillometry.geometry_report import run
         run(data_dir, out_dir, max_recordings=MAX_GEOMETRY_RECORDINGS)
+    elif RUN == "curvature":
+        from starting_notebooks.pupillometry.curvature_experiments import run_curvature_experiments
+        run_curvature_experiments(data_dir, out_dir, n_jobs=12)
     else:
         raise ValueError(f"Unknown HABS RUN mode: {RUN!r}")

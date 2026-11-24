@@ -1,13 +1,23 @@
 """HABS entrypoint. Set RUN to choose one of three research workflows."""
 from pathlib import Path
 
-RUN = "batch"  # "batch", "study", "validation", "geometry"
+RUN = "all"  # "batch", "study", "validation", "geometry"
 MAX_RECORDINGS = None
 MAX_GEOMETRY_RECORDINGS = 4
 
 
 def process(data_dir: Path, out_dir: Path) -> None:
-    if RUN == "batch":
+    if RUN == "all":
+        from starting_notebooks.pupillometry.study import run_study
+        from starting_notebooks.pupillometry.validation.run import run as validate
+        from starting_notebooks.pupillometry.validation.summary import summarize
+        from starting_notebooks.pupillometry.geometry_report import run as geometry
+        run_study(data_dir, out_dir / "study", n_jobs=12)
+        validate(data_dir, out_dir / "validation")
+        summarize(out_dir / "validation")
+        geometry(data_dir, out_dir / "geometry", task="all", max_recordings=None,
+                 max_plots=1, continue_on_error=False)
+    elif RUN == "batch":
         from starting_notebooks.pupillometry.batch import run_batch
         run_batch(data_dir, out_dir, max_recordings=MAX_RECORDINGS,
                   continue_on_error=True)

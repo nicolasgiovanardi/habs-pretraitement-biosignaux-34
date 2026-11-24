@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed, parallel_config
 
 from .config import BATCH_PIPELINES, PupilConfig
 from .analysis import summarize
@@ -17,8 +18,42 @@ from .processing.pipeline import clean_pupil
 from .validation.binocular_probe import probe_recording
 
 
+def batch_recording(path, config, continue_on_error):
+    inventories, quality, probes, skipped, gaps, pulses = [], [], [], [], [], []
+    try:
+        recording = load_pupil_recording(path)
+    except MissingOculometryError as exc:
+        if not continue_on_error:
+            raise
+        skipped.append({"recording": path.stem, "reason": str(exc)})
+        return [], [], [], skipped, [], []
+    retained = {}
+    for method in BATCH_PIPELINES:
+        cleaned = clean_pupil(recording.samples, method, config)
+        quality.extend(quality_summary(recording, cleaned, method, config))
+        retained[method] = {
+            eye: (np.isfinite(recording.samples[f"pupildiameter_{eye}"].to_numpy())
+                  & np.isfinite(cleaned[f"pupildiameter_{eye}"].to_numpy()))
+            for eye in ("left", "right")
+        }
+    gaps.extend(synthetic_gap_rows(recording, retained))
+    pulses.extend(synthetic_pulse_rows(recording, retained, config))
+    probes.extend(probe_recording(recording, config))
+    inventories.append({
+        "recording": path.stem,
+        "participant": recording.participant,
+        "task": recording.task,
+        "samples": len(recording.samples),
+        "effective_rate_hz": recording.info["effective_rate_hz"],
+        "reconstructed_rate_hz": recording.info["reconstructed_rate_hz"],
+        "rate_discrepancy_percent": recording.info["rate_discrepancy_percent"],
+        "timebase_grid_drift_s": recording.info["timebase_grid_drift_s"],
+    })
+    return inventories, quality, probes, skipped, gaps, pulses
+
+
 def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
-              continue_on_error=False, config=None):
+              continue_on_error=False, config=None, n_jobs=1):
     data_dir, out_dir = Path(data_dir).resolve(), Path(out_dir).resolve()
     if data_dir == out_dir or data_dir in out_dir.parents:
         raise ValueError("Output directory must be outside the dataset")
@@ -32,38 +67,11 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
     if not paths:
         raise FileNotFoundError("No CURATED recordings found")
     config = PupilConfig() if config is None else config
-    inventories, quality, probes, skipped = [], [], [], []
-    gaps, pulses = [], []
-    for path in paths:
-        try:
-            recording = load_pupil_recording(path)
-        except MissingOculometryError as exc:
-            if not continue_on_error:
-                raise
-            skipped.append({"recording": path.stem, "reason": str(exc)})
-            continue
-        retained = {}
-        for method in BATCH_PIPELINES:
-            cleaned = clean_pupil(recording.samples, method, config)
-            quality.extend(quality_summary(recording, cleaned, method, config))
-            retained[method] = {
-                eye: (np.isfinite(recording.samples[f"pupildiameter_{eye}"].to_numpy())
-                      & np.isfinite(cleaned[f"pupildiameter_{eye}"].to_numpy()))
-                for eye in ("left", "right")
-            }
-        gaps.extend(synthetic_gap_rows(recording, retained))
-        pulses.extend(synthetic_pulse_rows(recording, retained, config))
-        probes.extend(probe_recording(recording, config))
-        inventories.append({
-            "recording": path.stem,
-            "participant": recording.participant,
-            "task": recording.task,
-            "samples": len(recording.samples),
-            "effective_rate_hz": recording.info["effective_rate_hz"],
-            "reconstructed_rate_hz": recording.info["reconstructed_rate_hz"],
-            "rate_discrepancy_percent": recording.info["rate_discrepancy_percent"],
-            "timebase_grid_drift_s": recording.info["timebase_grid_drift_s"],
-        })
+    with parallel_config(backend="loky", inner_max_num_threads=1):
+        results = Parallel(n_jobs=n_jobs)(
+            delayed(batch_recording)(path, config, continue_on_error) for path in paths)
+    inventories, quality, probes, skipped, gaps, pulses = (
+        [row for block in group for row in block] for group in zip(*results))
     if not inventories:
         raise RuntimeError("No recordings with oculometry were processed")
     out_dir.mkdir(parents=True, exist_ok=True)

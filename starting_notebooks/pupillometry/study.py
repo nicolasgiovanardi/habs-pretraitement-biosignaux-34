@@ -36,7 +36,7 @@ def run_study(data_dir, out_dir, *, participants=None, n_jobs=3, held_out=False)
     if held_out:
         cohort = {p.parent.name for p in discover_recordings(Path(data_dir), "CURATED")} - PILOT
         participants = sorted(cohort if participants is None else cohort.intersection(participants))
-    run_batch(data_dir, out, participants=participants, config=config, continue_on_error=True)
+    run_batch(data_dir, out, participants=participants, config=config, continue_on_error=True, n_jobs=n_jobs)
     paired_report(out)
     inventory = set(pd.read_csv(out / "recordings.csv").recording)
     paths = [p for p in discover_recordings(Path(data_dir), "CURATED") if p.stem in inventory]

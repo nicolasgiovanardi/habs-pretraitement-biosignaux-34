@@ -7,6 +7,8 @@ PIPELINES = ("raw", "mask_only")
 BATCH_PIPELINES = (*PIPELINES, "mask_speed_mad", "mask_size_zscore", "mask_curvature",
                    "mask_binocular_disagreement",
                    "mask_loess", "mask_kret_filter", "mask_moving_average")
+ADAPTIVE_PIPELINES = ("mask_curvature_quantile", "mask_curvature_mad")
+AVAILABLE_PIPELINES = (*BATCH_PIPELINES, *ADAPTIVE_PIPELINES)
 EYES = ("left", "right")
 
 
@@ -23,6 +25,9 @@ class PupilConfig:
     speed_mad_multiplier: float = 6.0  # Exploratory diagnostic, not a rejection rule.
     rejection_speed_mads: float = 16.0
     curvature_cutoff_mm: float = 0.293
+    curvature_quantile: float = 0.977
+    curvature_mad_multiplier: float = 6.0  # Exploratory until calibrated.
+    curvature_min_scores: int = 40
     binocular_sigma_floor_mm: float = 0.01
     binocular_min_dominance_mm: float = 0.03
     binocular_min_calibration_triples: int = 40
@@ -47,6 +52,12 @@ class PupilConfig:
             raise ValueError("Rejection MAD multiplier must be finite and positive")
         if not isfinite(self.curvature_cutoff_mm) or self.curvature_cutoff_mm <= 0:
             raise ValueError("Curvature cutoff must be finite and positive")
+        if not 0 < self.curvature_quantile < 1:
+            raise ValueError("Curvature quantile must be in (0, 1)")
+        if not isfinite(self.curvature_mad_multiplier) or self.curvature_mad_multiplier <= 0:
+            raise ValueError("Curvature MAD multiplier must be finite and positive")
+        if not isinstance(self.curvature_min_scores, int) or self.curvature_min_scores < 1:
+            raise ValueError("Curvature minimum score count must be a positive integer")
         if not isfinite(self.binocular_sigma_floor_mm) or self.binocular_sigma_floor_mm <= 0:
             raise ValueError("Binocular sigma floor must be finite and positive")
         if not isfinite(self.binocular_min_dominance_mm) or self.binocular_min_dominance_mm < 0:

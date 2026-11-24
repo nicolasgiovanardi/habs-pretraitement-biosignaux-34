@@ -1,17 +1,17 @@
 """Compare original pupil measurements with artefact masking."""
 
 import numpy as np
-from ..config import BATCH_PIPELINES, EYES, PupilConfig
+from ..config import AVAILABLE_PIPELINES, EYES, PupilConfig
 from .masking import artefact_mask
 from .competitors import (loess_mask, kret_rejection_mask,
                           binocular_disagreement_masks)
-from .robust import curvature_error, dilation_speed_outliers, moving_average_error
+from .robust import curvature_error, dilation_speed_outliers, moving_average_error, adaptive_curvature_threshold
 
 
 def clean_eye(t, x, pipeline, config):
     if pipeline == "mask_binocular_disagreement":
         raise ValueError("Binocular mask requires both eyes; use clean_pupil")
-    if pipeline not in BATCH_PIPELINES:
+    if pipeline not in AVAILABLE_PIPELINES:
         raise ValueError(f"Unknown pipeline: {pipeline}")
     dt = np.diff(t)
     if len(x) < 2 or len(t) != len(x) or not np.isfinite(t).all() or np.any(dt <= 0):
@@ -26,6 +26,10 @@ def clean_eye(t, x, pipeline, config):
             invalid |= error > 18 * np.median(scored)
     elif pipeline == "mask_curvature":
         invalid |= curvature_error(t, np.where(invalid, np.nan, x)) > config.curvature_cutoff_mm
+    elif pipeline in ("mask_curvature_quantile", "mask_curvature_mad"):
+        score = curvature_error(t, np.where(invalid, np.nan, x))
+        cutoff, _ = adaptive_curvature_threshold(score, pipeline, config)
+        invalid |= score > cutoff
     elif pipeline == "mask_loess":
         invalid |= loess_mask(t, x, invalid, config)
     elif pipeline == "mask_kret_filter":
@@ -45,7 +49,7 @@ def clean_eye(t, x, pipeline, config):
 
 def clean_pupil(frame, pipeline, config=PupilConfig()):
     """Apply one declared method and report per-eye rejection flags."""
-    if pipeline not in BATCH_PIPELINES:
+    if pipeline not in AVAILABLE_PIPELINES:
         raise ValueError(f"Unknown pipeline: {pipeline}")
     result = frame.copy()
     t = frame.time_s.to_numpy(dtype=float)

@@ -132,16 +132,27 @@ adaptive experiment calibrates the MAD multiplier on a development split
 and evaluates a frozen choice against fixed and quantile variants on held-out
 participants. See [ADAPTIVE_CURVATURE.md](docs/ADAPTIVE_CURVATURE.md).
 Set RUN="adaptive" for the HABS workflow.
+The completed HABS calibration selected MAD multiplier 8. For validation on
+new participants, use the frozen [external protocol](docs/EXTERNAL_VALIDATION.md)
+with an independent cohort manifest; the previously examined HABS cohort
+cannot be made externally held out by resplitting it.
+
+```bash
+python -m starting_notebooks.pupillometry.external_validation \
+  /independent_cohort/manifest.json out/external --n-jobs 3
+```
 
 ## Computational efficiency
 
-The standalone efficiency workflow compares the actual nine production
-pipelines with randomized repeated single-process timings, participant-paired
+The standalone efficiency workflow compares the original nine pipelines
+and both adaptive variants (MAD multiplier 8, quantile 0.977) with randomized repeated single-process timings, participant-paired
 speedups and bootstrap intervals, throughput, separate peak traced allocation
 measurements, and synthetic signal-length scaling. It reports measured
 results without assuming curvature is fastest. Each run writes
 `performance_run.csv` and appends to `performance_tracking.csv`, including
-revision, hardware and panel metadata. Use `--tracking-csv PATH` to share a
+revision, hardware and panel metadata. Pairwise CSVs report each curvature
+variant versus every other method. Use `--original-only` for the previous
+nine-method benchmark. Use `--tracking-csv PATH` to share a
 persistent history across distinct output directories. See
 [EFFICIENCY.md](docs/EFFICIENCY.md) for protocol, outputs and caveats.
 

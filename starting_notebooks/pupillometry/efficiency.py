@@ -21,7 +21,8 @@ import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_info, threadpool_limits
 
-from .config import BATCH_PIPELINES, EYES, PupilConfig
+from .config import AVAILABLE_PIPELINES, BATCH_PIPELINES, ADAPTIVE_PIPELINES, EYES, PupilConfig
+from .frozen_curvature import frozen_config
 from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
 from .processing.pipeline import clean_pupil
 
@@ -31,20 +32,20 @@ SIZES = (1000, 5000, 10000, 50000, 100000, 250000)
 
 
 def benchmark_frame(frame, config, rng, repeats=5, warmups=1, memory=True,
-                    cleaner=clean_pupil):
+                    cleaner=clean_pupil, methods=BATCH_PIPELINES):
     """All methods receive the same unmodified frame; I/O and profiling are untimed."""
     if repeats < 1 or warmups < 1 or len(frame) < 2:
         raise ValueError("Need >=2 rows and positive repeats/warmups")
     observed = int(np.isfinite(frame[PUPILS].to_numpy()).sum())
     retained = {}
     for _ in range(warmups):
-        for method in rng.permutation(BATCH_PIPELINES):
+        for method in rng.permutation(methods):
             result = cleaner(frame, method, config)
             retained[method] = int(np.isfinite(result[PUPILS].to_numpy()).sum())
             del result
     rows = []
     for repeat in range(repeats):
-        for order, method in enumerate(rng.permutation(BATCH_PIPELINES)):
+        for order, method in enumerate(rng.permutation(methods)):
             gc.collect()
             cpu_start = time.process_time_ns()
             start = time.perf_counter_ns()
@@ -61,7 +62,7 @@ def benchmark_frame(frame, config, rng, repeats=5, warmups=1, memory=True,
     # tracemalloc sees Python allocations and allocator-integrated NumPy buffers,
     # but does not measure all native allocations or process RSS.
     if memory:
-        for method in rng.permutation(BATCH_PIPELINES):
+        for method in rng.permutation(methods):
             gc.collect()
             tracemalloc.start()
             try:
@@ -113,10 +114,10 @@ def median_trials(trials, keys):
         peak_traced_bytes=("peak_traced_bytes", "first"))
 
 
-def summarize_real(trials, seed=42, bootstrap=4000):
+def summarize_real(trials, seed=42, bootstrap=4000, methods=BATCH_PIPELINES):
     """Pair methods on the exact same recordings, then aggregate within participant."""
     per_recording = median_trials(trials, ["participant", "recording"])
-    expected = set(BATCH_PIPELINES)
+    expected = set(methods)
     for _, group in per_recording.groupby(["participant", "recording"]):
         if set(group.method) != expected or group.eye_samples.nunique() != 1:
             raise ValueError("Incomplete or unequal paired benchmark")
@@ -137,7 +138,7 @@ def summarize_real(trials, seed=42, bootstrap=4000):
     n = len(times)
     draws = rng.integers(0, n, size=(bootstrap, n)) if n > 1 else None
     result = []
-    for method in BATCH_PIPELINES:
+    for method in methods:
         r = per_recording[per_recording.method.eq(method)]
         p = totals[totals.method.eq(method)]
         log_ratio = np.log(ratios[method].to_numpy())
@@ -162,6 +163,46 @@ def summarize_real(trials, seed=42, bootstrap=4000):
     return pd.DataFrame(result), per_recording, speedup
 
 
+def curvature_pairwise(per_recording, seed=42, bootstrap=4000):
+    """All three curvature variants as references on the same participant panel."""
+    totals = per_recording.groupby(["participant", "method"]).wall_ns.sum().unstack()
+    if totals.isna().any().any() or (totals <= 0).any().any():
+        raise ValueError("Incomplete or nonpositive paired timings")
+    n = len(totals)
+    rng = np.random.default_rng(seed)
+    draws = rng.integers(0, n, size=(bootstrap, n)) if n > 1 else None
+    rows = []
+    for reference in (CURVATURE, *ADAPTIVE_PIPELINES):
+        if reference not in totals:
+            continue
+        for method in totals.columns:
+            if method == reference:
+                continue
+            log_ratio = np.log((totals[method]/totals[reference]).to_numpy())
+            ci = (np.exp(np.quantile(log_ratio[draws].mean(axis=1), [.025,.975]))
+                  if draws is not None else [np.nan,np.nan])
+            rows.append(dict(reference=reference, competitor=method,
+                             participants=n, speedup_geomean=np.exp(log_ratio.mean()),
+                             ci_low=ci[0], ci_high=ci[1],
+                             reference_faster_participants=int((log_ratio>0).sum())))
+    return pd.DataFrame(rows)
+
+
+def scaling_pairwise(scaling):
+    wide = scaling.pivot(index="n_rows", columns="method", values="wall_ns")
+    rows = []
+    for reference in (CURVATURE, *ADAPTIVE_PIPELINES):
+        if reference not in wide:
+            continue
+        for method in wide.columns:
+            if method == reference:
+                continue
+            for n, ratio in (wide[method]/wide[reference]).items():
+                rows.append(dict(reference=reference, competitor=method,
+                                 n_rows=n, speedup=ratio))
+    return pd.DataFrame(rows)
+
+
 def summarize_scaling(trials):
     table = median_trials(trials, ["n_rows"])
     table["wall_ms"] = table.wall_ns/1e6
@@ -181,7 +222,9 @@ def plot_results(out, real, scaling):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    names = {m: m.removeprefix("mask_").replace("_", " ") for m in BATCH_PIPELINES}
+    names = {m: m.removeprefix("mask_").replace("_", " ") for m in AVAILABLE_PIPELINES}
+    names.update(mask_only="blink/range only", mask_curvature="curvature fixed",
+                 mask_curvature_quantile="curvature quantile", mask_curvature_mad="curvature MAD")
     if real is not None:
         order = real.sort_values("median_recording_wall_ms")
         fig, ax = plt.subplots(figsize=(8, 4.5), layout="constrained")
@@ -335,7 +378,7 @@ def append_tracking(path, table):
 
 def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
                   warmups=1, seed=42, sizes=SIZES, memory=True, include_pilot=False,
-                  synthetic_only=False, tracking_csv=None):
+                  synthetic_only=False, tracking_csv=None, original_only=False):
     started_utc = datetime.now(timezone.utc).isoformat()
     run_id = uuid.uuid4().hex
     data, out = Path(data_dir).resolve(), Path(out_dir).resolve()
@@ -348,7 +391,8 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
     reserved = {"runtime_trials.csv", "runtime_recordings.csv", "runtime_summary.csv",
                 "runtime_participant_speedups.csv", "scaling_trials.csv", "scaling_summary.csv",
                 "scaling_slopes.csv", "runtime_skipped.csv", "performance_run.csv",
-                "runtime_metadata.json", "runtime_report.md"}
+                "runtime_metadata.json", "runtime_report.md",
+                "runtime_curvature_pairwise.csv", "scaling_curvature_pairwise.csv"}
     if tracking_path.parent == out and tracking_path.name in reserved:
         raise ValueError("Tracking path conflicts with a per-run output")
     if tracking_path.suffix.lower() != ".csv":
@@ -358,7 +402,8 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
     if len(set(sizes)) != len(sizes):
         raise ValueError("Scaling sizes must be distinct")
     rng = np.random.default_rng(seed)
-    config = PupilConfig()
+    config = PupilConfig() if original_only else frozen_config()
+    methods = BATCH_PIPELINES if original_only else AVAILABLE_PIPELINES
     rows, scaling_rows, skipped = [], [], []
     if synthetic_only:
         paths = []
@@ -379,7 +424,7 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
             except MissingOculometryError as exc:
                 skipped.append(dict(recording=path.stem, reason=str(exc)))
                 continue
-            measurements = benchmark_frame(rec.samples, config, rng, repeats, warmups, memory)
+            measurements = benchmark_frame(rec.samples, config, rng, repeats, warmups, memory, methods=methods)
             rows.extend(dict(participant=rec.participant, recording=path.stem,
                              task=rec.task, **row) for row in measurements)
             count += 1
@@ -390,21 +435,23 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
         # A single generated trace gives exactly nested input prefixes across sizes.
         frame = synthetic_frame(max(sizes), seed)
         for n in sorted(sizes):
-            measurements = benchmark_frame(frame.iloc[:n].copy(), config, rng, repeats, warmups, memory)
+            measurements = benchmark_frame(frame.iloc[:n].copy(), config, rng, repeats, warmups, memory, methods=methods)
             scaling_rows.extend(dict(n_rows=n, **row) for row in measurements)
     real = per_recording = None
     if rows:
         trials = pd.DataFrame(rows)
         trials.to_csv(out/"runtime_trials.csv", index=False)
-        real, per_recording, speedups = summarize_real(trials, seed)
+        real, per_recording, speedups = summarize_real(trials, seed, methods=methods)
         real.to_csv(out/"runtime_summary.csv", index=False)
         per_recording.to_csv(out/"runtime_recordings.csv", index=False)
         speedups.to_csv(out/"runtime_participant_speedups.csv", index=False)
+        curvature_pairwise(per_recording, seed).to_csv(out/"runtime_curvature_pairwise.csv", index=False)
     trials = pd.DataFrame(scaling_rows)
     trials.to_csv(out/"scaling_trials.csv", index=False)
     scaling, slopes = summarize_scaling(trials)
     scaling.to_csv(out/"scaling_summary.csv", index=False)
     slopes.to_csv(out/"scaling_slopes.csv", index=False)
+    scaling_pairwise(scaling).to_csv(out/"scaling_curvature_pairwise.csv", index=False)
     pd.DataFrame(skipped, columns=["recording", "reason"]).to_csv(out/"runtime_skipped.csv", index=False)
     try:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"],
@@ -418,7 +465,7 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
                     threadpools=pools, git_commit=commit,
                     versions={p: version(p) for p in ("numpy", "pandas", "scipy", "pymovements",
                                                        "pyedflib", "threadpoolctl", "matplotlib")},
-                    config=asdict(config), methods=list(BATCH_PIPELINES),
+                    config=asdict(config), methods=list(methods),
                     seed=seed, repeats=repeats, warmups=warmups, max_recordings=max_recordings,
                     recordings=count, participants=int(real.participants.iloc[0]) if real is not None else 0,
                     missing_oculometry_skips=len(skipped), include_pilot=include_pilot,
@@ -429,7 +476,10 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
              f"Real recordings: {count}; participants: {metadata['participants']}.",
              "Single-process warm pipeline timings; all methods use identical inputs and output schemas.",
              "Loading, metrics, figures and memory tracing are outside the timed region.",
-             "Raw and blink/range-only are controls, not equivalent artifact detectors.", ""]
+             "Raw and blink/range-only are controls, not equivalent artifact detectors.",
+             f"Methods: {len(methods)}; MAD multiplier: {config.curvature_mad_multiplier:g}; "
+             f"quantile: {config.curvature_quantile:g}.",
+             "The main speedup column retains fixed curvature as reference; pairwise CSVs include all curvature variants.", ""]
     if real is not None:
         lines += ["| Method | Median ms | Eye samples/s | Curvature speedup (95% CI) | Retained % |",
                   "| --- | ---: | ---: | ---: | ---: |"]
@@ -465,6 +515,8 @@ def main():
     parser.add_argument("--no-memory", dest="memory", action="store_false")
     parser.add_argument("--include-pilot", action="store_true")
     parser.add_argument("--synthetic-only", action="store_true")
+    parser.add_argument("--original-only", action="store_true",
+                        help="Benchmark the original nine methods only")
     parser.add_argument("--tracking-csv", type=Path,
                         help="Persistent history; default OUT/performance_tracking.csv")
     args = parser.parse_args()

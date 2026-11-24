@@ -1,7 +1,9 @@
 # Computational efficiency protocol
 
-Benchmark the actual nine deployed masking pipelines through clean_pupil, on
-identical two-eye input frames and unchanged default parameters. Raw and
+Benchmark eleven methods through clean_pupil: the original nine pipelines and
+both adaptive curvature variants, using the frozen HABS calibration (MAD
+multiplier 8, quantile 0.977). Identical two-eye inputs and original comparator
+settings are used. --original-only reproduces the original nine-method panel. Raw and
 mask_only are cost controls, not artifact-equivalent competitors. This is
 implementation-level efficiency, not a comparison of optimized external
 packages or the full published reconstruction pipelines.
@@ -19,7 +21,8 @@ Each recording is loaded once outside measurement. Use the full input
 DataFrame, both eyes, one warmup per method and five repeated timed calls by
 default. Randomize method order for each round. Collect garbage before each
 timed call; time wall-clock and process CPU using nanosecond clocks.
-The timed region includes the shared mask, method-specific detector, output
+The timed region includes the shared mask, method-specific detector (including full recording-eye
+adaptive threshold estimation), output
 DataFrame allocation and binocular mean. It excludes BDF loading, garbage
 collection before measurement, metrics, plotting and allocation tracing.
 
@@ -37,7 +40,12 @@ seeded; no CI with one participant). Also report median and p95 recording
 runtime, CPU time, throughput (both-eye sample slots per second including
 missing observations), peak traced allocations, and retention on the same
 input. Bootstrap intervals are pointwise, not simultaneous, and conditional
-on the benchmark panel. Do not claim superiority to methods with intervals
+on the benchmark panel. The original fixed-curvature speedup columns are retained
+for tracking compatibility. runtime_curvature_pairwise.csv additionally reports
+paired geometric mean speedups and intervals for each curvature variant versus
+every other method. scaling_curvature_pairwise.csv reports analogous ratios at
+each synthetic size (no bootstrap interval for a single synthetic trace).
+Do not claim superiority to methods with intervals
 overlapping one or faster controls; this is not a matched-quality experiment.
 
 ## Signal-length scaling
@@ -72,6 +80,8 @@ recordings. Missing/inapplicable measurements stay blank.
 The history is replaced atomically after a successful run; earlier rows are
 preserved, duplicate run IDs and incompatible headers are rejected. Use only
 one writer per history file; simultaneous benchmark processes are not supported.
+The eleven-method panel and nine-method panel are different benchmark
+conditions; do not combine timings from separate runs as if paired.
 Compare like-for-like panels, hardware, configuration and software; do not
 interpret differences between unmatched datasets or machines as regressions.
 Per-run details are overwritten if the same output directory is reused.
@@ -83,6 +93,7 @@ Per-run details are overwritten if the same output directory is reused.
 - runtime_recordings.csv: per-recording medians.
 - runtime_summary.csv: participant-paired speedup and efficiency metrics.
 - runtime_participant_speedups.csv: paired ratios for each participant.
+- runtime_curvature_pairwise.csv, scaling_curvature_pairwise.csv: all three curvature references.
 - scaling_trials.csv, scaling_summary.csv, scaling_slopes.csv.
 - runtime_skipped.csv and runtime_metadata.json (versions, hardware, seed,
   thread pools, configuration and Git revision when available).

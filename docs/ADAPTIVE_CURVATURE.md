@@ -23,9 +23,10 @@ A minimum of 40 finite scores is required. If there are too few scores,
 the MAD is numerically degenerate (<=1e-12 mm), or the estimated threshold
 is nonfinite or numerically zero, use the original fixed cutoff and report
 the fallback status. This is a safeguard, not a physiological noise floor.
-The configurable default lambda=6 is exploratory, not a calibrated result.
-After calibration, explicitly set PupilConfig(curvature_mad_multiplier=value)
-to the selected multiplier. The runner never overwrites production settings.
+The configurable default lambda=6 remains exploratory for generic calls.
+The completed HABS development experiment selected lambda=8; frozen_config()
+in frozen_curvature.py uses that value for the efficiency and external
+validation workflows. The calibration runner never overwrites production settings.
 
 ## Experiment
 
@@ -91,5 +92,8 @@ The synthetic probe selection and prior cohort exposure limit interpretation.
 
 The separate experiment isolates threshold adaptation; the three-point
 operator is unchanged. Five-point/adaptive joint performance is not
-established by this experiment. Existing efficiency benchmarks still use
-the frozen nine-method comparison panel.
+established by this experiment. The updated efficiency benchmark includes
+both adaptive variants at frozen HABS operating points, with --original-only
+for the historical nine-method panel. A frozen external-cohort protocol is
+specified in [EXTERNAL_VALIDATION.md](EXTERNAL_VALIDATION.md). Independent
+cohort data and external results are not supplied by this implementation.

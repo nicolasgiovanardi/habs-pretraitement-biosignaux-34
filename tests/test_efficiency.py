@@ -6,10 +6,11 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 
-from starting_notebooks.pupillometry.config import BATCH_PIPELINES, PupilConfig
+from starting_notebooks.pupillometry.config import AVAILABLE_PIPELINES, BATCH_PIPELINES, PupilConfig
+from starting_notebooks.pupillometry.frozen_curvature import frozen_config
 from starting_notebooks.pupillometry.efficiency import (
     benchmark_frame, recording_order, summarize_real, summarize_scaling, synthetic_frame,
-    tracking_rows, append_tracking, panel_fingerprint,
+    tracking_rows, append_tracking, panel_fingerprint, curvature_pairwise, scaling_pairwise,
 )
 
 
@@ -102,6 +103,30 @@ class EfficiencyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 append_tracking(path, second.drop(columns=["seed"]))
             self.assertEqual(len(pd.read_csv(path)), len(history))
+
+    def test_adaptive_pairwise_reference_and_smoke(self):
+        config = frozen_config()
+        self.assertEqual(config.curvature_mad_multiplier, 8.)
+        rows = benchmark_frame(synthetic_frame(1000), config, np.random.default_rng(42),
+                               repeats=1, memory=False, methods=AVAILABLE_PIPELINES)
+        self.assertEqual({r["method"] for r in rows}, set(AVAILABLE_PIPELINES))
+        self.assertTrue(all(r["wall_ns"] > 0 for r in rows))
+        artificial = pd.DataFrame([
+            dict(participant=p, recording=p, method=m,
+                 wall_ns=100 if m=="mask_curvature_mad" else 200, cpu_ns=100,
+                 eye_samples=200, observed_samples=200, retained_samples=200,
+                 peak_traced_bytes=100)
+            for p in ("P1","P2") for m in AVAILABLE_PIPELINES])
+        _, medians, _ = summarize_real(artificial, bootstrap=20, methods=AVAILABLE_PIPELINES)
+        pairs = curvature_pairwise(medians, bootstrap=20)
+        self.assertEqual(len(pairs), 3*(len(AVAILABLE_PIPELINES)-1))
+        mad = pairs[pairs.reference.eq("mask_curvature_mad")]
+        np.testing.assert_allclose(mad.speedup_geomean, 2.)
+        scaling = pd.DataFrame(dict(n_rows=[100]*len(AVAILABLE_PIPELINES),
+                                    method=AVAILABLE_PIPELINES,
+                                    wall_ns=[100 if m=="mask_curvature_mad" else 200
+                                             for m in AVAILABLE_PIPELINES]))
+        self.assertEqual(len(scaling_pairwise(scaling)), len(pairs))
 
     def test_production_methods_smoke(self):
         rows = benchmark_frame(synthetic_frame(1000), PupilConfig(),

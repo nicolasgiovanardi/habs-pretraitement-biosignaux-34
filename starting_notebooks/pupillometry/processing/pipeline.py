@@ -3,14 +3,13 @@
 import numpy as np
 from ..config import BATCH_PIPELINES, EYES, PupilConfig
 from .masking import artefact_mask
-from .binocular import differential_innovation_masks
 from .competitors import (loess_mask, kret_rejection_mask,
                           binocular_disagreement_masks)
 from .robust import curvature_error, dilation_speed_outliers, moving_average_error
 
 
 def clean_eye(t, x, pipeline, config):
-    if pipeline in ("mask_binocular_innovation", "mask_binocular_disagreement"):
+    if pipeline == "mask_binocular_disagreement":
         raise ValueError("Binocular mask requires both eyes; use clean_pupil")
     if pipeline not in BATCH_PIPELINES:
         raise ValueError(f"Unknown pipeline: {pipeline}")
@@ -51,12 +50,10 @@ def clean_pupil(frame, pipeline, config=PupilConfig()):
     result = frame.copy()
     t = frame.time_s.to_numpy(dtype=float)
     original = [frame[f"pupildiameter_{eye}"].to_numpy(dtype=float) for eye in EYES]
-    binocular = pipeline in ("mask_binocular_innovation", "mask_binocular_disagreement")
+    binocular = pipeline == "mask_binocular_disagreement"
     if binocular:
         base_masks = [clean_eye(t, x, "mask_only", config)[1] for x in original]
-        detector = (differential_innovation_masks if pipeline == "mask_binocular_innovation"
-                    else binocular_disagreement_masks)
-        extra_masks = detector(t, *original, *base_masks, config)
+        extra_masks = binocular_disagreement_masks(t, *original, *base_masks, config)
     for i, eye in enumerate(EYES):
         if binocular:
             invalid = base_masks[i] | extra_masks[i]

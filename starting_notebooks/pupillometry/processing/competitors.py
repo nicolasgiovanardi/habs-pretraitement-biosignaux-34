@@ -177,8 +177,8 @@ def kret_rejection_mask(t, x, baseline_invalid, config):
 
 
 def binocular_disagreement_masks(t, left, right, invalid_left, invalid_right, config):
-    """Direct local-median disparity baseline with the *same* eye-selection
-    heuristic as the innovation method. No second derivative in the score.
+    """Direct local-median disparity baseline with eye attribution based on the larger
+    absolute local residual.
     """
     n = len(t)
     false = np.zeros(n, dtype=bool)

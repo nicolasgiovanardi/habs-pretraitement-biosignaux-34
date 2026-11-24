@@ -2,7 +2,7 @@
 
 No video alignment or emotion labels are used. Smooth synthetic pulses are
 controlled perturbations, not measured physiological responses. Synthetic-gap
-RMSE/MAE evaluate a fixed linear interpolator, not the ten masking methods.
+RMSE/MAE evaluate a fixed linear interpolator, not the nine masking methods.
 """
 from pathlib import Path
 
@@ -111,7 +111,7 @@ def synthetic_pulse_rows(rec, retained, config, amplitude_mm=0.25,
                          half_width_s=1., max_sites=8, methods=BATCH_PIPELINES):
     """Inject nonoverlapping 2-second shared binocular smooth pulses.
 
-    One additional pass over all ten masks per recording. Newly lost
+    One additional pass over all nine masks per recording. Newly lost
     observations are measured against each method's original mask.
     """
     frame = rec.samples
@@ -256,7 +256,7 @@ def summarize_preservation(out_dir):
         "Artifact reduction: residual extreme-speed episodes/min and raw jump coverage.",
         "Signal preservation: incremental rejection of synthetic smooth binocular",
         "pulses, plus conditional RMSE/MAE of a common linear interpolation",
-        "on held-out baseline-valid gaps. The ten detectors do not interpolate.",
+        "on held-out baseline-valid gaps. The nine detectors do not interpolate.",
         "Data availability: originally observed retention, output finite coverage,",
         "and non-overlapping two-second windows with >=80% finite samples.", "",
         "No video or emotion timestamps are used; the released pupil stream",

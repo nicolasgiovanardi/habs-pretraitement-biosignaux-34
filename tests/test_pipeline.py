@@ -22,8 +22,8 @@ class ResearchPipelineTests(unittest.TestCase):
         x = 4. + 2*t
         np.testing.assert_allclose(curvature_error(t, x)[1:-1], 0, atol=1e-14)
 
-    def test_ten_declared_methods(self):
-        self.assertEqual(len(BATCH_PIPELINES), 10)
+    def test_nine_declared_methods(self):
+        self.assertEqual(len(BATCH_PIPELINES), 9)
 
     @patch("starting_notebooks.pupillometry.processing.pipeline.artefact_mask")
     def test_raw_is_unchanged_and_curvature_rejects_spike(self, artefact_mask):
@@ -102,11 +102,7 @@ class ResearchPipelineTests(unittest.TestCase):
                         "covered_jump_episodes": 0 if method == "raw" else 5,
                     })
             pd.DataFrame(rows).to_csv(root / "quality.csv", index=False)
-            pd.DataFrame(columns=["scenario", "method", "injection_sites",
-                                  "newly_left_rejected", "newly_right_rejected",
-                                  "newly_both_rejected", "newly_either_rejected"]
-                        ).to_csv(root / "synthetic_probes.csv", index=False)
-            result = summarize(root / "quality.csv", root / "synthetic_probes.csv", root)
+            result = summarize(root / "quality.csv", root)
             self.assertEqual(len(result), len(BATCH_PIPELINES))
             self.assertTrue((root / "analysis.md").is_file())
             self.assertTrue((root / "participant_summary.csv").is_file())

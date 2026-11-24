@@ -47,7 +47,7 @@ class ThreePillarTests(unittest.TestCase):
     def test_gaps_have_shared_panel_and_linear_zero_error(self):
         rec, retained = fake_recording()
         result = pd.DataFrame(synthetic_gap_rows(rec, retained))
-        self.assertEqual(result.method.nunique(), 10)
+        self.assertEqual(result.method.nunique(), 9)
         self.assertEqual(set(result.gap_duration_s), {0.1, 0.2})
         self.assertTrue((result.eligible_gaps > 0).all())
         self.assertTrue((result.reconstructed_gaps == result.eligible_gaps).all())
@@ -74,7 +74,7 @@ class ThreePillarTests(unittest.TestCase):
         cleaner.side_effect = fake_clean
         rec, retained = fake_recording()
         result = pd.DataFrame(synthetic_pulse_rows(rec, retained, config=None))
-        self.assertEqual(result.method.nunique(), 10)
+        self.assertEqual(result.method.nunique(), 9)
         self.assertTrue((result.injected_pulses > 0).all())
         self.assertTrue((result[result.method.eq("raw")].new_pulse_rejection_pct == 0).all())
         self.assertTrue((result[result.method.eq("raw")].amplitude_mae_mm < 1e-6).all())

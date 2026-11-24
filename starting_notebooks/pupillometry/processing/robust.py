@@ -32,7 +32,7 @@ def dilation_speed_outliers(t, pupil, invalid, multiplier):
 def signed_innovation(t, observed):
     """Signed time-weighted leave-one-out residual, NaN at endpoints.
 
-    This primitive is shared by curvature and both binocular competitors.
+    This primitive is shared by curvature and binocular disagreement.
     The same interpolation is used for irregularly spaced observations.
     """
     weight = (t[1:-1] - t[:-2]) / (t[2:] - t[:-2])

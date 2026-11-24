@@ -1,6 +1,5 @@
 # Validation protocol and interpretation
 
-For the optional binocular differential method, see [METHOD.md](METHOD.md).
 For three additional comparator masks, see [METHOD.md](METHOD.md).
 The `competitor_quality.csv` file compares all methods at their declared
 fixed thresholds; it is **not a matched-retention comparison**.

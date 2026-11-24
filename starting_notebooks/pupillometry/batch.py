@@ -1,4 +1,4 @@
-"""Run all ten masking methods and summarize fixed-threshold results."""
+"""Run all nine masking methods and summarize fixed-threshold results."""
 import argparse
 from dataclasses import asdict
 import json
@@ -15,18 +15,17 @@ from .evaluation.artefact_reduction import quality_summary
 from .evaluation.pillars import (synthetic_gap_rows, synthetic_pulse_rows,
                                  summarize_preservation)
 from .processing.pipeline import clean_pupil
-from .validation.binocular_probe import probe_recording
 
 
 def batch_recording(path, config, continue_on_error):
-    inventories, quality, probes, skipped, gaps, pulses = [], [], [], [], [], []
+    inventories, quality, skipped, gaps, pulses = [], [], [], [], []
     try:
         recording = load_pupil_recording(path)
     except MissingOculometryError as exc:
         if not continue_on_error:
             raise
         skipped.append({"recording": path.stem, "reason": str(exc)})
-        return [], [], [], skipped, [], []
+        return [], [], skipped, [], []
     retained = {}
     for method in BATCH_PIPELINES:
         cleaned = clean_pupil(recording.samples, method, config)
@@ -38,7 +37,6 @@ def batch_recording(path, config, continue_on_error):
         }
     gaps.extend(synthetic_gap_rows(recording, retained))
     pulses.extend(synthetic_pulse_rows(recording, retained, config))
-    probes.extend(probe_recording(recording, config))
     inventories.append({
         "recording": path.stem,
         "participant": recording.participant,
@@ -49,7 +47,7 @@ def batch_recording(path, config, continue_on_error):
         "rate_discrepancy_percent": recording.info["rate_discrepancy_percent"],
         "timebase_grid_drift_s": recording.info["timebase_grid_drift_s"],
     })
-    return inventories, quality, probes, skipped, gaps, pulses
+    return inventories, quality, skipped, gaps, pulses
 
 
 def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
@@ -70,7 +68,7 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
     with parallel_config(backend="loky", inner_max_num_threads=1):
         results = Parallel(n_jobs=n_jobs)(
             delayed(batch_recording)(path, config, continue_on_error) for path in paths)
-    inventories, quality, probes, skipped, gaps, pulses = (
+    inventories, quality, skipped, gaps, pulses = (
         [row for block in group for row in block] for group in zip(*results))
     if not inventories:
         raise RuntimeError("No recordings with oculometry were processed")
@@ -79,11 +77,6 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
     pd.DataFrame(quality).to_csv(out_dir / "quality.csv", index=False)
     pd.DataFrame(gaps).to_csv(out_dir / "synthetic_gaps.csv", index=False)
     pd.DataFrame(pulses).to_csv(out_dir / "synthetic_pulses.csv", index=False)
-    pd.DataFrame(probes, columns=[
-        "participant", "recording", "scenario", "method", "injection_sites",
-        "newly_left_rejected", "newly_right_rejected",
-        "newly_both_rejected", "newly_either_rejected",
-    ]).to_csv(out_dir / "synthetic_probes.csv", index=False)
     pd.DataFrame(skipped, columns=["recording", "reason"]).to_csv(
         out_dir / "skipped.csv", index=False)
     metadata = {
@@ -93,14 +86,13 @@ def run_batch(data_dir, out_dir, *, participants=None, max_recordings=None,
         "skipped": len(skipped),
         "timebase": "uniform export estimate; not hardware sample times",
         "jump_proxy": "raw speed episodes; not artifact labels",
-        "probes": "synthetic interventions; not real artifact ground truth",
         "availability": "2-second complete windows with at least 80% finite samples",
         "gap_test": "100/200 ms held-out common-acceptance spans; common linear interpolation",
         "pulse_test": "shared binocular 0.25-mm smooth 2-second pulses; incremental rejection",
         "video_alignment": "unverified: no video timestamps or emotion labels used",
     }
     (out_dir / "run_metadata.json").write_text(json.dumps(metadata, indent=2))
-    summarize(out_dir / "quality.csv", out_dir / "synthetic_probes.csv", out_dir)
+    summarize(out_dir / "quality.csv", out_dir)
     summarize_preservation(out_dir)
     return metadata
 

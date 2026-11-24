@@ -13,10 +13,7 @@ from .evaluation.paired import paired_report
 from .evaluation.study_plots import plot_study
 from .evaluation.perturbations import artifact_probes
 from .processing.pipeline import clean_pupil
-from .validation.bdi_budgets import matched_peaks, report_budgets
 from .validation.run import PILOT
-from .validation.robustness import robustness_grid
-from .validation.sensitivity import sensitivity_rows, clock_sensitivity
 
 
 def study_recording(path, config):
@@ -26,8 +23,7 @@ def study_recording(path, config):
         output = clean_pupil(rec.samples, method, config)
         retained[method] = {eye: np.isfinite(output[f"pupildiameter_{eye}"].to_numpy())
                             for eye in EYES}
-    return (artifact_probes(rec, retained, config), matched_peaks(rec, retained, config),
-            sensitivity_rows(rec, retained, config), clock_sensitivity(rec, retained, config))
+    return artifact_probes(rec, retained, config)
 
 
 def run_study(data_dir, out_dir, *, participants=None, n_jobs=3, held_out=False):
@@ -42,10 +38,7 @@ def run_study(data_dir, out_dir, *, participants=None, n_jobs=3, held_out=False)
     paths = [p for p in discover_recordings(Path(data_dir), "CURATED") if p.stem in inventory]
     with parallel_config(backend="loky", inner_max_num_threads=1):
         output = Parallel(n_jobs=n_jobs)(delayed(study_recording)(p, config) for p in paths)
-    probes, budgets, sensitivity, timing = (pd.DataFrame(row for block in group for row in block)
-                                   for group in zip(*output))
-    timing.to_csv(out / "bdi_timebase_sensitivity.csv", index=False)
-    report_budgets(budgets, out)
+    probes = pd.DataFrame(row for group in output for row in group)
     plot_study(out)
     probes.to_csv(out / "paired_injections.csv", index=False)
     group = ["participant", "method", "scenario", "sign", "injected_eye"]
@@ -57,16 +50,6 @@ def run_study(data_dir, out_dir, *, participants=None, n_jobs=3, held_out=False)
     ):
         counts[name] = 100 * counts[numerator] / counts[denominator].replace(0, np.nan)
     counts.to_csv(out / "injection_participants.csv")
-    sensitivity.to_csv(out / "sensitivity.csv", index=False)
-    group = sensitivity.groupby(["participant", "variant"]).sum(numeric_only=True)
-    for name, numerator, denominator, scale in (
-        ("retention_pct", "retained_samples", "observed_samples", 100),
-        ("residual_jumps_min", "residual_discontinuities", "evaluated_pair_duration_s", 60),
-        ("pulse_loss_pct", "newly_rejected_pulse_samples", "baseline_valid_pulse_samples", 100),
-    ):
-        group[name] = scale * group[numerator] / group[denominator].replace(0, np.nan)
-    group[["retention_pct", "residual_jumps_min", "pulse_loss_pct"]].to_csv(out / "sensitivity_participants.csv")
-    robustness_grid(config).to_csv(out / "simulated_robustness.csv", index=False)
 
 
 if __name__ == "__main__":

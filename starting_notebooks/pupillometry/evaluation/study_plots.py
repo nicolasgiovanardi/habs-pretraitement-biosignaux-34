@@ -16,14 +16,3 @@ def plot_study(folder):
     ax.legend(loc="center left", bbox_to_anchor=(1, .5))
     fig.savefig(folder / "pareto.png", dpi=160)
     plt.close(fig)
-
-    budgets = pd.read_csv(folder / "bdi_budget_summary.csv")
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True, layout="constrained")
-    for ax, (scope, frame) in zip(axes, budgets.groupby("scope", sort=True), strict=True):
-        for method, series in frame.groupby("method"):
-            ax.plot(series.target, series.participant_mean_coverage_pct, marker="o", label=method)
-        ax.set(title=scope.replace("_", " "), xlabel="Observed retention (%)", xticks=[97, 98, 99])
-    axes[0].set_ylabel("Suspected jump episodes covered (%)")
-    axes[1].legend()
-    fig.savefig(folder / "bdi_matched_retention.png", dpi=160)
-    plt.close(fig)

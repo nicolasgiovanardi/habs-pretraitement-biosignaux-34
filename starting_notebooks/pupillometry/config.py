@@ -1,11 +1,11 @@
-"""Settings for ten pupil-masking methods."""
+"""Settings for nine pupil-masking methods."""
 
 from dataclasses import dataclass
 
 
 PIPELINES = ("raw", "mask_only")
 BATCH_PIPELINES = (*PIPELINES, "mask_speed_mad", "mask_size_zscore", "mask_curvature",
-                   "mask_binocular_innovation", "mask_binocular_disagreement",
+                   "mask_binocular_disagreement",
                    "mask_loess", "mask_kret_filter", "mask_moving_average")
 EYES = ("left", "right")
 
@@ -23,15 +23,9 @@ class PupilConfig:
     speed_mad_multiplier: float = 6.0  # Exploratory diagnostic, not a rejection rule.
     rejection_speed_mads: float = 16.0
     curvature_cutoff_mm: float = 0.293
-    # Binocular differential innovation: exploratory unsupervised within-recording scale.
-    binocular_sigma_multiplier: float = 6.0
     binocular_sigma_floor_mm: float = 0.01
     binocular_min_dominance_mm: float = 0.03
-    binocular_peak_ratio: float = 1.25
     binocular_min_calibration_triples: int = 40
-    binocular_local_peak: bool = True
-    binocular_dominance: bool = True
-    binocular_adaptive_scale: bool = True
     disagreement_window_s: float = 1.0
     disagreement_sigma_multiplier: float = 6.0
     loess_span_s: float = 0.5
@@ -53,14 +47,10 @@ class PupilConfig:
             raise ValueError("Rejection MAD multiplier must be finite and positive")
         if not isfinite(self.curvature_cutoff_mm) or self.curvature_cutoff_mm <= 0:
             raise ValueError("Curvature cutoff must be finite and positive")
-        if not isfinite(self.binocular_sigma_multiplier) or self.binocular_sigma_multiplier <= 0:
-            raise ValueError("Binocular sigma multiplier must be finite and positive")
         if not isfinite(self.binocular_sigma_floor_mm) or self.binocular_sigma_floor_mm <= 0:
             raise ValueError("Binocular sigma floor must be finite and positive")
         if not isfinite(self.binocular_min_dominance_mm) or self.binocular_min_dominance_mm < 0:
             raise ValueError("Binocular dominance margin must be finite and nonnegative")
-        if not isfinite(self.binocular_peak_ratio) or self.binocular_peak_ratio <= 1:
-            raise ValueError("Binocular local-peak ratio must exceed one")
         if (not isinstance(self.binocular_min_calibration_triples, int)
                 or self.binocular_min_calibration_triples < 3):
             raise ValueError("Binocular minimum calibration triples must be >= 3")

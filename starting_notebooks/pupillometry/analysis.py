@@ -1,4 +1,4 @@
-"""Primary preprocessing-quality comparison across all ten fixed-threshold methods.
+"""Primary preprocessing-quality comparison across all nine fixed-threshold methods.
 
 Not a matched-retention experiment or a ground-truth artifact benchmark.
 """
@@ -10,7 +10,7 @@ import pandas as pd
 from .config import BATCH_PIPELINES
 
 
-def summarize(quality_path, probes_path, out_dir):
+def summarize(quality_path, out_dir):
     """Summarize paired recording-eyes, then aggregate equally by participant."""
     out_dir = Path(out_dir)
     q = pd.read_csv(quality_path)
@@ -20,7 +20,7 @@ def summarize(quality_path, probes_path, out_dir):
         raise ValueError("Quality table must have distinct recording-eye-method rows")
     groups = q.groupby(key, dropna=False)
     if any(set(g.method) != expected for _, g in groups):
-        raise ValueError("Each recording-eye must contain all ten methods")
+        raise ValueError("Each recording-eye must contain all nine methods")
     if (groups.observed_samples.nunique() > 1).any():
         raise ValueError("Observed sample counts must be common across methods")
     if (groups.raw_jump_episodes.nunique() > 1).any():
@@ -113,30 +113,11 @@ def summarize(quality_path, probes_path, out_dir):
     comparison = pd.DataFrame(rows)
     comparison.to_csv(out_dir / "comparison.csv", index=False)
 
-    probes = pd.read_csv(probes_path)
-    if not probes.empty:
-        summary = probes.groupby(["scenario", "method"], as_index=False)[[
-            "injection_sites", "newly_left_rejected", "newly_right_rejected",
-            "newly_both_rejected", "newly_either_rejected",
-        ]].sum()
-        for column in ("newly_left_rejected", "newly_right_rejected",
-                       "newly_both_rejected", "newly_either_rejected"):
-            summary[column.replace("newly_", "") + "_pct"] = np.where(
-                summary.injection_sites > 0,
-                100 * summary[column] / summary.injection_sites, np.nan
-            )
-    else:
-        summary = pd.DataFrame(columns=[
-            "scenario", "method", "injection_sites", "left_rejected_pct",
-            "right_rejected_pct", "both_rejected_pct", "either_rejected_pct"
-        ])
-    summary.to_csv(out_dir / "probe_summary.csv", index=False)
-
     def fmt(x):
         return f"{x:.2f}" if pd.notna(x) else "N/A"
 
     lines = [
-        "# Ten-method descriptive comparison", "",
+        "# Nine-method descriptive comparison", "",
         f"Participants: {q.participant.nunique()}; recording-eyes: {q[key].drop_duplicates().shape[0]}.",
         "All methods were evaluated on the same recordings at their declared fixed thresholds.",
         "", "| Method | Retained % | Final finite % | Usable 2-s windows % | Raw jump coverage % | Residual jumps/min | Median speed (mm/s) | P95 speed (mm/s) |",
@@ -159,8 +140,7 @@ def summarize(quality_path, probes_path, out_dir):
         "equal data loss. The jump episodes are defined from raw speed, not",
         "independently adjudicated artifacts. Pooled and participant-level values",
         "are both in `comparison.csv`; missing jump episodes are excluded from",
-        "the participant-level coverage mean. Synthetic controls evaluate only",
-        "curvature and the two binocular rules, and are not natural artifact truth.",
+        "the participant-level coverage mean.",
         "All columns are participant means: residual jumps/min uses valid-pair",
         "exposure within each participant, and speed summaries first average",
         "recording-eye medians/95th percentiles within each participant.",

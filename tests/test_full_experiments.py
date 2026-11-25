@@ -17,6 +17,7 @@ TARGETS = {
     "curvature": "curvature_experiments.run_curvature_experiments",
     "adaptive": "adaptive_experiments.run",
     "joint": "joint_curvature.run",
+    "robustness": "joint_robustness.run",
     "efficiency": "efficiency.run_benchmark",
     "external": "external_validation.run",
     "uncertainty": "uncertainty.run",
@@ -48,6 +49,8 @@ class FullSuiteTests(unittest.TestCase):
         kwargs = self.mocks["efficiency"].call_args.kwargs
         self.assertEqual(kwargs["max_recordings"],0)
         self.assertEqual(kwargs["five_point_mad_multiplier"],12.)
+        self.mocks["robustness"].assert_called_once_with(self.data,self.out/"joint_robustness",
+            joint_dir=self.out/"joint_curvature",n_jobs=2,seed=42,repeats=4000)
         self.assertTrue(kwargs["include_five_point"])
         self.assertEqual(result["stages"]["external_validation"]["status"],"skipped")
         self.assertEqual(self.mocks["uncertainty"].call_args.kwargs["adaptive_dir"],
@@ -80,6 +83,7 @@ class FullSuiteTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"Full suite incomplete"):
             run(self.data,self.out)
         self.mocks["summary"].assert_not_called()
+        self.mocks["robustness"].assert_not_called()
         self.mocks["efficiency"].assert_called_once()
         self.assertIsNone(self.mocks["efficiency"].call_args.kwargs["five_point_mad_multiplier"])
         self.assertNotIn("adaptive_dir",self.mocks["uncertainty"].call_args.kwargs)

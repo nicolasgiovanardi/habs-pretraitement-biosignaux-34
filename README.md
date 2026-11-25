@@ -193,6 +193,22 @@ five-point cutoff is a same-numerical-threshold diagnostic, not a calibrated
 five-point detector. After calibration, the efficiency CLI accepts
 `--five-point-mad-multiplier SELECTED_VALUE` for the 14-method panel.
 
+## Three/five-point robustness
+
+The full suite automatically evaluates the original amplitude-duration
+grid, Gaussian noise, random missingness, contiguous gaps and resampling
+for both stencils with their fixed and adaptive threshold policies.
+Standalone:
+
+```bash
+python -m starting_notebooks.pupillometry.joint_robustness /data out/joint_robustness \
+    --joint-dir out/joint --n-jobs 3
+```
+
+This reads the joint calibration and exact held-out recording inventory.
+See [JOINT_ROBUSTNESS.md](docs/JOINT_ROBUSTNESS.md) for definitions and
+limitations.
+
 ## Statistical uncertainty (postprocessing)
 
 Run the participant-level bootstrap, BCa intervals, simultaneous confidence

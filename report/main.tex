@@ -21,13 +21,14 @@
 \makeatletter
 \apptocmd{\@maketitle}{%
   \noindent\begin{minipage}{\textwidth}
-  \centering\includegraphics[width=.94\textwidth]{approach_overview.png}
-  \captionof{figure}{\method{} overview. Starting with the raw pupil signal, we first mask invalid and blink-related samples, then reject local distortions using adaptive five-point curvature. Finally, we keep the retained measurements unchanged. The bottom panel illustrates the intuition (schematic).}\label{fig:pipeline}
+  \centering\includegraphics[width=.80\textwidth]{approach_overview.png}
+  \captionof{figure}{\method{} overview. Starting from the raw pupil signal, we mask invalid and blink-related samples, reject local distortions with adaptive five-point curvature, and retain the original accepted values. The bottom panel illustrates the intuition (schematic).}\label{fig:pipeline}
   \end{minipage}\par\vspace{.4em}%
 }{}{\PackageError{overview}{Could not insert approach overview}{Check the title definition in the active style.}}
 \makeatother
 \begin{document}
 \raggedbottom
+\setlength{\parskip}{1pt plus .5pt}
 \maketitle
 
 \begin{abstract}
@@ -84,6 +85,9 @@ The experiments grew, but \method{} is small. AI helped draft code, tests, plots
 \textbf{Decision:} separate the experimental suite from one self-contained reproduction notebook. \method{} is specified by a small configuration dictionary and two rejection stages. The experiments document how we reached it.
 \clearpage
 \flushbottom
+\begingroup
+\setlength{\abovedisplayskip}{7pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{7pt plus 2pt minus 2pt}
 \section{CLEAR: Two-stage preprocessing}
 \subsection{Input and problem formulation}
 Let $\{(t_i,x_i)\}_{i=1}^n$ denote the samples of one eye, with $t_1<\cdots<t_n$ in seconds and $x_i$ in millimeters. Nonfinite values indicate missing measurements. For reasoning about finite samples we write $x_i=s(t_i)+a_i+\varepsilon_i$, where $s$ is the underlying smooth component, $a_i$ is an artifact and $\varepsilon_i$ is measurement noise. This decomposition is an analytical model, not an observed labeling of the HABS data.
@@ -146,6 +150,8 @@ where $\MAD(V)=\med_{v\in V}|v-\med(V)|$ is unscaled. \method{} uses $k=5$ and q
 
 All threshold estimation is unsupervised on the recording-eye; there is no model training. The quantile controls the fraction rejected among eligible scores up to ties, not the false-positive rate. The exact overall rejection rate also depends on the Stage 1 mask, unavailable neighborhoods and fallback events.
 \clearpage
+\endgroup
+\setlength{\parskip}{2.5pt plus .5pt}
 \section{Why the local residual works}
 \subsection{Separate the observation from its reference}
 For uniform spacing $h$, define the signed linear operator

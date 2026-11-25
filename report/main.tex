@@ -1,0 +1,380 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+% Official CVPR author kit: https://github.com/cvpr-org/author-kit/tree/12909ae
+% The local fallback uses the same page/column dimensions for offline builds.
+\IfFileExists{cvpr.sty}{\usepackage[pagenumbers]{cvpr}}{\usepackage{cvpr_compat}}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,xcolor,mathtools,microtype,float,url}
+\usepackage[breaklinks,colorlinks,allcolors=blue!55!black]{hyperref}
+\graphicspath{{figures/}}
+\newcommand{\MAD}{\operatorname{MAD}}
+\newcommand{\med}{\operatorname{median}}
+\newcommand{\pp}{\,\mathrm{pp}}
+\newcommand{\method}{\textsc{Q5}}
+\newcommand{\fig}[1]{\includegraphics[width=\linewidth]{#1}}
+\setlength{\parskip}{2.5pt plus 0.5pt}
+\newtheorem{proposition}{Proposition}
+\newtheorem{theorem}{Theorem}
+\title{Simple, Training-Free Pupillometry Preprocessing\\with Adaptive Local Curvature}
+\author{HABS Hackathon -- Team 34\\\small Research report, November 2026}
+\date{}
+% Full-width approach teaser directly beneath the title.
+\usepackage{etoolbox}
+\makeatletter
+\apptocmd{\@maketitle}{%
+  \noindent\begin{minipage}{\textwidth}
+  \centering\includegraphics[width=.94\textwidth]{approach_overview.png}
+  \captionof{figure}{Starting with the raw pupil signal, we first mask invalid and blink-related samples, then reject local distortions using adaptive five-point curvature. Finally, we keep the retained measurements unchanged. The bottom panel illustrates the intuition (schematic).}\label{fig:pipeline}
+  \end{minipage}\par\vspace{.4em}%
+}{}{\PackageError{overview}{Could not insert approach overview}{Check the title definition in the active style.}}
+\makeatother
+\begin{document}
+\raggedbottom
+\maketitle
+
+\begin{abstract}
+Pupil diameter provides valuable information about physiological and cognitive processes, but its measurement is often affected by blinks, tracking failures, and abrupt artifacts~\cite{mathotphys2018,mathot2018,hershman2018}. We propose a simple two-stage method for cleaning pupil diameter signals without altering or reconstructing the original measurements. The method first removes invalid and blink-related samples, then detects local distortions by comparing each remaining observation with a linear prediction from its neighbors. Experiments on the HABS dataset show that the proposed five-point method improves artifact detection while preserving more than 97\% of the observed samples. Mathematical analysis and controlled experiments further characterize the effectiveness and limitations of the approach. The resulting method is computationally efficient and requires neither training nor signal interpolation, providing a lightweight approach to pupil signal preprocessing.
+\end{abstract}
+\section{Introduction}
+\subsection{Start with the pupil, not the algorithm}
+The pupil is a physical aperture whose diameter responds to illumination, near fixation and arousal over finite time intervals~\cite{mathotphys2018}. The eye tracker estimates this diameter: eyelid occlusion and tracking loss can distort it~\cite{hershman2018,mathot2018}, as can changes in gaze~\cite{hayes2016}.
+
+\textbf{Our intuition.} Over a short interval, physiological variation is often approximately linear. An observation far from its neighboring trend is suspicious. This is a modeling assumption, not a law: fast physiological responses can be curved, and artifacts can be smooth. Rather than smoothing the trace, we use its neighbors to check each observation and keep the original value if accepted (Fig.~\ref{fig:pipeline}).
+\subsection{Research question and contributions}
+Can local, training-free rejection reduce artifacts while preserving useful pupil data? We evaluate artifact reduction, preservation and availability; compare neighborhood sizes at matched retention; and derive why a wider stencil can help. We also study blink detection, adaptive thresholds, robustness and runtime.
+\subsection{Why we chose oculometry}
+HABS includes EEG, ECG, respiration, skin conductance and eye-tracking measurements (see the supplied \href{https://github.com/XuananLe/habs-pretraitement-biosignaux-34/blob/main/sample/CURATED/P001/P001_day-1_task-artefact_multimodal.record_map}{record map}). We chose pupil diameter and eye geometry because, compared with the more established EEG and ECG workflows familiar to us, we saw more room to explore less standardized preprocessing choices.
+
+Existing pupillometry guidelines~\cite{kret2019,mathot2018} gave us a starting point. Our goal was to contribute a simple rejection method rather than reproduce an established pipeline. The local predictor itself is classical.
+\section{Our research journey}
+\label{sec:journey}
+The difficult part was deciding what the formula should detect and what the data could support.
+
+\subsection{Difficulty 1: the clocks did not agree}
+Stimulus-locked pupil responses require agreement between the eye and video clocks. The organizers reported synchronization issues (hackathon communication, 9 November 2026); our export inspection found no recoverable hardware eye timestamps.
+
+\textbf{Decision:} focus on pupil preprocessing itself. We reconstructed a uniform export-time grid from the BDF metadata and record map, removed export padding and onset filler, and excluded emotion decoding and event-locked latency from the evaluation. 
+
+\subsection{Difficulty 2: geometry confounds diameter}
+We examined gaze, optical axes and eye centers using blocked regression (time alone versus time plus geometry). In the historical analysis, adding geometry reduced prediction MSE in 2,403 of 2,772 evaluable recording-eyes, with a median relative reduction of 30.97\%. This is an association, not evidence that geometry caused each fluctuation.
+
+\textbf{Decision:} retain geometry as a diagnostic rather than subtract a fitted geometric component from the pupil. A regression might remove physiological variation correlated with gaze. We reject suspicious observations without claiming to recover latent physiology.
+
+\subsection{Difficulty 3: no artifact labels}
+We lacked reliable artifact and physiological-response labels. A single accuracy number would be misleading, and deleting nearly everything could artificially minimize remaining discontinuities.
+
+\textbf{Decision:} define three evaluation pillars. Use suspicious-jump coverage and residual discontinuities as real-data proxies; add controlled spikes, steps and smooth pulses to obtain known perturbations; and report retention and usable windows. Then compare detectors at the same rejection budget. 
+
+\subsection{Difficulty 4: how much local context?}
+We started with three points: predict the center from its nearest neighbors. More reference measurements may help, but a wider stencil can capture genuine curvature or span a missing sample.
+
+\textbf{Decision:} evaluate 3, 5, 7 and 9 points with identical eligible centers and matched retention. Five points led all three tested budgets. We then investigated three versus five points under fixed, MAD and quantile thresholds. The data, not an assumption that wider is better, chose the stencil.
+
+\subsection{Difficulty 5: one cutoff for different recordings}
+Noise, sampling rate and residual distributions differ across recording-eyes. A fixed cutoff cannot guarantee the same balance of detection and deletion everywhere.
+
+\textbf{Decision:} retain the fixed cutoff as a comparator and fallback, and test robust recording-specific MAD and quantile policies. The quantile controls rejection among eligible centers. The historical MAD calibration selected 8; the later five-point MAD calibration also selected 8. The final quantile policy needs neither multiplier.
+
+\subsection{Difficulty 6: a blink-mask implementation trap}
+Our inspection of the \href{https://github.com/pymovements/pymovements/blob/v0.28.0/src/pymovements/events/detection/blink.py}{versioned upstream blink implementation} revealed a mismatch between the documented time-valued merge parameter and the sample-count comparison in the implementation. Passing 5,000 as microseconds could instead permit a gap of 5,000 samples. At 200 Hz, that is 25 seconds rather than 5 ms.
+
+\textbf{Decision:} implement elapsed-time merging, correct the finite nonzero difference quantile, version the mask, and repeat the principal three-versus-five comparison. A dedicated synthetic blink experiment then showed that complete tracking loss and partial blink-like dips are very different problems. We kept the conservative mask rather than claim a solution to partial blinks.
+
+\subsection{Difficulty 7: research code versus the method}
+The experiments grew, but the chosen method is small. AI helped draft code, tests, plots and the report; it did not replace source inspection or provenance checks, as the blink issue illustrates.
+
+\textbf{Decision:} separate the experimental suite from one self-contained reproduction notebook. The final method is specified by a small configuration dictionary and two rejection stages. The experiments document how we reached it.
+\clearpage
+\flushbottom
+\section{Method}
+\subsection{Input and problem formulation}
+Let $\{(t_i,x_i)\}_{i=1}^n$ denote the samples of one eye, with $t_1<\cdots<t_n$ in seconds and $x_i$ in millimeters. Nonfinite values indicate missing measurements. For reasoning about finite samples we write $x_i=s(t_i)+a_i+\varepsilon_i$, where $s$ is the underlying smooth component, $a_i$ is an artifact and $\varepsilon_i$ is measurement noise. This decomposition is an analytical model, not an observed labeling of the HABS data.
+
+The method produces a binary rejection mask $M$ and an output $y_i=x_i$ when $M_i=0$, and NaN otherwise. Both eyes are processed independently. A binocular mean is available only if both cleaned diameters are finite. This conservative policy keeps rejection distinct from reconstruction and avoids treating generated values as observations.
+\subsection{Stage 1: invalid measurements and blinks}
+\textbf{Range check.} Reject nonfinite or out-of-range samples using the exploratory interval $[1,9]$ mm. Denote this mask by $I$. Set rejected samples to NaN before estimating the blink difference threshold. \textbf{Blink candidates.} For $z_i=x_i$ if $I_i=0$ and NaN otherwise, form $d_i=|z_i-z_{i-1}|$ and let $D$ collect finite, strictly positive differences. Candidate samples satisfy
+\begin{equation}
+ B_i=\mathbb{1}\{z_i\text{ nonfinite}\}\lor
+ \mathbb{1}\{d_i>5Q_{0.95}(D)\}.
+\end{equation}
+The second term is omitted if $D$ is empty. Zero diameter is already out of range. This adapts the missing-value and abrupt-change logic of the \href{https://github.com/pymovements/pymovements/blob/v0.28.0/src/pymovements/events/detection/blink.py}{\texttt{pymovements} blink routine (v0.28.0)}, with our elapsed-time correction. The pupil-loss and eyelid-distortion motivation is established in prior blink research~\cite{hershman2018}.
+
+\textbf{Event filtering.} We merge an interior candidate gap of at most 5 ms only if there are at least two adjacent candidate samples on either side. Accepted events have endpoint-span durations between 50 and 500 ms, inclusive. All original invalid values remain rejected, even outside accepted event intervals. 
+
+\textbf{Padding.} Finally, the union is dilated by radius $\lceil 0.020/\med(\Delta t)\rceil$ samples, giving an approximately 20-ms margin on each side. Denote the result by $M^{(1)}$. The padding is sample based; its physical duration is approximate when the grid is irregular.
+
+\textbf{Why both stages?} Curvature cannot be calculated across missing data. Stage 1 supplies a common initial mask; Stage 2 looks only at intact neighborhoods. The mask-unit correction is described in Sec.~\ref{sec:journey}.
+
+\subsection{Stage 2: leave-one-out local curvature}
+Choose a half-width $r\in\{1,2,3,4\}$, giving a stencil of $k=2r+1$ points. The final comparison uses $r=1,2$. For a center $i$, define $J_r=\{-r,\ldots,-1,1,\ldots,r\}$. The center is eligible only if it and every neighbor survive Stage 1. With $u_{ij}=t_{i+j}-t_i$, fit a line excluding $x_i$:
+\begin{equation}
+ (\hat\alpha_i,\hat\beta_i)=\arg\min_{\alpha,\beta}
+ \sum_{j\in J_r}(x_{i+j}-\alpha-\beta u_{ij})^2.
+ \label{eq:ols}
+\end{equation}
+The absolute innovation is $C_i^{(k)}=|x_i-\hat\alpha_i|$. The score is undefined at boundaries, across masked samples, or if the regression denominator is numerically degenerate. Undefined scores are not themselves additional rejection decisions.
+
+\textbf{Closed-form prediction.} Let $m=2r$, $S_u=\sum_j u_{ij}$, $S_x=\sum_j x_{i+j}$, $S_{uu}=\sum_j u_{ij}^2$ and $S_{ux}=\sum_j u_{ij}x_{i+j}$. The closed form is
+\begin{equation}
+ \hat\alpha_i=\frac{S_{uu}S_x-S_u S_{ux}}{mS_{uu}-S_u^2}.
+ \label{eq:intercept}
+\end{equation}
+
+
+In code the five-point slope is computed first, then the intercept; the three-point version uses direct interpolation. For $r=1$ with left and right intervals $h_-,h_+$, the prediction is
+\begin{equation}
+ \hat\alpha_i=\frac{h_+x_{i-1}+h_-x_{i+1}}{h_-+h_+}.
+\end{equation}
+
+
+\textbf{The five-point rule.} On a uniform grid the time offsets sum to zero, so the fitted intercept becomes the arithmetic mean of the neighbors. Our selected five-point score is thus
+\begin{equation}
+ \boxed{C_i^{(5)}=\left|x_i-\tfrac14(x_{i-2}+x_{i-1}+x_{i+1}+x_{i+2})\right|.}
+ \label{eq:five}
+\end{equation}
+The term ``curvature'' denotes this local innovation in mm, not geometric or time-normalized curvature. It vanishes on an affine signal, an important property for preserving a locally linear trend.
+\subsection{Adaptive threshold and final mask}
+For each recording-eye let $\mathcal C_k$ contain all finite, eligible curvature scores. Compare three threshold policies:
+\begin{align}
+ \tau_{\rm fixed}&=0.293\ \mathrm{mm},\\
+ \tau_{\rm MAD}&=\med(\mathcal C_k)+\lambda_k\MAD(\mathcal C_k),\\
+ \tau_{\rm Q}&=Q_{0.977}(\mathcal C_k),
+\end{align}
+where $\MAD(V)=\med_{v\in V}|v-\med(V)|$ is unscaled. Our chosen policy is $k=5$, quantile 0.977, denoted \method. If fewer than 40 scores are available, or an adaptive threshold is nonfinite or at most $10^{-12}$ mm (also a degenerate MAD), we use the historical fixed fallback. The full mask is
+\begin{equation}
+ M_i=M_i^{(1)}\lor\mathbb{1}\{C_i^{(k)}>\tau\}.
+\end{equation}
+
+
+All threshold estimation is unsupervised on the recording-eye; there is no model training. The quantile controls the fraction rejected among eligible scores up to ties, not the false-positive rate. The exact overall rejection rate also depends on the Stage 1 mask, unavailable neighborhoods and fallback events.
+\clearpage
+\section{Why the local residual works}
+\subsection{Separate the observation from its reference}
+For uniform spacing $h$, define the signed linear operator
+\begin{equation}
+ L_rx_i=x_i-\frac{1}{2r}\sum_{j=1}^r(x_{i-j}+x_{i+j}).
+\end{equation}
+The score is $|L_rx_i|$. We do not fit $x_i$ itself, so a corrupted center cannot pull its own prediction toward the corrupted value. Any affine signal $s(t)=a+bt$ has zero residual. Consequently the score responds to deviations from a local trend, not to large diameter or a steep but constant slope alone.
+
+\subsection{The price of widening the neighborhood}
+If $s\in C^2$ and $|s''|\le M$ on the local interval, Taylor's theorem gives
+\begin{equation}
+ |L_rs_i|\le b_r:=\frac{Mh^2(r+1)(2r+1)}{12}.
+ \label{eq:bias}
+\end{equation}
+For a sufficiently smooth signal, the leading signed term is $-h^2(r+1)(2r+1)s''(t_i)/12$. Thus wider stencils have a larger worst-case smooth-signal bias. A small score means ``consistent with a line at this scale,'' not necessarily artifact-free.
+
+Under independent zero-mean errors of common variance $\sigma^2$,
+\begin{equation}
+ \operatorname{Var}(L_r\varepsilon_i)=\sigma^2\left(1+\frac1{2r}\right).
+ \label{eq:variance}
+\end{equation}
+Averaging four neighbors instead of two reduces the noise variance from $1.5\sigma^2$ to $1.25\sigma^2$ (16.7\%). The central observation still contributes its full variance.
+\begin{table}[H]\centering\small
+\setlength{\tabcolsep}{3.3pt}
+\begin{tabular}{rrrrr}\toprule
+Points & Bias bound & Noise var. & Spike & Eligibility\\
+$k$ & $/(Mh^2)$ & $/\sigma^2$ & leakage$/A$ & at $p=.2$\\\midrule
+3 & 0.50 & 1.500 & 1/2 & 64.00\%\\
+5 & 1.25 & 1.250 & 1/4 & 40.96\%\\
+7 & 2.33 & 1.167 & 1/6 & 26.21\%\\
+9 & 3.75 & 1.125 & 1/8 & 16.78\%\\\bottomrule
+\end{tabular}
+\caption{Analytical trade-offs on a uniform grid. Noise variance assumes independent errors; eligibility assumes independent dropout, conditional on observing the center. These are model-conditional quantities, not estimated HABS rates.}\label{tab:theory}
+\end{table}
+\subsection{Our intuition about isolated spikes}
+For a positive impulse of amplitude $A$, the signed residual contribution is $A$ at its center and $-A/(2r)$ at each adjacent affected center. A negative impulse reverses the signs. Five points spread the same total neighboring influence over four samples rather than two. Each neighbor has a smaller induced deviation.
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=2.05in,keepaspectratio]{impulse_intuition.pdf}
+\caption{Exact idealized signed-residual response to one unit impulse on a flat, noiseless, uniformly sampled signal. The spike center remains at one, while each affected neighbor has half the leakage at five points. This is a mathematical illustration, not measured data.}\label{fig:impulse}
+\end{figure}
+Let $|\varepsilon_i|\le\eta$ and $B_r=b_r+2\eta$. A sufficient condition to reject the spike alone is
+\begin{equation}
+ B_r+A/(2r)\le\tau<A-B_r.
+ \label{eq:localization}
+\end{equation}
+The interval is nonempty if $A>2B_r/(1-1/(2r))$. The five-point stencil may separate a spike from its neighbors more effectively, but the larger $b_r$ prevents a universal guarantee that it is better. A smooth artifact or a constant offset can lie in the operator's affine null space.
+
+\subsection{Missing data are not neutral}
+If individual samples are independently missing with probability $p$, the chance that every neighbor is present, conditional on the center being observed, is $(1-p)^{2r}$. A wider stencil sacrifices eligible centers near missing values. Blinks can produce contiguous missing runs~\cite{hershman2018}, so this is an idealized reference rather than a blink model.
+
+\textbf{The design trade-off.} More neighbors suppress independent noise and dilute spike leakage; fewer neighbors preserve shorter-scale variations and remain available around gaps. The best balance depends on the signal. The four-size experiment is therefore essential, not an optional check. Appendix proofs give irregular-grid bounds, separation conditions and sub-Gaussian concentration. These are analytical facts under explicit assumptions, not claims of physiological detection accuracy.
+\clearpage
+\section{Experimental design and neighborhood selection}
+\subsection{Data and split}
+We read HABS BDF pupil diameter channels using the record map and reconstruct a uniform export time grid. The corrected nine-method study contains 1,390 processed recordings from 354 participants (18 recordings skipped for absent eye data).
+
+The primary joint comparison excludes four pilot participants (P001, P002, P004, P047). It contains 1,378 recordings from 350 participants, with 245 development and 105 held-out participants (seed 42). Robustness uses the exact 394-recording held-out inventory. The split is retrospective because this cohort had already been examined.
+
+\subsection{What constitutes a better signal?}
+\textbf{Pillar 1 -- artifact reduction.} Define raw suspicious jump edges using finite adjacent absolute speed and threshold $\med(v)+6\MAD(v)$. A contiguous jump episode is covered if every constituent edge loses at least one endpoint. Count residual episodes per minute of adjacent-finite exposure. These are proxies rather than labeled artifacts.
+
+\textbf{Pillar 2 -- signal preservation.} Inject identical signed spikes and steps, and shared smooth 0.25-mm, 2-s binocular pulses. Measure newly rejected previously retained spike centers, nearby samples and pulse samples. The incremental loss isolates what the new perturbation causes. In the historical study we also assess a common linear interpolator on artificially hidden gaps; interpolation is not part of the method.
+
+\textbf{Pillar 3 -- availability.} Report retention among originally finite observations, score eligibility and complete nonoverlapping 2-s windows with at least 80\% finite samples. For the corrected joint experiment, pool counts within participants then average defined participant ratios.
+
+\subsection{The baseline comparisons}
+The initial panel contains raw, mask-only, speed MAD, size z-score, three-point fixed curvature, binocular disagreement, robust LOESS~\cite{cleveland1979}, Kret-inspired~\cite{kret2019} and moving-average rejection~\cite{ong2025}. These are masking adaptations, not complete published reconstruction pipelines. In the corrected study, three-point fixed curvature retains 97.71\% and covers 32.88\% of suspicious jumps; LOESS covers 72.64\% but retains only 92.22\%. The latter illustrates why coverage must be read alongside retention.
+
+In the historical matched-retention comparison, at 98\% retention the three-point curvature ranking covers 38.31\% of jumps, versus 29.81\% for speed and 21.55\% for size (pooled counts). This motivated the neighborhood investigation. This panel predates the blink-mask correction.
+
+\subsection{Why five points? Full neighborhood grid}
+For each recording-eye, restrict all four scores to the intersection of finite-score centers. At each target retention, remove the same number of highest-ranked observations for each stencil, after common masking. Exclude recording-eyes where the budget is infeasible. This isolates ranking quality from both threshold scale and available support.
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rrrrr}\toprule
+Retention & 3 & 5 & 7 & 9\\\midrule
+97\% & 60.31 & \textbf{62.78} & 60.53 & 57.98\\
+98\% & 45.32 & \textbf{46.99} & 44.45 & 41.86\\
+99\% & 24.70 & \textbf{25.56} & 23.57 & 21.80\\\bottomrule
+\end{tabular}
+\caption{Historical-mask neighborhood ablation: participant-mean jump coverage (\%), 350 participants.}\label{tab:neighborhood}
+\end{table}
+
+\textbf{Result.} Five points lead all three budgets (Table~\ref{tab:neighborhood}) and minimize residual jumps/min. At 98\%, the paired gain over three points is 1.68 pp (95\% BCa CI 1.53--1.83). Seven and nine points offer more reference samples but did not improve the measured trade-off. The full table and confidence intervals are in Appendix~\ref{sec:grid}.
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=1.45in,keepaspectratio]{neighborhood_residual.pdf}
+\caption{Historical residual jump rates at matched retention. Five points minimize the rate at every tested budget.}\label{fig:gridresidual}
+\end{figure}
+
+\textbf{Interpretation.} The grid uses the historical blink mask. It motivates the five-point candidate but does not establish universal optimality. We reassess three versus five points under the corrected mask, rather than claim a corrected seven- or nine-point result.
+
+\subsection{From a fixed cutoff to adaptation}
+The historical pilot-matched fixed cutoff is 0.293 mm; $q=0.977$ and $\lambda_3=8$ are reference settings. We compare both stencil sizes under fixed, MAD and quantile policies. Five-point MAD is selected on development participants from $\{2,3,4,6,8,12,16,24,32\}$ by maximizing incremental spike-center detection subject to retention $\ge97\%$ and pulse rejection $\le0.1\%$. The selected $\lambda_5=8$. Q5 selection is retrospective.
+\clearpage
+\section{Main results: five-point adaptive quantile}
+\subsection{The five-point quantile configuration}
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{lrrrr}
+\toprule
+Method & Ret. & Jump & Spike & Neighbor \\
+ & (\%) & (\%) & (\%) & loss (\%)\\\midrule
+Fixed 3 & 97.506 & 34.831 & 99.900 & 29.755\\
+Fixed 5 & 97.686 & 36.527 & 99.883 & 9.027\\
+MAD 3 & 97.721 & 40.272 & 94.936 & 32.742\\
+MAD 5 & 97.422 & 49.250 & 96.955 & 26.094\\
+Q 3 & 97.688 & 48.245 & 96.150 & 32.422\\
+\textbf{Q 5} & \textbf{97.688} & \textbf{50.626} & \textbf{97.083} & \textbf{22.447}\\\bottomrule
+\end{tabular}
+\caption{Corrected-mask joint held-out comparison. Participant-balanced means; 105 participants for retention and jump coverage, 103 with defined spike outcomes. Bold indicates the selected configuration, not a per-column optimum.}\label{tab:joint}
+\end{table}
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth,height=1.85in,keepaspectratio]{joint_tradeoff.pdf}
+\caption{Joint comparison of retention and suspicious-jump coverage. Lines connect three- and five-point stencils under the same policy. Five-point quantile achieves the highest coverage in this six-candidate comparison.}\label{fig:joint}
+\end{figure}
+\textbf{A better ranking at similar retention.} Table~\ref{tab:joint} and Fig.~\ref{fig:joint} favor \method: 50.63\% jump coverage, 97.69\% retention, 99.52\% usable windows, 97.08\% incremental spike detection and 22.45\% neighbor loss. Its median recording-eye threshold is 0.2942 mm, with no adaptive fallbacks; the cutoff varies by recording-eye.
+
+\textbf{Why not MAD or fixed?} MAD 5 has fewer residual episodes/min (116.98 versus 134.82 for \method); fixed 5 has lower neighbor loss and higher spike detection, but substantially lower jump coverage. \method\ leads the six policies in jump coverage while maintaining retention and reducing neighbor loss relative to Q 3, consistent with our localization analysis.
+\subsection{Paired evidence at comparable retention}
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrr}
+\toprule
+Q5 minus Q3 & Estimate & 95\% BCa CI\\\midrule
+Jump coverage (pp) & $+2.382$ & $[2.064,2.685]$\\
+Retention (pp) & $-0.000272$ & $[-0.000399,-0.000182]$\\
+Spike detection (pp) & $+0.933$ & $[0.535,1.403]$\\
+Neighbor loss (pp) & $-9.975$ & $[-11.612,-8.334]$\\
+Usable windows (pp) & $+0.089$ & $[0.061,0.126]$\\
+Residual jumps/min & $-5.331$ & $[-6.244,-4.436]$\\
+\bottomrule
+\end{tabular}
+\caption{Participant-paired contrasts under the corrected mask. Pointwise BCa intervals; all listed paired $t$ contrasts reject at 0.05 after Holm correction within their metric family.}\label{tab:contrast}
+\end{table}
+\textbf{Is it just deleting more?} The paired improvement in coverage is not driven by deletion of more observations: Table~\ref{tab:contrast} shows a retention difference of only $-0.000272$ percentage points. 
+
+We evaluated a project-chosen noninferiority margin of 0.5 percentage points. The one-sided 95\% lower bound for retention is $-0.000360$ points, comfortably above $-0.5$. The intersection-union test for retention noninferiority and positive jump-coverage difference rejects after Holm correction ($p_{\rm Holm}<10^{-26}$). All three matched-policy five-versus-three comparisons pass this joint test. This margin is exploratory rather than clinically validated; significance does not imply clinical relevance.
+
+\textbf{Does it preserve smooth variation?} Only 0.000808\% of previously retained smooth-pulse samples are newly rejected by \method, versus 0.002637\% by Q 3. Total pulse rejection is 0.12975\%, including baseline rejections. 
+
+\textbf{Does it remove long artifacts?} On synthetic steps, \method\ newly detects 72.15\% of initially accepted event centers; the rejection rate across affected samples is 9.72\%. The gap between center detection and affected-sample rejection is expected for a local high-pass-like operator: detecting a boundary does not remove a long plateau.
+
+\subsection{What makes this result convincing?}
+At nearly equal retention, Q5 covers more jumps, detects more injected spikes and rejects fewer neighbors. These complementary outcomes are consistent with the impulse analysis, not a proof of universal superiority.
+
+The participant is the statistical unit. We compute paired differences on common participants, with 4,000 bootstrap draws and pointwise BCa intervals~\cite{efron1987}; paired $t$ tests use Holm adjustment~\cite{holm1979} within metric families. The 0.5-pp retention margin is a project choice. Statistical detectability does not imply practical importance or natural-artifact accuracy.
+\clearpage
+\section{What can go wrong? Blink detection and robustness}
+\subsection{Synthetic blink ground truth}
+We test the common mask on four-second synthetic traces with two blink-like disturbances, slow sinusoids and Gaussian noise. Complete-loss events use a 1.5-mm dip with the central half set to missing; partial events remain finite with dip depths 0.1, 0.3, 0.6 or 1 mm. 
+
+Sampling rates are 100, 200 and 400 Hz, durations 30--600 ms, and noise standard deviations 0, 0.01 and 0.03 mm. The full injected interval, including shoulders, is ground truth. Clean traces, smooth constrictions and isolated spikes are negative controls. There are 12 independent replicate seed clusters and 57,456 method-trial rows (14 mask variants). The benchmark includes no human blink annotations.
+
+Match predicted and true intervals one-to-one at intersection-over-union (IoU) $\ge0.5$, maximizing cardinality then summed IoU. Report event precision, recall, F1, sample F1 and false rejection; boundary errors are conditional on matching.
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth,height=1.9in,keepaspectratio]{blink_recall.pdf}
+\caption{Synthetic event recall for complete and partial blink-like disturbances. The current mask is the union of invalid samples, accepted events and padding. The template comparator resembles the synthetic generator and is not deployed.}\label{fig:blink}
+\end{figure}
+\textbf{Difficulty: complete and partial blinks.} The complete Stage 1 mask reaches 93.65\% event recall and F1 on complete-loss blinks (sample F1 77.04\%), with 0.717\% non-event sample loss. Accepted blink events alone achieve only 63.49\% recall. Much of the complete-loss recovery comes from the independent missing-value mask and margin; it must not be attributed to explicit blink classification alone. 
+
+For partial blinks, Stage 1 recall falls to 3.09\%, and a fixed cosine-dip template achieves 70.59\% on this generator. The template shares the shape of the simulated dips. We hypothesize that real constrictions may resemble partial blinks; the synthetic result cannot resolve this ambiguity. 
+
+\textbf{Decision.} We retain the conservative common mask and do not claim a physiological partial-blink detector. No false events are observed for the current mask on the tested negative controls, but these controls are not exhaustive.
+\subsection{Sampling-rate robustness}
+We isolate curvature on the exact held-out inventory with the common mask frozen, downsample contiguous valid runs using anti-alias filtering, and inject disturbances after resampling. 
+
+\textbf{Difficulty: the same stencil spans more time at low rates.} At 50 and 75 Hz, \method\ detects 89.67\% and 94.77\% of injected step events, compared with 94.10\% and 99.49\% for Q 3. At 125 and 150 Hz the five-point configuration is slightly ahead, with 99.78\% and 99.13\% detection. The larger stencil is not uniformly preferable at low rates. 
+
+Recompute the quantile per perturbed recording-eye. The $h^2$-scaled fixed threshold is not invariant for discontinuous artifacts.
+\subsection{Noise, missingness and morphology}
+The joint robustness study adds Gaussian noise at up to 0.1 times the baseline standard deviation, removes up to 20\% of random samples, and introduces a contiguous gap up to 0.5 s. We use three random replicate perturbations per recording, aggregate at the participant level, and retain the baseline mask rather than rerunning blink detection. 
+
+With no perturbation, both quantile policies retain about 97.7\% of the baseline valid samples. 
+
+\textbf{Difficulty: fewer complete neighborhoods.} With 20\% random dropout, score eligibility falls from nearly 100\% to 64.00\% at three points and 40.96\% at five points. This agrees with the independent-missingness calculation and highlights why reporting rejection alone is misleading. The apparent small gain in retention for Q 5 in this condition arises with fewer eligible scores; it is not evidence of better artifact detection in gaps.
+
+\textbf{Difficulty: artifact shape matters.} Inject signed impulses, steps, ramps and single-cycle oscillations at shared sites. Amplitudes span 0.05--1 mm and non-impulse durations 25--500 ms. Recompute the adaptive cutoff after perturbation. Event coverage, affected-sample rejection and collateral loss distinguish spikes from extended distortions. Appendix plots show amplitude-duration dependence. A longer smooth disturbance can have low curvature despite a substantial magnitude, so a successful spike test does not imply universal rejection. This is a direct consequence of the operator's affine null space.
+
+\clearpage
+\section{Computational cost}
+We time all 14 configurations on 140 recordings from 118 nonpilot participants: five repetitions, one warm-up, single-thread-limited processing and separate allocation measurements (AMD EPYC 9V84). 
+
+It measures the in-memory preprocessing implementation, not BDF loading or visualization. Metadata identifies the corrected mask but lacks the Git revision.
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth,height=2.4in,keepaspectratio]{runtime.pdf}
+\caption{Median wall time per recording, including the shared mask for preprocessing methods. The selected five-point quantile method (teal) takes 8.67 ms. Raw is a no-rejection output control.}\label{fig:runtime}
+\end{figure}
+\method\ achieves 8.67 ms median runtime and approximately 7.78 million eye-samples/s pooled throughput. Participant-paired geometric speedups relative to LOESS and Kret-inspired rejection are 3.54$\times$ (95\% CI 3.44--3.64) and 6.70$\times$ (6.50--6.92), respectively. The corresponding speedup relative to Q 3 is 0.781$\times$ (0.774--0.788), i.e., a roughly 28\% increase in paired runtime. This is a modest computational price for the improvement in coverage and collateral loss.
+
+
+\textbf{Complexity.} Fixed-width scores require $O(n)$ arithmetic and vectorized storage. Quantile evaluation requires order statistics; a sorting-based implementation has an $O(n\log n)$ upper bound. We do not infer algorithmic complexity from timing alone. 
+
+At 250,000 samples per eye, \method\ takes 51.21 ms with 41.57 MiB peak traced allocation, versus 35.25 ms and 24.58 MiB for Q 3. Traced allocation is not process RSS; see appendix scaling curves.
+
+\newpage
+\section{Discussion and conclusion}
+\subsection{What gives us confidence}
+The most encouraging result is that we can detect more suspicious changes while keeping essentially the same amount of data. A small change in how we use neighboring samples makes a meaningful difference. We did not need a more complicated model or a more aggressive cleaning rule.
+
+\textbf{Nature inspired the model; data chose its scale.} Our experiments taught us that looking further is not always better. Five points gave us a good balance between seeing enough of the signal and staying sensitive to local changes.
+
+\subsection{What we still need to understand}
+We cannot yet tell how accurately the method identifies natural artifacts. Partial blinks remain difficult to recognize, and a slowly changing measurement error caused by gaze position may escape the detector~\cite{hayes2016}. Understanding these cases would help us make the method more reliable.
+
+Our choice was made using HABS, so testing the method on new recordings is an important next step. The synchronization problem also remains unresolved.
+
+\subsection{What we learned along the way}
+AI helped us explore ideas and run comparisons, but the blink-merging bug reminded us that we still need to understand and check our own code. Our biggest lesson was to judge a cleaning method by what it preserves, not just by what it removes.
+
+With four more weeks, we would focus on reliable timing, independent artifact annotations, repeating the neighborhood experiment with the corrected mask, and testing our chosen method on a new dataset.
+
+\subsection{Conclusion}
+We began with an imperfect dataset and a broad question. We finish with a simple five-point method that, on HABS, retains more than 97\% of observed measurements, runs in milliseconds, and leaves retained values unchanged.
+
+Rather than trying to reconstruct a perfect signal, we aim to make the available measurements easier to trust. We see this work as a promising foundation for future pupil-based research: a method that is easy to understand, easy to use, and open to improvement as better evidence becomes available.
+\clearpage
+% Main text ends above. References and appendices are outside the eight-page main body.
+\begin{thebibliography}{10}
+\small\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\sloppy
+\bibitem{cleveland1979} William S. Cleveland. Robust locally weighted regression and smoothing scatterplots. \emph{Journal of the American Statistical Association}, 74(368):829--836, 1979. \href{https://doi.org/10.1080/01621459.1979.10481038}{doi:10.1080/01621459.1979.10481038}.
+\bibitem{efron1987} Bradley Efron. Better bootstrap confidence intervals. \emph{Journal of the American Statistical Association}, 82(397):171--185, 1987. \href{https://doi.org/10.1080/01621459.1987.10478410}{doi:10.1080/01621459.1987.10478410}.
+\bibitem{hayes2016} Taylor R. Hayes and Alexander A. Petrov. Mapping and correcting the influence of gaze position on pupil size measurements. \emph{Behavior Research Methods}, 48(2):510--527, 2016. \href{https://doi.org/10.3758/s13428-015-0588-x}{doi:10.3758/s13428-015-0588-x}.
+\bibitem{hershman2018} Ronen Hershman, Avishai Henik, and Noga Cohen. A novel blink detection method based on pupillometry noise. \emph{Behavior Research Methods}, 50(1):107--114, 2018. \href{https://doi.org/10.3758/s13428-017-1008-1}{doi:10.3758/s13428-017-1008-1}.
+\bibitem{holm1979} Sture Holm. A simple sequentially rejective multiple test procedure. \emph{Scandinavian Journal of Statistics}, 6(2):65--70, 1979. \href{https://doi.org/10.2307/4615733}{doi:10.2307/4615733}.
+\bibitem{kret2019} Mariska E. Kret and Elio E. Sjak-Shie. Preprocessing pupil size data: Guidelines and code. \emph{Behavior Research Methods}, 51(3):1336--1342, 2019. \href{https://doi.org/10.3758/s13428-018-1075-y}{doi:10.3758/s13428-018-1075-y}.
+\bibitem{mathotphys2018} Sebastiaan Math\^ot. Pupillometry: Psychology, physiology, and function. \emph{Journal of Cognition}, 1(1):16, 2018. \href{https://doi.org/10.5334/joc.18}{doi:10.5334/joc.18}.
+\bibitem{mathot2018} Sebastiaan Math\^ot, Jasper Fabius, Elle Van Heusden, and Stefan Van der Stigchel. Safe and sensible preprocessing and baseline correction of pupil-size data. \emph{Behavior Research Methods}, 50(1):94--106, 2018. \href{https://doi.org/10.3758/s13428-017-1007-2}{doi:10.3758/s13428-017-1007-2}.
+\bibitem{ong2025} Jingxiang Ong, Wenjing He, Princess Maglanque, Xianta Jiang, Lawrence M. Gillman, Ashley Vergis, and Krista Hardy. A preprocessing pipeline for pupillometry signal from multimodal iMotion data. \emph{Sensors}, 25(15):4737, 2025. \href{https://doi.org/10.3390/s25154737}{doi:10.3390/s25154737}.
+\bibitem{schuirmann1987} Donald J. Schuirmann. A comparison of the two one-sided tests procedure and the power approach for assessing the equivalence of average bioavailability. \emph{Journal of Pharmacokinetics and Biopharmaceutics}, 15(6):657--680, 1987. \href{https://doi.org/10.1007/BF01068419}{doi:10.1007/BF01068419}.
+\end{thebibliography}
+\input{appendix}
+\end{document}

@@ -647,6 +647,7 @@ def run_curvature_experiments(data_dir, out_dir, *, participants=None,
     for filename, rows in outputs.items():
         pd.DataFrame(rows).to_csv(out/filename, index=False)
     metadata = dict(
+        blink_mask_version=config.blink_mask_version,
         participants=len(paths_by_participant), recordings=len(paths),
         excluded_pilot=not include_pilot, pilot_ids=sorted(PILOT),
         production_threshold_mm=CURVATURE_THRESHOLD_MM,

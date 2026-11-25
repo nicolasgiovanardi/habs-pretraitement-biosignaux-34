@@ -209,6 +209,15 @@ This reads the joint calibration and exact held-out recording inventory.
 See [JOINT_ROBUSTNESS.md](docs/JOINT_ROBUSTNESS.md) for definitions and
 limitations.
 
+## Corrected blink masking (version 2)
+
+The common blink mask now uses elapsed-time gap merging (5 ms, not 5,000
+samples) and the documented finite, nonzero difference quantile. All
+methods use the correction. Historical operating points and prior results
+were obtained under the old mask; run the full suite again to reassess
+them. See [BLINK_MASK.md](docs/BLINK_MASK.md). The independent evaluation
+manifest protocol ID is now `habs-curvature-three-point-v2`.
+
 ## Statistical uncertainty (postprocessing)
 
 Run the participant-level bootstrap, BCa intervals, simultaneous confidence

@@ -1,11 +1,12 @@
 """Frozen HABS-derived operating points for external validation and timing.
 
-These values were selected after examining HABS and must not be retuned on
-an external evaluation cohort.
+These historical operating points were selected under the old blink mask.
+Version 2 freezes them as references with the corrected mask; their HABS
+performance must be reevaluated. Never retune on an external cohort.
 """
 from .config import PupilConfig
 
-PROTOCOL_ID = "habs-curvature-three-point-v1"
+PROTOCOL_ID = "habs-curvature-three-point-v2"
 MAD_MULTIPLIER = 8.0
 QUANTILE_LEVEL = 0.977
 FIXED_CUTOFF_MM = 0.293

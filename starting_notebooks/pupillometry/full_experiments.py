@@ -31,6 +31,7 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
             raise FileNotFoundError(external)
         if external.parent == out or external.parent in out.parents:
             raise ValueError("Output directory must be outside the independent input cohort")
+    from .config import BLINK_MASK_VERSION
     from .study import run_study
     from .validation.run import run as validate
     from .validation.summary import summarize
@@ -57,6 +58,8 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
                     external_manifest=str(external) if external else None,
                     historical_study_includes_pilot=True,
                     validation_adaptive_curvature_efficiency_exclude_pilot=True,
+                    blink_mask_version=BLINK_MASK_VERSION,
+                    historical_operating_points_require_reassessment=True,
                     retrospective_habs=True, stages={},status="running")
     def save():
         tmp = out/".full_manifest.tmp"

@@ -1,13 +1,20 @@
 # Frozen external evaluation protocol
 
+> **Blink-mask version 2:** All current workflows use corrected elapsed-time
+> gap merging and a nonzero finite-difference quantile. Historical results
+> and operating-point calibration used the earlier mask. The old fixed
+> cutoff 0.293 mm, quantile 0.977 and three-point MAD multiplier 8 are retained
+> as reference settings, not revalidated by this code change. See
+> [BLINK_MASK.md](BLINK_MASK.md) for the exact behavior and rerun requirements.
+
 The previously analyzed HABS participants (including the 105 retrospective
 evaluation participants) cannot provide pristine external validation.
 This protocol freezes the three operating points before evaluating a new
 cohort: fixed 0.293 mm, recording-eye quantile 0.977, and recording-eye
-median + 8 unscaled MAD. All other PupilConfig fields and the common
-three-point operator are unchanged. The MAD multiplier 8 comes from the
-completed HABS development experiment (245 development participants);
-it is not selected on external data.
+median + 8 unscaled MAD. The three-point operator is unchanged; the
+common mask has changed to version 2. Multiplier 8 is a historical HABS
+reference from the old mask, not a completed version-2 calibration.
+The version-2 protocol never selects parameters on external data.
 
 An independent participant cohort is required. No external cohort is bundled
 or claimed to have been evaluated. New names or identifiers alone are not
@@ -31,7 +38,7 @@ Provide an input manifest outside the results directory. Illustrative
 schema (replace all placeholders with documented facts and actual hashes):
 
     {
-      "protocol_id": "habs-curvature-three-point-v1",
+      "protocol_id": "habs-curvature-three-point-v2",
       "cohort_id": "independent-cohort-id",
       "provenance": "dataset version, acquisition protocol, and source",
       "participant_independence_basis": "how disjointness and non-use were checked",

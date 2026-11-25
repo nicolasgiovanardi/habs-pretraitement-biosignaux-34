@@ -1,5 +1,12 @@
 # Adaptive curvature
 
+> **Blink-mask version 2:** All current workflows use corrected elapsed-time
+> gap merging and a nonzero finite-difference quantile. Historical results
+> and operating-point calibration used the earlier mask. The old fixed
+> cutoff 0.293 mm, quantile 0.977 and three-point MAD multiplier 8 are retained
+> as reference settings, not revalidated by this code change. See
+> [BLINK_MASK.md](BLINK_MASK.md) for the exact behavior and rerun requirements.
+
 The existing fixed 0.293-mm detector and all nine original batch methods
 remain unchanged. Two optional methods are available through clean_eye and
 clean_pupil:
@@ -24,7 +31,7 @@ the MAD is numerically degenerate (<=1e-12 mm), or the estimated threshold
 is nonfinite or numerically zero, use the original fixed cutoff and report
 the fallback status. This is a safeguard, not a physiological noise floor.
 The configurable default lambda=6 remains exploratory for generic calls.
-The completed HABS development experiment selected lambda=8; frozen_config()
+The historical HABS development experiment (old mask) selected lambda=8; frozen_config()
 in frozen_curvature.py uses that value for the efficiency and external
 validation workflows. The calibration runner never overwrites production settings.
 

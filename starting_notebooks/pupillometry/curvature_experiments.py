@@ -15,7 +15,7 @@ from .config import PupilConfig
 from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
 from .evaluation.artefact_reduction import jump_coverage, discontinuities
 from .processing.masking import artefact_mask
-from .processing.robust import curvature_error, speed, speed_threshold
+from .processing.robust import curvature_error, local_linear_loo_score, speed, speed_threshold
 from .validation.run import PILOT
 
 
@@ -184,40 +184,6 @@ def artifact_sensitivity_rows(rec, eye, t, x, valid, score, config, max_sites=4)
                 neighbor_lost_pct=(100*neighbor_rejected/neighbor_samples
                                    if neighbor_samples else np.nan)))
     return rows
-
-def local_linear_loo_score(t, x, valid, window_points):
-    """Predict each center from a least-squares line fitted to neighbors only."""
-    if window_points not in WINDOW_POINTS:
-        raise ValueError(f"window_points must be one of {WINDOW_POINTS}")
-    n = len(x)
-    half = window_points//2
-    score = np.full(n, np.nan)
-    centers = np.arange(half, n-half)
-    count = window_points-1
-    sum_u = np.zeros(len(centers))
-    sum_y = np.zeros(len(centers))
-    sum_uu = np.zeros(len(centers))
-    sum_uy = np.zeros(len(centers))
-    eligible = valid[centers].copy()
-    for offset in range(-half, half+1):
-        if offset == 0:
-            continue
-        neighbor = centers+offset
-        eligible &= valid[neighbor]
-        u = t[neighbor]-t[centers]
-        y = x[neighbor]
-        sum_u += u
-        sum_y += y
-        sum_uu += u*u
-        sum_uy += u*y
-    denominator = count*sum_uu-sum_u*sum_u
-    eligible &= denominator > np.finfo(float).eps
-    if eligible.any():
-        slope = (count*sum_uy[eligible]-sum_u[eligible]*sum_y[eligible])/denominator[eligible]
-        intercept = (sum_y[eligible]-slope*sum_u[eligible])/count
-        score[centers[eligible]] = np.abs(x[centers[eligible]]-intercept)
-    return score
-
 
 def neighborhood_rows(rec, eye, t, x, base_invalid, valid, config):
     scores = {w: local_linear_loo_score(t, x, valid, w) for w in WINDOW_POINTS}

@@ -156,6 +156,23 @@ nine-method benchmark. Use `--tracking-csv PATH` to share a
 persistent history across distinct output directories. See
 [EFFICIENCY.md](docs/EFFICIENCY.md) for protocol, outputs and caveats.
 
+## Joint three- and five-point curvature
+
+Compare the two neighborhood sizes with fixed, quantile and independently
+calibrated MAD thresholds. The three-point multiplier is frozen at 8;
+the five-point multiplier is selected on development participants only.
+
+```bash
+python -m starting_notebooks.pupillometry.joint_curvature /data out/joint --n-jobs 3
+```
+
+For HABS use `RUN = "joint_curvature"` in process.py. See
+[JOINT_CURVATURE.md](docs/JOINT_CURVATURE.md) for calibration, paired confidence
+intervals, collateral loss, eligibility and interpretation. The fixed
+five-point cutoff is a same-numerical-threshold diagnostic, not a calibrated
+five-point detector. After calibration, the efficiency CLI accepts
+`--five-point-mad-multiplier SELECTED_VALUE` for the 14-method panel.
+
 ## Statistical uncertainty (postprocessing)
 
 Run the participant-level bootstrap, BCa intervals, simultaneous confidence

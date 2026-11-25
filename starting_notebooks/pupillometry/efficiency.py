@@ -21,7 +21,9 @@ import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_info, threadpool_limits
 
-from .config import AVAILABLE_PIPELINES, BATCH_PIPELINES, ADAPTIVE_PIPELINES, EYES, PupilConfig
+from .config import (AVAILABLE_PIPELINES, BATCH_PIPELINES, BENCHMARK_PIPELINES,
+                     CURVATURE_PIPELINES, FIVE_POINT_PIPELINES, EYES, PupilConfig)
+from dataclasses import replace
 from .frozen_curvature import frozen_config
 from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
 from .processing.pipeline import clean_pupil
@@ -172,7 +174,7 @@ def curvature_pairwise(per_recording, seed=42, bootstrap=4000):
     rng = np.random.default_rng(seed)
     draws = rng.integers(0, n, size=(bootstrap, n)) if n > 1 else None
     rows = []
-    for reference in (CURVATURE, *ADAPTIVE_PIPELINES):
+    for reference in CURVATURE_PIPELINES:
         if reference not in totals:
             continue
         for method in totals.columns:
@@ -191,7 +193,7 @@ def curvature_pairwise(per_recording, seed=42, bootstrap=4000):
 def scaling_pairwise(scaling):
     wide = scaling.pivot(index="n_rows", columns="method", values="wall_ns")
     rows = []
-    for reference in (CURVATURE, *ADAPTIVE_PIPELINES):
+    for reference in CURVATURE_PIPELINES:
         if reference not in wide:
             continue
         for method in wide.columns:
@@ -378,7 +380,8 @@ def append_tracking(path, table):
 
 def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
                   warmups=1, seed=42, sizes=SIZES, memory=True, include_pilot=False,
-                  synthetic_only=False, tracking_csv=None, original_only=False):
+                  synthetic_only=False, tracking_csv=None, original_only=False,
+                  five_point_mad_multiplier=None):
     started_utc = datetime.now(timezone.utc).isoformat()
     run_id = uuid.uuid4().hex
     data, out = Path(data_dir).resolve(), Path(out_dir).resolve()
@@ -403,7 +406,12 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
         raise ValueError("Scaling sizes must be distinct")
     rng = np.random.default_rng(seed)
     config = PupilConfig() if original_only else frozen_config()
-    methods = BATCH_PIPELINES if original_only else AVAILABLE_PIPELINES
+    methods = BATCH_PIPELINES if original_only else BENCHMARK_PIPELINES
+    if five_point_mad_multiplier is not None:
+        if original_only:
+            raise ValueError("Five-point timing is incompatible with --original-only")
+        config = replace(config, curvature5_mad_multiplier=five_point_mad_multiplier)
+        methods = (*methods, *FIVE_POINT_PIPELINES)
     rows, scaling_rows, skipped = [], [], []
     if synthetic_only:
         paths = []
@@ -478,7 +486,8 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
              "Loading, metrics, figures and memory tracing are outside the timed region.",
              "Raw and blink/range-only are controls, not equivalent artifact detectors.",
              f"Methods: {len(methods)}; MAD multiplier: {config.curvature_mad_multiplier:g}; "
-             f"quantile: {config.curvature_quantile:g}.",
+             f"quantile: {config.curvature_quantile:g}; five-point MAD multiplier: "
+             f"{config.curvature5_mad_multiplier}.",
              "The main speedup column retains fixed curvature as reference; pairwise CSVs include all curvature variants.", ""]
     if real is not None:
         lines += ["| Method | Median ms | Eye samples/s | Curvature speedup (95% CI) | Retained % |",
@@ -515,6 +524,8 @@ def main():
     parser.add_argument("--no-memory", dest="memory", action="store_false")
     parser.add_argument("--include-pilot", action="store_true")
     parser.add_argument("--synthetic-only", action="store_true")
+    parser.add_argument("--five-point-mad-multiplier", type=float,
+                        help="Include five-point methods at the independently selected MAD multiplier")
     parser.add_argument("--original-only", action="store_true",
                         help="Benchmark the original nine methods only")
     parser.add_argument("--tracking-csv", type=Path,

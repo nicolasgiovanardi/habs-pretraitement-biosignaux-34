@@ -8,7 +8,10 @@ BATCH_PIPELINES = (*PIPELINES, "mask_speed_mad", "mask_size_zscore", "mask_curva
                    "mask_binocular_disagreement",
                    "mask_loess", "mask_kret_filter", "mask_moving_average")
 ADAPTIVE_PIPELINES = ("mask_curvature_quantile", "mask_curvature_mad")
-AVAILABLE_PIPELINES = (*BATCH_PIPELINES, *ADAPTIVE_PIPELINES)
+FIVE_POINT_PIPELINES = ("mask_curvature5", "mask_curvature5_quantile", "mask_curvature5_mad")
+BENCHMARK_PIPELINES = (*BATCH_PIPELINES, *ADAPTIVE_PIPELINES)
+CURVATURE_PIPELINES = ("mask_curvature", *ADAPTIVE_PIPELINES, *FIVE_POINT_PIPELINES)
+AVAILABLE_PIPELINES = (*BENCHMARK_PIPELINES, *FIVE_POINT_PIPELINES)
 EYES = ("left", "right")
 
 
@@ -28,6 +31,7 @@ class PupilConfig:
     curvature_quantile: float = 0.977
     curvature_mad_multiplier: float = 6.0  # Exploratory until calibrated.
     curvature_min_scores: int = 40
+    curvature5_mad_multiplier: float | None = None  # Requires independent calibration.
     binocular_sigma_floor_mm: float = 0.01
     binocular_min_dominance_mm: float = 0.03
     binocular_min_calibration_triples: int = 40
@@ -56,6 +60,9 @@ class PupilConfig:
             raise ValueError("Curvature quantile must be in (0, 1)")
         if not isfinite(self.curvature_mad_multiplier) or self.curvature_mad_multiplier <= 0:
             raise ValueError("Curvature MAD multiplier must be finite and positive")
+        if self.curvature5_mad_multiplier is not None and (
+                not isfinite(self.curvature5_mad_multiplier) or self.curvature5_mad_multiplier <= 0):
+            raise ValueError("Five-point MAD multiplier must be finite and positive")
         if not isinstance(self.curvature_min_scores, int) or self.curvature_min_scores < 1:
             raise ValueError("Curvature minimum score count must be a positive integer")
         if not isfinite(self.binocular_sigma_floor_mm) or self.binocular_sigma_floor_mm <= 0:

@@ -38,35 +38,35 @@ Python 3.12; `pip install -r requirements.txt`.
 
 ```bash
 # Study with all nine methods and signed binocular injections
-python -m starting_notebooks.pupillometry.study sample out/study --participant P001
+python -m src.pupillometry.experiments.study sample out/study --participant P001
 
 # Curvature ablations and scaling (full non-pilot cohort)
-python -m starting_notebooks.pupillometry.curvature_experiments \
+python -m src.pupillometry.experiments.curvature_experiments \
   /data out/curvature-experiments --n-jobs 3
 
 # Small sample smoke test (P001 is a calibration participant)
-python -m starting_notebooks.pupillometry.curvature_experiments \
+python -m src.pupillometry.experiments.curvature_experiments \
   sample out/curvature-pilot --include-pilot --max-recordings 1 --n-jobs 1
 
 # Primary three-pillar evaluation, all nine methods
-python -m starting_notebooks.pupillometry.batch sample out/batch --max-recordings 1
+python -m src.pupillometry.experiments.batch sample out/batch --max-recordings 1
 
 # Matched-retention budgets, four kinds of synthetic injections
-python -m starting_notebooks.pupillometry.validation.run sample out/validation --pilot --n-jobs 1
-python -m starting_notebooks.pupillometry.validation.summary out/validation
+python -m src.pupillometry.validation.run sample out/validation --pilot --n-jobs 1
+python -m src.pupillometry.validation.summary out/validation
 
 # Detailed geometry analysis and six figures per selected recording
-python -m starting_notebooks.pupillometry.geometry_report sample out/geometry \
+python -m src.pupillometry.diagnostics.geometry_report sample out/geometry \
   --task artefact --max-recordings 1 --max-plots 1
 
 # Computational efficiency, sampled real recordings and synthetic length scaling
-python -m starting_notebooks.pupillometry.efficiency /data out/efficiency
+python -m src.pupillometry.benchmarks.efficiency /data out/efficiency
 
 # Bundled sample smoke benchmark
-python -m starting_notebooks.pupillometry.efficiency sample out/efficiency-pilot --include-pilot --max-recordings 1 --sizes 1000 5000 --repeats 2
+python -m src.pupillometry.benchmarks.efficiency sample out/efficiency-pilot --include-pilot --max-recordings 1 --sizes 1000 5000 --repeats 2
 
 # Calibrate adaptive curvature on development participants, evaluate held-out participants
-python -m starting_notebooks.pupillometry.adaptive_experiments /data out/adaptive --n-jobs 3
+python -m src.pupillometry.experiments.adaptive_experiments /data out/adaptive --n-jobs 3
 
 # Regression tests
 python -m unittest discover -s tests -v
@@ -145,7 +145,7 @@ with an independent cohort manifest; the previously examined HABS cohort
 cannot be made externally held out by resplitting it.
 
 ```bash
-python -m starting_notebooks.pupillometry.external_validation \
+python -m src.pupillometry.experiments.external_validation \
   /independent_cohort/manifest.json out/external --n-jobs 3
 ```
 
@@ -172,7 +172,7 @@ CSV files are available. The old `RUN = "all"` remains the historical
 study + validation + geometry workflow.
 
 ```bash
-python -m starting_notebooks.pupillometry.full_experiments /data out/full --n-jobs 12
+python -m src.pupillometry.experiments.full_experiments /data out/full --n-jobs 12
 ```
 
 Full efficiency timing defaults to all nonpilot recordings (rather than the
@@ -190,7 +190,7 @@ calibrated MAD thresholds. The three-point multiplier is frozen at 8;
 the five-point multiplier is selected on development participants only.
 
 ```bash
-python -m starting_notebooks.pupillometry.joint_curvature /data out/joint --n-jobs 3
+python -m src.pupillometry.experiments.joint_curvature /data out/joint --n-jobs 3
 ```
 
 For HABS use `RUN = "joint_curvature"` in process.py. See
@@ -208,7 +208,7 @@ for both stencils with their fixed and adaptive threshold policies.
 Standalone:
 
 ```bash
-python -m starting_notebooks.pupillometry.joint_robustness /data out/joint_robustness \
+python -m src.pupillometry.experiments.joint_robustness /data out/joint_robustness \
     --joint-dir out/joint --n-jobs 3
 ```
 
@@ -232,7 +232,7 @@ including partial blink-like dips, negative controls, mask ablations,
 template matching and blink-parameter sensitivity.
 
 ```bash
-python -m starting_notebooks.pupillometry.blink_synthetic out/blink_synthetic
+python -m src.pupillometry.experiments.blink_synthetic out/blink_synthetic
 ```
 
 See [BLINK_SYNTHETIC.md](docs/BLINK_SYNTHETIC.md). No real blink labels or
@@ -245,7 +245,7 @@ bands, Holm correction and exploratory retention noninferiority/equivalence
 tests on existing result CSVs, without rereading the raw BDF recordings:
 
 ```bash
-python -m starting_notebooks.pupillometry.uncertainty out/uncertainty \
+python -m src.pupillometry.evaluation.uncertainty out/uncertainty \
     --curvature-dir out/curvature --adaptive-dir out/adaptive \
     --efficiency-dir out/efficiency
 ```
@@ -283,22 +283,30 @@ included but was not accessible for text reading through the connected
 GitHub interface; channel names/units were checked against the sample
 record map, not attributed to unread PDF text.
 
-## Lean source layout
+## Source layout
+
+Run the commands from the repository root. The source package is
+`src.pupillometry`; no editable installation is needed. The HABS entrypoint
+remains at `process.py`.
 
 ```text
-process.py                              HABS mode selection
-starting_notebooks/pupillometry/
-  data/loader.py                        BDF + sidecar reader
-  config.py                             Method parameters
-  processing/                           Masking rules and numerical functions
-  evaluation/artefact_reduction.py      Artifact and availability metrics
-  evaluation/pillars.py                 Synthetic preservation and three-pillar report
-  batch.py, analysis.py                 Fixed-threshold comparison
-  validation/{run,budgets,injections,summary}.py
-  study.py                              Signed injections and retention frontier
-  geometry.py, geometry_plots.py, geometry_report.py
-                                        Spatial diagnostics and figures
-tests/                                  Synthetic regression tests
+process.py                         HABS workflow selection
+reproduce_method.ipynb             Self-contained selected CLEAR method
+src/
+  pupillometry/
+    config.py                      Method parameters and pipeline registry
+    frozen_curvature.py            Versioned reference configuration
+    data/                          BDF and record-map loading
+    processing/                    Masking, curvature and comparison methods
+    evaluation/                    Quality metrics, paired inference and uncertainty
+    validation/                    Matched-retention and synthetic-injection validation
+    experiments/                   Batch study, blink and curvature experiments,
+                                   calibration, robustness and full-suite orchestration
+    diagnostics/                   Eye geometry and exploratory figures
+    benchmarks/                    Runtime, scaling and full-cohort aggregation
+tests/                             Regression tests
+docs/                              Experimental protocols
+report/                            LaTeX manuscript and report plotting scripts
 ```
 
 See `docs/METHOD.md`, `docs/VALIDATION_AUDIT.md`,

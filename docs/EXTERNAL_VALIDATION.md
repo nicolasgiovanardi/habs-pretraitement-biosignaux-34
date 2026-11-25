@@ -68,7 +68,7 @@ evaluation, not after looking at the scores.
 
 ## Run
 
-    python -m starting_notebooks.pupillometry.external_validation \
+    python -m src.pupillometry.experiments.external_validation \
         /independent_cohort/manifest.json out/external --n-jobs 3
 
 No calibration or parameter override is exposed. The local threshold

@@ -9,7 +9,7 @@
 
 Run the three additional robustness experiments after joint calibration:
 
-    python -m starting_notebooks.pupillometry.joint_robustness DATA OUT \
+    python -m src.pupillometry.experiments.joint_robustness DATA OUT \
         --joint-dir JOINT_RESULTS --n-jobs 12
 
 The full experiment suite runs this automatically. The joint result folder

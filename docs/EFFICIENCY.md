@@ -113,7 +113,7 @@ better artifact detection. Do not report a hardware-independent speedup.
 
 Five-point candidates can optionally be included after separate calibration:
 
-    python -m starting_notebooks.pupillometry.efficiency DATA OUT --five-point-mad-multiplier SELECTED_VALUE
+    python -m src.pupillometry.benchmarks.efficiency DATA OUT --five-point-mad-multiplier SELECTED_VALUE
 
 This runs fourteen methods and adds five-point speedup references. The
 existing eleven-method benchmark remains the default. See JOINT_CURVATURE.md.

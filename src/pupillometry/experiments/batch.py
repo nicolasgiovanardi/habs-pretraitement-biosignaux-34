@@ -8,13 +8,13 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed, parallel_config
 
-from .config import BATCH_PIPELINES, PupilConfig
+from ..config import BATCH_PIPELINES, PupilConfig
 from .analysis import summarize
-from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
-from .evaluation.artefact_reduction import quality_summary
-from .evaluation.pillars import (synthetic_gap_rows, synthetic_pulse_rows,
+from ..data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
+from ..evaluation.artefact_reduction import quality_summary
+from ..evaluation.pillars import (synthetic_gap_rows, synthetic_pulse_rows,
                                  summarize_preservation)
-from .processing.pipeline import clean_pupil
+from ..processing.pipeline import clean_pupil
 
 
 def batch_recording(path, config, continue_on_error):

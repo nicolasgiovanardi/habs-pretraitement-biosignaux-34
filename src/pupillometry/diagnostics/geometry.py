@@ -14,7 +14,7 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .config import EYES
+from ..config import EYES
 
 
 def _unit_axis(frame, eye):

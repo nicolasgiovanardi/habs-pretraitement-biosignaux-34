@@ -21,12 +21,12 @@ import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_info, threadpool_limits
 
-from .config import (AVAILABLE_PIPELINES, BATCH_PIPELINES, BENCHMARK_PIPELINES,
+from ..config import (AVAILABLE_PIPELINES, BATCH_PIPELINES, BENCHMARK_PIPELINES,
                      CURVATURE_PIPELINES, FIVE_POINT_PIPELINES, EYES, PupilConfig)
 from dataclasses import replace
-from .frozen_curvature import frozen_config
-from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
-from .processing.pipeline import clean_pupil
+from ..frozen_curvature import frozen_config
+from ..data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
+from ..processing.pipeline import clean_pupil
 
 CURVATURE = "mask_curvature"
 PUPILS = [f"pupildiameter_{eye}" for eye in EYES]

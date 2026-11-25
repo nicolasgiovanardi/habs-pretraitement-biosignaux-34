@@ -17,7 +17,7 @@ three-point method and nine-method batch are unchanged.
 
 Run:
 
-    python -m starting_notebooks.pupillometry.joint_curvature DATA OUT --n-jobs 3
+    python -m src.pupillometry.experiments.joint_curvature DATA OUT --n-jobs 3
 
 HABS entrypoint: RUN = "joint_curvature". Exclude original pilot participants
 by default, use the original 70/30 participant split and seed 42. A one-person
@@ -70,7 +70,7 @@ PupilConfig(curvature5_mad_multiplier=selected_value); it never silently
 uses the three-point lambda. After selecting lambda, the existing efficiency
 runner can time all 14 methods on the same panel:
 
-    python -m starting_notebooks.pupillometry.efficiency DATA OUT \
+    python -m src.pupillometry.benchmarks.efficiency DATA OUT \
         --five-point-mad-multiplier SELECTED_VALUE
 
 Without that flag the existing eleven-method panel is unchanged.

@@ -18,12 +18,12 @@ from .curvature_experiments import (
     AMPLITUDES_MM, DURATIONS_S, TARGET_RATES_HZ, NOISE_FRACTIONS,
     MISSING_FRACTIONS, BLOCK_GAPS_S, _runs, _select_sites,
 )
-from .config import EYES
-from .data.loader import discover_recordings, recording_metadata, load_pupil_recording, MissingOculometryError
-from .frozen_curvature import frozen_config
-from .processing.masking import artefact_mask
-from .processing.robust import curvature_error, five_point_curvature_error, adaptive_curvature_threshold
-from .uncertainty import curve_table, ratio_people, fixed_reference
+from ..config import EYES
+from ..data.loader import discover_recordings, recording_metadata, load_pupil_recording, MissingOculometryError
+from ..frozen_curvature import frozen_config
+from ..processing.masking import artefact_mask
+from ..processing.robust import curvature_error, five_point_curvature_error, adaptive_curvature_threshold
+from ..evaluation.uncertainty import curve_table, ratio_people, fixed_reference
 
 
 def policies(config, scaled=False):

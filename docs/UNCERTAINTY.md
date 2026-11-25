@@ -4,7 +4,7 @@ This is a standalone postprocessing workflow for saved CSVs. Existing
 experiment results do not need to be recomputed from BDF files. It does not
 change any detector or threshold.
 
-    python -m starting_notebooks.pupillometry.uncertainty out/uncertainty \
+    python -m src.pupillometry.evaluation.uncertainty out/uncertainty \
         --curvature-dir out/curvature \
         --adaptive-dir out/adaptive \
         --efficiency-dir out/efficiency

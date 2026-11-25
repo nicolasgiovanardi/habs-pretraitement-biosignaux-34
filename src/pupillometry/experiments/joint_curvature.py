@@ -14,10 +14,10 @@ from .adaptive_experiments import (
     choose_multiplier, evaluate_recording, summarize,
 )
 from .curvature_experiments import split_participants
-from .data.loader import discover_recordings, recording_metadata, MissingOculometryError
-from .frozen_curvature import frozen_config, MAD_MULTIPLIER
-from .uncertainty import curve_table, fixed_reference, retention_tests, holm
-from .validation.run import PILOT
+from ..data.loader import discover_recordings, recording_metadata, MissingOculometryError
+from ..frozen_curvature import frozen_config, MAD_MULTIPLIER
+from ..evaluation.uncertainty import curve_table, fixed_reference, retention_tests, holm
+from ..validation.run import PILOT
 
 COMMON = (("fixed", FIXED, None), ("quantile", QUANTILE, None),
           ("mad3", MAD, MAD_MULTIPLIER),

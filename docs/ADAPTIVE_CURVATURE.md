@@ -37,7 +37,7 @@ validation workflows. The calibration runner never overwrites production setting
 
 ## Experiment
 
-python -m starting_notebooks.pupillometry.adaptive_experiments DATA OUT --n-jobs 3
+python -m src.pupillometry.experiments.adaptive_experiments DATA OUT --n-jobs 3
 
 The four original pilot participants are excluded by default. Participants
 with an eye stream are split deterministically 70/30, seed 42. A one-participant

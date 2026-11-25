@@ -31,7 +31,7 @@ The schema and timing claims are grounded in the actual record map and
 From the repository root, with the pinned dependencies installed:
 
 ```bash
-python -m starting_notebooks.pupillometry.geometry_report \
+python -m src.pupillometry.diagnostics.geometry_report \
   sample out/geometry --task artefact --max-recordings 1 --max-plots 1
 ```
 

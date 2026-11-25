@@ -11,13 +11,13 @@ matplotlib.use("Agg")
 import numpy as np
 import pandas as pd
 
-from starting_notebooks.pupillometry.geometry import (
+from src.pupillometry.diagnostics.geometry import (
     geometry_features, descriptive_rows, blocked_geometry_association,
     gaze_binned_rows, metadata_events, event_geometry_rows,
     method_geometry_rows,
 )
-from starting_notebooks.pupillometry.geometry_report import evaluate_recording, run
-from starting_notebooks.pupillometry.geometry_plots import (
+from src.pupillometry.diagnostics.geometry_report import evaluate_recording, run
+from src.pupillometry.diagnostics.geometry_plots import (
     plot_timeline, plot_gaze_maps, plot_axis_dependence,
     plot_mask_comparison, plot_event_windows, plot_method_geometry,
 )
@@ -158,7 +158,7 @@ class GeometryTests(unittest.TestCase):
             for p in ("timeline", "maps", "axis", "masks", "events", "method_geometry"):
                 self.assertGreater((root/f"{p}.png").stat().st_size, 1000)
 
-    @patch("starting_notebooks.pupillometry.geometry_report.clean_pupil")
+    @patch("src.pupillometry.diagnostics.geometry_report.clean_pupil")
     def test_full_report_without_real_bdf(self, cleaner):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -166,9 +166,9 @@ class GeometryTests(unittest.TestCase):
             input_dir.mkdir()
             rec = fake_recording(input_dir)
             cleaner.side_effect = lambda samples, method, config: cleaned_frame(rec)
-            with patch("starting_notebooks.pupillometry.geometry_report.discover_recordings",
+            with patch("src.pupillometry.diagnostics.geometry_report.discover_recordings",
                        return_value=[rec.path]), patch(
-                "starting_notebooks.pupillometry.geometry_report.load_pupil_recording",
+                "src.pupillometry.diagnostics.geometry_report.load_pupil_recording",
                 return_value=rec):
                 result = run(input_dir, root/"out", max_recordings=1, max_plots=0)
             self.assertEqual(result["processed"], 1)

@@ -17,7 +17,7 @@ reject if C[i] > 0.293 mm
 Run with:
 
 ```bash
-python -m starting_notebooks.pupillometry.curvature_experiments DATA OUT
+python -m src.pupillometry.experiments.curvature_experiments DATA OUT
 ```
 
 The command excludes pilot participants P001/P002/P004/P047 by default.

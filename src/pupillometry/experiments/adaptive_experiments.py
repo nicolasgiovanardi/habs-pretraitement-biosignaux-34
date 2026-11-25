@@ -8,17 +8,17 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed, parallel_config
 
-from .config import EYES, PupilConfig
-from .data.loader import (discover_recordings,
+from ..config import EYES, PupilConfig
+from ..data.loader import (discover_recordings,
                           recording_metadata, MissingOculometryError)
-from .evaluation.artefact_reduction import discontinuities, jump_coverage
-from .evaluation.pillars import window_availability
-from .processing.masking import artefact_mask
-from .processing.robust import (adaptive_curvature_threshold, curvature_error,
+from ..evaluation.artefact_reduction import discontinuities, jump_coverage
+from ..evaluation.pillars import window_availability
+from ..processing.masking import artefact_mask
+from ..processing.robust import (adaptive_curvature_threshold, curvature_error,
                                 five_point_curvature_error,
                                 speed, speed_threshold)
 from .curvature_experiments import load_curvature_recording, split_participants
-from .validation.run import PILOT
+from ..validation.run import PILOT
 
 FIXED = "mask_curvature"
 QUANTILE = "mask_curvature_quantile"

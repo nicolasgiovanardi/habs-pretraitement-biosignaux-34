@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
-from starting_notebooks.pupillometry.config import BATCH_PIPELINES, EYES, PupilConfig
-from starting_notebooks.pupillometry.evaluation.perturbations import artifact_probes
+from src.pupillometry.config import BATCH_PIPELINES, EYES, PupilConfig
+from src.pupillometry.evaluation.perturbations import artifact_probes
 
 
 class StudyTests(unittest.TestCase):

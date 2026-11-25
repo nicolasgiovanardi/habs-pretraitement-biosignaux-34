@@ -2,9 +2,9 @@
 import unittest
 import numpy as np
 
-from starting_notebooks.pupillometry.config import PupilConfig
-from starting_notebooks.pupillometry.processing.masking import artefact_mask
-from starting_notebooks.pupillometry.blink_synthetic import counts,synthesize,masks
+from src.pupillometry.config import PupilConfig
+from src.pupillometry.processing.masking import artefact_mask
+from src.pupillometry.experiments.blink_synthetic import counts,synthesize,masks
 
 
 class SyntheticBlinkTests(unittest.TestCase):

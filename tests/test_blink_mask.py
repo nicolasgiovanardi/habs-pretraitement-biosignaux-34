@@ -4,8 +4,8 @@ import unittest
 
 import numpy as np
 
-from starting_notebooks.pupillometry.config import PupilConfig
-from starting_notebooks.pupillometry.processing.masking import (
+from src.pupillometry.config import PupilConfig
+from src.pupillometry.processing.masking import (
     artefact_mask, blink_candidates, blink_mask, merge_blink_candidates,
 )
 

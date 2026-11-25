@@ -12,12 +12,12 @@ import pandas as pd
 from joblib import Parallel, delayed, parallel_config
 from scipy.signal import resample_poly
 
-from .config import PupilConfig
-from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
-from .evaluation.artefact_reduction import jump_coverage, discontinuities
-from .processing.masking import artefact_mask
-from .processing.robust import curvature_error, local_linear_loo_score, speed, speed_threshold
-from .validation.run import PILOT
+from ..config import PupilConfig
+from ..data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
+from ..evaluation.artefact_reduction import jump_coverage, discontinuities
+from ..processing.masking import artefact_mask
+from ..processing.robust import curvature_error, local_linear_loo_score, speed, speed_threshold
+from ..validation.run import PILOT
 
 
 THRESHOLDS_MM = (0.05, 0.10, 0.15, 0.20, 0.293, 0.40, 0.60, 0.80)

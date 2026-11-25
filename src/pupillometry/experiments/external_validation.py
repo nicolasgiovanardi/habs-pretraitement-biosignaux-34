@@ -15,8 +15,8 @@ from joblib import Parallel, delayed, parallel_config
 
 from .adaptive_experiments import (FIXED, MAD, QUANTILE, evaluate_eye,
                                    paired_differences, summarize)
-from .config import EYES
-from .frozen_curvature import MAD_MULTIPLIER, PROTOCOL_ID, frozen_config
+from ..config import EYES
+from ..frozen_curvature import MAD_MULTIPLIER, PROTOCOL_ID, frozen_config
 
 CANDIDATES = (("fixed", FIXED, None), ("quantile", QUANTILE, None),
               ("mad_selected", MAD, MAD_MULTIPLIER))

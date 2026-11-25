@@ -8,8 +8,8 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from starting_notebooks.pupillometry.config import BATCH_PIPELINES
-from starting_notebooks.pupillometry.evaluation.pillars import (
+from src.pupillometry.config import BATCH_PIPELINES
+from src.pupillometry.evaluation.pillars import (
     window_availability, synthetic_gap_rows, synthetic_pulse_rows,
     summarize_preservation,
 )
@@ -62,7 +62,7 @@ class ThreePillarTests(unittest.TestCase):
         self.assertTrue((selected.eligible_gaps == 0).all())
         self.assertTrue(selected.reconstruction_rmse_mm.isna().all())
 
-    @patch("starting_notebooks.pupillometry.evaluation.pillars.clean_pupil")
+    @patch("src.pupillometry.evaluation.pillars.clean_pupil")
     def test_smooth_pulse_detects_overrejection(self, cleaner):
         def fake_clean(frame, method, config):
             output = frame.copy()

@@ -8,14 +8,14 @@ import numpy as np
 import pandas as pd
 
 import process
-from starting_notebooks.pupillometry.config import PupilConfig
-from starting_notebooks.pupillometry.data.loader import estimated_timestamps
-from starting_notebooks.pupillometry.processing.pipeline import clean_eye
-from starting_notebooks.pupillometry.processing.robust import curvature_error, signed_innovation
-from starting_notebooks.pupillometry.validation.budgets import compare_budgets
-from starting_notebooks.pupillometry.validation.injections import injection_rows
-from starting_notebooks.pupillometry.validation.run import run
-from starting_notebooks.pupillometry.validation.summary import summarize
+from src.pupillometry.config import PupilConfig
+from src.pupillometry.data.loader import estimated_timestamps
+from src.pupillometry.processing.pipeline import clean_eye
+from src.pupillometry.processing.robust import curvature_error, signed_innovation
+from src.pupillometry.validation.budgets import compare_budgets
+from src.pupillometry.validation.injections import injection_rows
+from src.pupillometry.validation.run import run
+from src.pupillometry.validation.summary import summarize
 
 
 class ProcessingTests(unittest.TestCase):

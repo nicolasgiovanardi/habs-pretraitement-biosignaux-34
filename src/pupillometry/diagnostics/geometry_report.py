@@ -1,7 +1,7 @@
 """Generate per-recording pupil geometry diagnostics on curated HABS recordings.
 
 Run:
-    python -m starting_notebooks.pupillometry.geometry_report sample out/geometry \
+    python -m src.pupillometry.diagnostics.geometry_report sample out/geometry \
         --task artefact --max-recordings 1
 """
 import argparse
@@ -11,15 +11,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .config import BATCH_PIPELINES, PupilConfig
-from .data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
+from ..config import BATCH_PIPELINES, PupilConfig
+from ..data.loader import discover_recordings, load_pupil_recording, MissingOculometryError
 from .geometry import (geometry_features, descriptive_rows, gaze_binned_rows,
                        geometry_association_rows, metadata_events,
                        event_geometry_rows, method_geometry_rows)
 from .geometry_plots import (plot_timeline, plot_gaze_maps, plot_axis_dependence,
                              plot_mask_comparison, plot_event_windows,
                              plot_method_geometry)
-from .processing.pipeline import clean_pupil
+from ..processing.pipeline import clean_pupil
 
 
 OUTPUTS = {

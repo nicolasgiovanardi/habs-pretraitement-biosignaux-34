@@ -8,12 +8,12 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from starting_notebooks.pupillometry.config import BATCH_PIPELINES, PupilConfig
-from starting_notebooks.pupillometry.analysis import summarize
-from starting_notebooks.pupillometry.data.loader import estimated_timestamps
-from starting_notebooks.pupillometry.evaluation.artefact_reduction import jump_coverage, quality_summary
-from starting_notebooks.pupillometry.processing.pipeline import clean_pupil
-from starting_notebooks.pupillometry.processing.robust import curvature_error
+from src.pupillometry.config import BATCH_PIPELINES, PupilConfig
+from src.pupillometry.experiments.analysis import summarize
+from src.pupillometry.data.loader import estimated_timestamps
+from src.pupillometry.evaluation.artefact_reduction import jump_coverage, quality_summary
+from src.pupillometry.processing.pipeline import clean_pupil
+from src.pupillometry.processing.robust import curvature_error
 
 
 class ResearchPipelineTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class ResearchPipelineTests(unittest.TestCase):
     def test_nine_declared_methods(self):
         self.assertEqual(len(BATCH_PIPELINES), 9)
 
-    @patch("starting_notebooks.pupillometry.processing.pipeline.artefact_mask")
+    @patch("src.pupillometry.processing.pipeline.artefact_mask")
     def test_raw_is_unchanged_and_curvature_rejects_spike(self, artefact_mask):
         artefact_mask.side_effect = lambda t, x, config: np.zeros(len(t), bool)
         t = np.arange(1000)/100.
@@ -53,7 +53,7 @@ class ResearchPipelineTests(unittest.TestCase):
         total, covered, pct = jump_coverage(t, x, 0.5, removed)
         self.assertEqual((total, covered, pct), (1, 1, 100.))
 
-    @patch("starting_notebooks.pupillometry.processing.pipeline.artefact_mask")
+    @patch("src.pupillometry.processing.pipeline.artefact_mask")
     def test_quality_includes_detailed_recording_metrics(self, artefact_mask):
         artefact_mask.side_effect = lambda t, x, config: np.zeros(len(t), bool)
         t = np.arange(101, dtype=float)/100.

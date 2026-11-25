@@ -31,18 +31,18 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
             raise FileNotFoundError(external)
         if external.parent == out or external.parent in out.parents:
             raise ValueError("Output directory must be outside the independent input cohort")
-    from .config import BLINK_MASK_VERSION
+    from ..config import BLINK_MASK_VERSION
     from .blink_synthetic import run as blink_synthetic
     from .study import run_study
-    from .validation.run import run as validate
-    from .validation.summary import summarize
-    from .geometry_report import run as geometry
+    from ..validation.run import run as validate
+    from ..validation.summary import summarize
+    from ..diagnostics.geometry_report import run as geometry
     from .curvature_experiments import run_curvature_experiments
     from .adaptive_experiments import run as adaptive
     from .joint_curvature import run as joint
     from .joint_robustness import run as robustness
-    from .efficiency import run_benchmark
-    from .uncertainty import run as uncertainty
+    from ..benchmarks.efficiency import run_benchmark
+    from ..evaluation.uncertainty import run as uncertainty
     from .external_validation import run as external_run
 
     out.mkdir(parents=True,exist_ok=True)

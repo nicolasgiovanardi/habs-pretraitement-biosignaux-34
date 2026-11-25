@@ -6,13 +6,13 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from starting_notebooks.pupillometry.config import PupilConfig
-from starting_notebooks.pupillometry.curvature_experiments import (
+from src.pupillometry.config import PupilConfig
+from src.pupillometry.experiments.curvature_experiments import (
     THRESHOLDS_MM, local_linear_loo_score, artifact_sensitivity_rows,
     neighborhood_rows, noise_missingness_rows, sampling_rate_rows,
     split_participants, cohort_size_scaling, _aggregate_injections, _aggregate_noise,
 )
-from starting_notebooks.pupillometry.processing.robust import curvature_error
+from src.pupillometry.processing.robust import curvature_error
 
 
 def recording(n=3001, fs=100):

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .config import BATCH_PIPELINES
+from ..config import BATCH_PIPELINES
 
 
 def summarize(quality_path, out_dir):

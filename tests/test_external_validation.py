@@ -9,10 +9,10 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from starting_notebooks.pupillometry.external_validation import (
+from src.pupillometry.experiments.external_validation import (
     CANDIDATES, load_locked_recording, read_manifest, run,
 )
-from starting_notebooks.pupillometry.frozen_curvature import PROTOCOL_ID, frozen_config
+from src.pupillometry.frozen_curvature import PROTOCOL_ID, frozen_config
 
 
 class ExternalProtocolTests(unittest.TestCase):
@@ -70,7 +70,7 @@ class ExternalProtocolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_manifest(self.path)
 
-    @patch("starting_notebooks.pupillometry.adaptive_experiments.artefact_mask")
+    @patch("src.pupillometry.experiments.adaptive_experiments.artefact_mask")
     def test_external_smoke_and_no_overwrite(self, mask):
         mask.side_effect = lambda t,x,cfg: ~np.isfinite(x)
         out = self.root/"results"

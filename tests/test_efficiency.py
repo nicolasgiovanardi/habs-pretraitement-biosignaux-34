@@ -6,9 +6,9 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 
-from starting_notebooks.pupillometry.config import BENCHMARK_PIPELINES, BATCH_PIPELINES, PupilConfig
-from starting_notebooks.pupillometry.frozen_curvature import frozen_config
-from starting_notebooks.pupillometry.efficiency import (
+from src.pupillometry.config import BENCHMARK_PIPELINES, BATCH_PIPELINES, PupilConfig
+from src.pupillometry.frozen_curvature import frozen_config
+from src.pupillometry.benchmarks.efficiency import (
     benchmark_frame, recording_order, summarize_real, summarize_scaling, synthetic_frame,
     tracking_rows, append_tracking, panel_fingerprint, curvature_pairwise, scaling_pairwise,
 )

@@ -5,14 +5,14 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from starting_notebooks.pupillometry.config import PupilConfig, BATCH_PIPELINES
-from starting_notebooks.pupillometry.frozen_curvature import frozen_config
-from starting_notebooks.pupillometry.processing.robust import (
+from src.pupillometry.config import PupilConfig, BATCH_PIPELINES
+from src.pupillometry.frozen_curvature import frozen_config
+from src.pupillometry.processing.robust import (
     five_point_curvature_error, adaptive_curvature_threshold,
 )
-from starting_notebooks.pupillometry.processing.pipeline import clean_eye
-from starting_notebooks.pupillometry.adaptive_experiments import evaluate_eye, MAD5, FIXED5, QUANTILE5
-from starting_notebooks.pupillometry.joint_curvature import (
+from src.pupillometry.processing.pipeline import clean_eye
+from src.pupillometry.experiments.adaptive_experiments import evaluate_eye, MAD5, FIXED5, QUANTILE5
+from src.pupillometry.experiments.joint_curvature import (
     COMMON, calibration_candidates, select_five, summarize_joint, joint_inference,
 )
 
@@ -47,8 +47,8 @@ class FivePointTests(unittest.TestCase):
         self.assertAlmostEqual(adaptive_curvature_threshold(values,MAD5,cfg)[0],
                                m+4*np.median(np.abs(values-m)))
 
-    @patch("starting_notebooks.pupillometry.processing.pipeline.artefact_mask")
-    @patch("starting_notebooks.pupillometry.adaptive_experiments.artefact_mask")
+    @patch("src.pupillometry.processing.pipeline.artefact_mask")
+    @patch("src.pupillometry.experiments.adaptive_experiments.artefact_mask")
     def test_same_probes_and_production_masks(self,mask1,mask2):
         mask1.side_effect = mask2.side_effect = lambda t,x,c: ~np.isfinite(x)
         t = np.arange(3001)/100.
@@ -79,7 +79,7 @@ class FivePointTests(unittest.TestCase):
         self.assertEqual(len(cal),3)
         self.assertIsNone(select_five(table,min_retention=99.)[0])
 
-    @patch("starting_notebooks.pupillometry.adaptive_experiments.artefact_mask")
+    @patch("src.pupillometry.experiments.adaptive_experiments.artefact_mask")
     def test_joint_summary_and_contrasts(self,mask):
         mask.side_effect = lambda t,x,c: ~np.isfinite(x)
         t = np.arange(3001)/100.

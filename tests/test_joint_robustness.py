@@ -5,8 +5,8 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from starting_notebooks.pupillometry.frozen_curvature import frozen_config
-from starting_notebooks.pupillometry.joint_robustness import (
+from src.pupillometry.frozen_curvature import frozen_config
+from src.pupillometry.experiments.joint_robustness import (
     policies,score,updated_score,artifact_rows,noise_rows,sampling_rows,inference,
 )
 

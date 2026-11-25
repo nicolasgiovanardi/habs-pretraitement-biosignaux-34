@@ -9,7 +9,7 @@
 
 Run all implemented HABS workflows in one invocation:
 
-    python -m starting_notebooks.pupillometry.full_experiments /data out/full --n-jobs 12
+    python -m src.pupillometry.experiments.full_experiments /data out/full --n-jobs 12
 
 The HABS entrypoint process.py defaults to RUN = "full". The older "all"
 mode is preserved as the original study, validation and geometry subset.

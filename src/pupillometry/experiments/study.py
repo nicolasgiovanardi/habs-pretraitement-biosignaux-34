@@ -7,13 +7,13 @@ import numpy as np
 import pandas as pd
 
 from .batch import run_batch
-from .config import BATCH_PIPELINES, EYES, PupilConfig
-from .data.loader import discover_recordings, load_pupil_recording
-from .evaluation.paired import paired_report
-from .evaluation.study_plots import plot_study
-from .evaluation.perturbations import artifact_probes
-from .processing.pipeline import clean_pupil
-from .validation.run import PILOT
+from ..config import BATCH_PIPELINES, EYES, PupilConfig
+from ..data.loader import discover_recordings, load_pupil_recording
+from ..evaluation.paired import paired_report
+from ..evaluation.study_plots import plot_study
+from ..evaluation.perturbations import artifact_probes
+from ..processing.pipeline import clean_pupil
+from ..validation.run import PILOT
 
 
 def study_recording(path, config):

@@ -5,15 +5,14 @@ from dataclasses import dataclass, field
 BLINK_MASK_VERSION = "elapsed-gap-nonzero-diff-v2"
 
 
-PIPELINES = ("raw", "mask_only")
-BATCH_PIPELINES = (*PIPELINES, "mask_speed_mad", "mask_size_zscore", "mask_curvature",
+BATCH_PIPELINES = ("raw", "mask_only", "mask_speed_mad", "mask_size_zscore", "mask_curvature",
                    "mask_binocular_disagreement",
                    "mask_loess", "mask_kret_filter", "mask_moving_average")
-ADAPTIVE_PIPELINES = ("mask_curvature_quantile", "mask_curvature_mad")
-FIVE_POINT_PIPELINES = ("mask_curvature5", "mask_curvature5_quantile", "mask_curvature5_mad")
-BENCHMARK_PIPELINES = (*BATCH_PIPELINES, *ADAPTIVE_PIPELINES)
-CURVATURE_PIPELINES = ("mask_curvature", *ADAPTIVE_PIPELINES, *FIVE_POINT_PIPELINES)
-AVAILABLE_PIPELINES = (*BENCHMARK_PIPELINES, *FIVE_POINT_PIPELINES)
+AVAILABLE_PIPELINES = (*BATCH_PIPELINES, "mask_curvature_quantile", "mask_curvature_mad",
+                       "mask_curvature5", "mask_curvature5_quantile", "mask_curvature5_mad")
+BENCHMARK_PIPELINES = AVAILABLE_PIPELINES[:11]
+CURVATURE_PIPELINES = tuple(m for m in AVAILABLE_PIPELINES if m.startswith("mask_curvature"))
+CLEAR_METHOD = "mask_curvature5_quantile"
 EYES = ("left", "right")
 
 
@@ -93,3 +92,7 @@ class PupilConfig:
             if not isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be finite and positive")
 
+
+# Historical MAD comparator is frozen separately from generic defaults.
+MAD_MULTIPLIER = 8.0
+REFERENCE_CONFIG = PupilConfig(curvature_mad_multiplier=MAD_MULTIPLIER)

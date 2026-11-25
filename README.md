@@ -38,22 +38,22 @@ To run the regression suite:
 
 Run from the repository root with the CURATED dataset available at /data. Use a fresh output directory. The complete suite:
 
-    python -m src.pupillometry.experiments.full_experiments /data out/full --n-jobs 12
+    python -m src.experiments.full /data out/full --n-jobs 12
 
 Individual workflows:
 
-| Experiment | Module under src.pupillometry |
+| Experiment | Command module under src |
 |---|---|
-| Nine-method quality study | experiments.study |
-| Matched-retention validation | validation.run, validation.summary |
-| Eye geometry and EDA | diagnostics.geometry_report |
-| Historical neighborhood ablation | experiments.curvature_experiments |
-| Three-point adaptive calibration | experiments.adaptive_experiments |
-| Joint three/five-point comparison | experiments.joint_curvature |
-| Held-out robustness | experiments.joint_robustness |
-| Synthetic blink benchmark | experiments.blink_synthetic |
-| Runtime and memory | benchmarks.efficiency |
-| Full-cohort timing aggregation | benchmarks.efficiency_cohort |
+| Nine-method quality study | experiments.comparison |
+| Matched-retention validation | experiments.validation, experiments.validation_summary |
+| Eye geometry and EDA | experiments.geometry |
+| Neighborhood ablation | experiments.ablation |
+| Joint three/five-point calibration | experiments.calibration |
+| Historical three-point calibration | experiments.calibration --adaptive-only |
+| Held-out robustness | experiments.robustness |
+| Synthetic blink benchmark | experiments.blink |
+| Runtime and memory | experiments.efficiency |
+| Full-cohort timing aggregation | experiments.efficiency_cohort |
 | Statistical uncertainty | evaluation.uncertainty |
 
 Use python -m MODULE --help for each command. The historical nine-method panel, three-point methods and 3/5/7/9-point ablations remain because they establish the comparisons in the paper. They are not alternative default settings for CLEAR.
@@ -64,19 +64,23 @@ The root process.py is the HABS entry point. Its current default runs joint cali
 
     reproduce_method.ipynb       Selected CLEAR method
     process.py                   HABS entry point
-    src/pupillometry/
-      config.py                  Method settings and comparison registry
-      frozen_curvature.py        Reference settings for experiments
-      data/                      Eye stream loading and timing
-      processing/                CLEAR and comparator masks
+    src/
+      pupillometry/
+        clear.py                 Two-stage preprocessing (default: CLEAR)
+        masking.py               Invalid samples and blink masking
+        curvature.py             Local linear scores and thresholds
+        config.py                Selected and comparison settings
+        loader.py                Eye stream loading and timing
+        baselines.py             Competing methods
+      experiments/               Calibration, comparison, robustness and timing
       evaluation/                Metrics and statistical inference
-      validation/                Matched retention and synthetic injections
-      experiments/               Calibration, ablation and robustness
-      diagnostics/               Geometry and exploratory analysis
-      benchmarks/                Runtime, memory and scaling
     tests/                       Regression tests
     docs/                        Experimental protocols
     report/                      Manuscript and reproducible figures
+
+The package entry point is clean_pupil(frame) in src/pupillometry/clear.py.
+It defaults to the selected five-point quantile method. Comparison scripts
+explicitly choose other methods. No pymovements installation is required.
 
 ## Protocols
 

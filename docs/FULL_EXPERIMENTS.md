@@ -3,7 +3,7 @@
 
 Run all implemented HABS workflows in one invocation:
 
-    python -m src.pupillometry.experiments.full_experiments /data out/full --n-jobs 12
+    python -m src.experiments.full /data out/full --n-jobs 12
 
 The HABS entrypoint process.py supports RUN = "full". Its default is
 "calibrated_robustness", which runs joint calibration and robustness.
@@ -18,13 +18,13 @@ written into the source dataset or committed to GitHub.
   parameter sensitivity, event/sample metrics and seed-bootstrap intervals.
   See [BLINK_SYNTHETIC.md](BLINK_SYNTHETIC.md). No HABS inputs are used.
 - study/: original nine-method batch, three pillars, gap/pulse tests,
-  signed synthetic artifact probes, paired comparisons and Pareto plots.
+  signed synthetic artifact probes, paired comparisons and Pareto tables.
   This descriptive historical comparison includes pilots.
 - validation/: matched retention, synthetic artifact tests, timing audit,
   original confidence intervals and paired differences; excludes pilots.
 - geometry/: all CURATED tasks and recordings, geometry associations and
-  blocked time-versus-geometry analysis; includes pilots. One diagnostic
-  recording plot by default, not a limit on analyzed recordings.
+  blocked time-versus-geometry analysis; includes pilots. Aggregate CSVs
+  support the report figure generator.
 - curvature/: threshold, amplitude/duration, neighborhood (3/5/7/9),
   sampling, noise/missingness, retrospective threshold generalization,
   and cohort-size scaling; excludes pilots.
@@ -62,8 +62,7 @@ standalone 40-recording default. Execution is sequential across stages;
 parallelizable stages use --n-jobs, timing remains single process.
 Use --efficiency-max-recordings 40 for a capped timing panel,
 --efficiency-repeats to change repeated calls, --no-memory to disable
-allocation tracing, --geometry-max-plots 0 to suppress geometry images,
-and --bootstrap-repeats (at least 1000) to change uncertainty replicates.
+allocation tracing, and --bootstrap-repeats (at least 1000) to change uncertainty replicates.
 These switches are logged in full_manifest.json. Other stages remain
 full-cohort; MAX_RECORDINGS does not cap the full mode.
 

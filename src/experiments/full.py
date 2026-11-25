@@ -13,8 +13,7 @@ def utc_now():
 
 
 def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
-        efficiency_max_recordings=0, efficiency_repeats=5, memory=True,
-        geometry_max_plots=1):
+        efficiency_max_recordings=0, efficiency_repeats=5, memory=True):
     data, out = Path(data_dir).resolve(), Path(out_dir).resolve()
     if not data.is_dir():
         raise FileNotFoundError(data)
@@ -23,20 +22,20 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise ValueError("Full suite requires a new or empty output directory")
     if (n_jobs<1 or bootstrap_repeats<1000 or efficiency_max_recordings<0
-            or efficiency_repeats<1 or geometry_max_plots<0):
-        raise ValueError("Invalid job, bootstrap, efficiency or plot settings")
-    from ..config import BLINK_MASK_VERSION
-    from .blink_synthetic import run as blink_synthetic
-    from .study import run_study
-    from ..validation.run import run as validate
-    from ..validation.summary import summarize
-    from ..diagnostics.geometry_report import run as geometry
-    from .curvature_experiments import run_curvature_experiments
-    from .adaptive_experiments import run as adaptive
-    from .joint_curvature import run as joint
-    from .joint_robustness import run as robustness
-    from ..benchmarks.efficiency import run_benchmark
-    from ..evaluation.uncertainty import run as uncertainty
+            or efficiency_repeats<1):
+        raise ValueError("Invalid job, bootstrap or efficiency settings")
+    from src.pupillometry.config import BLINK_MASK_VERSION
+    from src.experiments.blink import run as blink_synthetic
+    from src.experiments.comparison import run_study
+    from src.experiments.validation import run as validate
+    from src.experiments.validation_summary import summarize
+    from src.experiments.geometry import run as geometry
+    from src.experiments.ablation import run_curvature_experiments
+    from src.experiments.calibration import run_adaptive as adaptive
+    from src.experiments.calibration import run as joint
+    from src.experiments.robustness import run as robustness
+    from src.experiments.efficiency import run_benchmark
+    from src.evaluation.uncertainty import run as uncertainty
 
     out.mkdir(parents=True,exist_ok=True)
     try:
@@ -48,7 +47,6 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
                     seed=seed,n_jobs=n_jobs,bootstrap_repeats=bootstrap_repeats,
                     efficiency_max_recordings=efficiency_max_recordings,
                     efficiency_repeats=efficiency_repeats,memory_tracing=memory,
-                    geometry_max_plots=geometry_max_plots,
                     historical_study_includes_pilot=True,
                     validation_adaptive_curvature_efficiency_exclude_pilot=True,
                     blink_mask_version=BLINK_MASK_VERSION,
@@ -100,7 +98,7 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
     else:
         skip("validation_summary","Validation failed",required=True)
     stage("geometry",lambda: geometry(data,out/"geometry",task="all",max_recordings=None,
-                                        max_plots=geometry_max_plots,continue_on_error=False))
+                                        continue_on_error=False))
     stage("curvature",lambda: run_curvature_experiments(data,out/"curvature",
                                                          n_jobs=n_jobs,seed=seed))
     stage("adaptive",lambda: adaptive(data,out/"adaptive",n_jobs=n_jobs,seed=seed))
@@ -163,7 +161,6 @@ def main():
                         help="0 means every nonpilot recording")
     parser.add_argument("--efficiency-repeats",type=int,default=5)
     parser.add_argument("--no-memory",dest="memory",action="store_false")
-    parser.add_argument("--geometry-max-plots",type=int,default=1)
     print(run(**vars(parser.parse_args())))
 
 

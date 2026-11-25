@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .efficiency import curvature_pairwise, summarize_real
+from src.experiments.efficiency import curvature_pairwise, summarize_real
 
 
 def combine(shard_dirs, out_dir):

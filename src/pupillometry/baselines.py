@@ -10,7 +10,7 @@ import pandas as pd
 from scipy.ndimage import correlate1d
 from scipy.stats import median_abs_deviation
 
-from .robust import dilation_speed_outliers, signed_innovation
+from src.pupillometry.curvature import dilation_speed_outliers, signed_innovation
 
 
 def _loess_pass(t, x, valid, weights, span_s):

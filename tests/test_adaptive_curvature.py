@@ -7,12 +7,9 @@ import numpy as np
 import pandas as pd
 
 from src.pupillometry.config import BATCH_PIPELINES, PupilConfig
-from src.pupillometry.processing.pipeline import clean_eye
-from src.pupillometry.processing.robust import adaptive_curvature_threshold, curvature_error
-from src.pupillometry.experiments.adaptive_experiments import (
-    FIXED, MAD, QUANTILE, choose_multiplier, evaluate_eye, summarize,
-    paired_differences,
-)
+from src.pupillometry.clear import clean_eye
+from src.pupillometry.curvature import adaptive_curvature_threshold, curvature_error
+from src.experiments.calibration import FIXED, MAD, QUANTILE, choose_multiplier, evaluate_eye, summarize, paired_differences
 
 
 class AdaptiveTests(unittest.TestCase):
@@ -37,7 +34,7 @@ class AdaptiveTests(unittest.TestCase):
         self.assertEqual(adaptive_curvature_threshold(np.zeros(5), QUANTILE, cfg),
                          (.293, "degenerate_cutoff"))
 
-    @patch("src.pupillometry.processing.pipeline.artefact_mask")
+    @patch("src.pupillometry.clear.artefact_mask")
     def test_pipeline_uses_recording_specific_threshold_without_imputation(self, mask):
         mask.side_effect = lambda t,x,cfg: ~np.isfinite(x)
         cfg = PupilConfig()
@@ -68,7 +65,7 @@ class AdaptiveTests(unittest.TestCase):
         selected, _ = choose_multiplier(frame,min_retention=99)
         self.assertIsNone(selected)
 
-    @patch("src.pupillometry.experiments.adaptive_experiments.artefact_mask")
+    @patch("src.experiments.calibration.artefact_mask")
     def test_probe_counts_and_participant_summary(self, mask):
         mask.side_effect = lambda t,x,cfg: ~np.isfinite(x)
         cfg = PupilConfig()

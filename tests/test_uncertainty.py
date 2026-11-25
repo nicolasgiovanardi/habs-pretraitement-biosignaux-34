@@ -7,10 +7,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import t
 
-from src.pupillometry.evaluation.uncertainty import (
-    holm, point_interval, simultaneous_band, mean_test, ratio_people,
-    curve_table, fixed_reference, retention_tests, run,
-)
+from src.evaluation.uncertainty import holm, point_interval, simultaneous_band, mean_test, ratio_people, curve_table, fixed_reference, retention_tests, run
 
 
 class UncertaintyTests(unittest.TestCase):

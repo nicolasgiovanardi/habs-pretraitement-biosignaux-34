@@ -1,4 +1,4 @@
-"""Synthetic checks for timebase-aware gaze geometry diagnostics and plotting."""
+"""Synthetic checks for timebase-aware gaze geometry diagnostics."""
 import json
 import unittest
 from pathlib import Path
@@ -6,21 +6,11 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import matplotlib
-matplotlib.use("Agg")
 import numpy as np
 import pandas as pd
 
-from src.pupillometry.diagnostics.geometry import (
-    geometry_features, descriptive_rows, blocked_geometry_association,
-    gaze_binned_rows, metadata_events, event_geometry_rows,
-    method_geometry_rows,
-)
-from src.pupillometry.diagnostics.geometry_report import evaluate_recording, run
-from src.pupillometry.diagnostics.geometry_plots import (
-    plot_timeline, plot_gaze_maps, plot_axis_dependence,
-    plot_mask_comparison, plot_event_windows, plot_method_geometry,
-)
+from src.experiments.geometry import geometry_features, descriptive_rows, blocked_geometry_association, gaze_binned_rows, metadata_events, event_geometry_rows, method_geometry_rows
+from src.experiments.geometry import evaluate_recording, run
 
 
 def fake_recording(folder, count=2500):
@@ -137,28 +127,7 @@ class GeometryTests(unittest.TestCase):
             self.assertEqual(sum(row["rejected_observed"] for row in out if row["method"]=="raw"), 0)
             self.assertGreater(sum(row["rejected_observed"] for row in out if row["method"]=="masked"), 0)
 
-    def test_render_diagnostic_figures(self):
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            rec = fake_recording(root)
-            clean = cleaned_frame(rec)
-            features = geometry_features(rec.samples)
-            events = metadata_events(rec)
-            plot_timeline(rec, features, events, root/"timeline.png")
-            self.assertTrue(plot_gaze_maps(
-                pd.DataFrame(gaze_binned_rows(rec, features, clean, bins=6, min_count=5)),
-                root/"maps.png"))
-            plot_axis_dependence(rec, features, clean, root/"axis.png")
-            self.assertTrue(plot_mask_comparison(
-                rec, {"raw": clean, "mask_only": clean}, events, root/"masks.png"))
-            self.assertTrue(plot_event_windows(rec, features, events, root/"events.png"))
-            med = pd.DataFrame(method_geometry_rows(
-                rec, features, {"raw": clean, "mask_only": clean}))
-            self.assertTrue(plot_method_geometry(med, root/"method_geometry.png"))
-            for p in ("timeline", "maps", "axis", "masks", "events", "method_geometry"):
-                self.assertGreater((root/f"{p}.png").stat().st_size, 1000)
-
-    @patch("src.pupillometry.diagnostics.geometry_report.clean_pupil")
+    @patch("src.experiments.geometry.clean_pupil")
     def test_full_report_without_real_bdf(self, cleaner):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -166,11 +135,11 @@ class GeometryTests(unittest.TestCase):
             input_dir.mkdir()
             rec = fake_recording(input_dir)
             cleaner.side_effect = lambda samples, method, config: cleaned_frame(rec)
-            with patch("src.pupillometry.diagnostics.geometry_report.discover_recordings",
+            with patch("src.experiments.geometry.discover_recordings",
                        return_value=[rec.path]), patch(
-                "src.pupillometry.diagnostics.geometry_report.load_pupil_recording",
+                "src.experiments.geometry.load_pupil_recording",
                 return_value=rec):
-                result = run(input_dir, root/"out", max_recordings=1, max_plots=0)
+                result = run(input_dir, root/"out", max_recordings=1)
             self.assertEqual(result["processed"], 1)
             for name in ("geometry_correlations", "blocked_geometry_association",
                          "gaze_maps", "events_geometry", "method_geometry",

@@ -6,11 +6,8 @@ import numpy as np
 import pandas as pd
 
 from src.pupillometry.config import BATCH_PIPELINES, PupilConfig
-from src.pupillometry.processing.pipeline import clean_eye, clean_pupil
-from src.pupillometry.processing.competitors import (
-    robust_loess_trend, loess_mask, kret_rejection_mask,
-    binocular_disagreement_masks, _pad_large_gaps, _small_islands,
-)
+from src.pupillometry.clear import clean_eye, clean_pupil
+from src.pupillometry.baselines import robust_loess_trend, loess_mask, kret_rejection_mask, binocular_disagreement_masks, _pad_large_gaps, _small_islands
 
 
 class CompetitorTests(unittest.TestCase):
@@ -110,7 +107,7 @@ class CompetitorTests(unittest.TestCase):
         self.assertFalse(a[800])
         self.assertFalse(b[800])
 
-    @patch("src.pupillometry.processing.pipeline.artefact_mask")
+    @patch("src.pupillometry.clear.artefact_mask")
     def test_pipeline_dispatch_and_one_eye_rejection(self, artifact_mask):
         artifact_mask.side_effect = lambda t, x, config: np.zeros(len(t), bool)
         left = self.s.copy()

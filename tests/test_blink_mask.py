@@ -5,9 +5,7 @@ import unittest
 import numpy as np
 
 from src.pupillometry.config import PupilConfig
-from src.pupillometry.processing.masking import (
-    artefact_mask, blink_candidates, blink_mask, merge_blink_candidates,
-)
+from src.pupillometry.masking import artefact_mask, blink_candidates, blink_mask, merge_blink_candidates
 
 
 class BlinkMaskTests(unittest.TestCase):

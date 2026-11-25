@@ -2,7 +2,7 @@
 
 Standalone (no dataset required):
 
-    python -m src.pupillometry.experiments.blink_synthetic OUT
+    python -m src.experiments.blink OUT
 
 Also automatically included in RUN = "full". Default seed 42, 12
 independent synthetic replicate clusters, 4000 bootstrap draws. The output

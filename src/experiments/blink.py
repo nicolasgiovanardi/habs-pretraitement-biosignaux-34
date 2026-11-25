@@ -11,10 +11,8 @@ from scipy.optimize import linear_sum_assignment
 from scipy.signal import correlate
 from scipy.ndimage import maximum_filter1d
 
-from ..config import PupilConfig, BLINK_MASK_VERSION
-from ..processing.masking import (
-    artefact_mask, blink_mask, blink_candidates, merge_blink_candidates,
-)
+from src.pupillometry.config import PupilConfig, BLINK_MASK_VERSION
+from src.pupillometry.masking import artefact_mask, blink_mask, blink_candidates, merge_blink_candidates
 
 RATES = (100,200,400)
 DURATIONS_MS = (30,50,100,200,350,500,600)

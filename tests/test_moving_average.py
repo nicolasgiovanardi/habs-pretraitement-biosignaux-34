@@ -4,8 +4,8 @@ import unittest
 import numpy as np
 
 from src.pupillometry.config import PupilConfig
-from src.pupillometry.processing.pipeline import clean_eye
-from src.pupillometry.processing.robust import moving_average_error
+from src.pupillometry.clear import clean_eye
+from src.pupillometry.curvature import moving_average_error
 
 
 class MovingAverageTests(unittest.TestCase):

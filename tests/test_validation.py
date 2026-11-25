@@ -9,13 +9,13 @@ import pandas as pd
 
 import process
 from src.pupillometry.config import PupilConfig
-from src.pupillometry.data.loader import estimated_timestamps
-from src.pupillometry.processing.pipeline import clean_eye
-from src.pupillometry.processing.robust import curvature_error, signed_innovation
-from src.pupillometry.validation.budgets import compare_budgets
-from src.pupillometry.validation.injections import injection_rows
-from src.pupillometry.validation.run import run
-from src.pupillometry.validation.summary import summarize
+from src.pupillometry.loader import estimated_timestamps
+from src.pupillometry.clear import clean_eye
+from src.pupillometry.curvature import curvature_error, signed_innovation
+from src.experiments.validation import compare_budgets
+from src.experiments.validation import injection_rows
+from src.experiments.validation import run
+from src.experiments.validation_summary import summarize
 
 
 class ProcessingTests(unittest.TestCase):

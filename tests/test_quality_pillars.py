@@ -9,10 +9,7 @@ import numpy as np
 import pandas as pd
 
 from src.pupillometry.config import BATCH_PIPELINES
-from src.pupillometry.evaluation.pillars import (
-    window_availability, synthetic_gap_rows, synthetic_pulse_rows,
-    summarize_preservation,
-)
+from src.evaluation.metrics import window_availability, synthetic_gap_rows, synthetic_pulse_rows, summarize_preservation
 
 
 def fake_recording(n=2001):
@@ -62,7 +59,7 @@ class ThreePillarTests(unittest.TestCase):
         self.assertTrue((selected.eligible_gaps == 0).all())
         self.assertTrue(selected.reconstruction_rmse_mm.isna().all())
 
-    @patch("src.pupillometry.evaluation.pillars.clean_pupil")
+    @patch("src.evaluation.metrics.clean_pupil")
     def test_smooth_pulse_detects_overrejection(self, cleaner):
         def fake_clean(frame, method, config):
             output = frame.copy()

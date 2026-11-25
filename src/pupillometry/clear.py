@@ -1,12 +1,10 @@
 """Compare original pupil measurements with artefact masking."""
 
 import numpy as np
-from ..config import AVAILABLE_PIPELINES, EYES, PupilConfig
-from .masking import artefact_mask
-from .competitors import (loess_mask, kret_rejection_mask,
-                          binocular_disagreement_masks)
-from .robust import (curvature_error, five_point_curvature_error, dilation_speed_outliers,
-                     moving_average_error, adaptive_curvature_threshold)
+from src.pupillometry.config import AVAILABLE_PIPELINES, CLEAR_METHOD, EYES, PupilConfig
+from src.pupillometry.masking import artefact_mask
+from src.pupillometry.baselines import loess_mask, kret_rejection_mask, binocular_disagreement_masks
+from src.pupillometry.curvature import curvature_error, local_linear_loo_score, dilation_speed_outliers, moving_average_error, adaptive_curvature_threshold
 
 
 def clean_eye(t, x, pipeline, config):
@@ -32,7 +30,7 @@ def clean_eye(t, x, pipeline, config):
         cutoff, _ = adaptive_curvature_threshold(score, pipeline, config)
         invalid |= score > cutoff
     elif pipeline in ("mask_curvature5", "mask_curvature5_quantile", "mask_curvature5_mad"):
-        score = five_point_curvature_error(t, np.where(invalid, np.nan, x))
+        score = local_linear_loo_score(t, np.where(invalid, np.nan, x))
         cutoff = (config.curvature_cutoff_mm if pipeline == "mask_curvature5"
                   else adaptive_curvature_threshold(score, pipeline, config)[0])
         invalid |= score > cutoff
@@ -53,7 +51,7 @@ def clean_eye(t, x, pipeline, config):
     return y, invalid, filled
 
 
-def clean_pupil(frame, pipeline, config=PupilConfig()):
+def clean_pupil(frame, pipeline=CLEAR_METHOD, config=PupilConfig()):
     """Apply one declared method and report per-eye rejection flags."""
     if pipeline not in AVAILABLE_PIPELINES:
         raise ValueError(f"Unknown pipeline: {pipeline}")

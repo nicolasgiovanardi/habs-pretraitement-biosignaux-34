@@ -34,7 +34,7 @@ eye with the larger absolute interpolation residual, subject to a margin.
 
 Mask version: elapsed-gap-nonzero-diff-v2.
 
-The pinned pymovements v0.28.0 blink detector describes an elapsed-time
+The historical pymovements v0.28.0 blink detector describes an elapsed-time
 minimum_gap parameter and a 95th percentile over nonzero valid consecutive
 differences. Inspection of its source shows that the internal merger
 compares run length in **samples**, not timestamp duration, and the
@@ -47,7 +47,7 @@ event duration could then discard long merged events. Zero differences
 could also collapse the automatic threshold to zero on repeated readings.
 
 Version 2 implements the documented candidate logic explicitly in
-processing/masking.py rather than calling the mismatched library function.
+src/pupillometry/masking.py rather than calling the mismatched library function.
 This does not modify the curvature operator.
 
 ### Exact rule

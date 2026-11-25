@@ -11,7 +11,7 @@ reject if C[i] > 0.293 mm
 Run with:
 
 ```bash
-python -m src.pupillometry.experiments.curvature_experiments DATA OUT
+python -m src.experiments.ablation DATA OUT
 ```
 
 The command excludes pilot participants P001/P002/P004/P047 by default.
@@ -154,12 +154,12 @@ the MAD is numerically degenerate (<=1e-12 mm), or the estimated threshold
 is nonfinite or numerically zero, use the original fixed cutoff and report
 the fallback status. This is a safeguard, not a physiological noise floor.
 The configurable default lambda=6 remains exploratory for generic calls.
-The historical HABS development experiment (old mask) selected lambda=8; frozen_config()
-in frozen_curvature.py uses that value for the joint comparison and efficiency workflows. The calibration runner never overwrites production settings.
+The historical HABS development experiment (old mask) selected lambda=8; REFERENCE_CONFIG
+in config.py uses that value for the joint comparison and efficiency workflows. The calibration runner never overwrites production settings.
 
 ### Experiment
 
-python -m src.pupillometry.experiments.adaptive_experiments DATA OUT --n-jobs 3
+python -m src.experiments.calibration DATA OUT --n-jobs 3 --adaptive-only
 
 The four original pilot participants are excluded by default. Participants
 with an eye stream are split deterministically 70/30, seed 42. A one-participant
@@ -238,7 +238,7 @@ three-point method and nine-method batch are unchanged.
 
 Run:
 
-    python -m src.pupillometry.experiments.joint_curvature DATA OUT --n-jobs 3
+    python -m src.experiments.calibration DATA OUT --n-jobs 3
 
 HABS entrypoint: RUN = "joint_curvature". Exclude original pilot participants
 by default, use the original 70/30 participant split and seed 42. A one-person
@@ -291,7 +291,7 @@ PupilConfig(curvature5_mad_multiplier=selected_value); it never silently
 uses the three-point lambda. After selecting lambda, the existing efficiency
 runner can time all 14 methods on the same panel:
 
-    python -m src.pupillometry.benchmarks.efficiency DATA OUT \
+    python -m src.experiments.efficiency DATA OUT \
         --five-point-mad-multiplier SELECTED_VALUE
 
 Without that flag the existing eleven-method panel is unchanged.
@@ -301,7 +301,7 @@ Without that flag the existing eleven-method panel is unchanged.
 
 Run the three additional robustness experiments after joint calibration:
 
-    python -m src.pupillometry.experiments.joint_robustness DATA OUT \
+    python -m src.experiments.robustness DATA OUT \
         --joint-dir JOINT_RESULTS --n-jobs 12
 
 The full experiment suite runs this automatically. The joint result folder

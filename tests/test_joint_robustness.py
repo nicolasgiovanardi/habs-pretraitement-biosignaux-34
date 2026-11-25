@@ -5,10 +5,8 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from src.pupillometry.frozen_curvature import frozen_config
-from src.pupillometry.experiments.joint_robustness import (
-    policies,score,updated_score,artifact_rows,noise_rows,sampling_rows,inference,
-)
+from src.pupillometry.config import REFERENCE_CONFIG
+from src.experiments.robustness import policies, score, updated_score, artifact_rows, noise_rows, sampling_rows, inference
 
 
 class JointRobustnessTests(unittest.TestCase):
@@ -17,10 +15,10 @@ class JointRobustnessTests(unittest.TestCase):
         self.x = 4+np.random.default_rng(42).normal(0,.01,len(self.t))
         self.valid = np.ones(len(self.t),dtype=bool)
         self.valid[500:510] = False
-        self.config = replace(frozen_config(),curvature5_mad_multiplier=8.)
+        self.config = replace(REFERENCE_CONFIG,curvature5_mad_multiplier=8.)
 
     def test_no_implicit_five_mad(self):
-        self.assertNotIn((5,"mad"),policies(frozen_config()))
+        self.assertNotIn((5,"mad"),policies(REFERENCE_CONFIG))
         self.assertIn((5,"mad"),policies(self.config))
         self.assertIn((5,"dt_squared"),policies(self.config,scaled=True))
 

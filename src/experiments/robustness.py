@@ -13,17 +13,14 @@ from joblib import Parallel, delayed, parallel_config
 from scipy.signal import resample_poly
 from threadpoolctl import threadpool_limits
 
-from .adaptive_experiments import FIXED, MAD, QUANTILE, FIXED5, MAD5, QUANTILE5
-from .curvature_experiments import (
-    AMPLITUDES_MM, DURATIONS_S, TARGET_RATES_HZ, NOISE_FRACTIONS,
-    MISSING_FRACTIONS, BLOCK_GAPS_S, _runs, _select_sites,
-)
-from ..config import EYES
-from ..data.loader import discover_recordings, recording_metadata, load_pupil_recording, MissingOculometryError
-from ..frozen_curvature import frozen_config
-from ..processing.masking import artefact_mask
-from ..processing.robust import curvature_error, five_point_curvature_error, adaptive_curvature_threshold
-from ..evaluation.uncertainty import curve_table, ratio_people, fixed_reference
+from src.experiments.calibration import FIXED, MAD, QUANTILE, FIXED5, MAD5, QUANTILE5
+from src.experiments.ablation import AMPLITUDES_MM, DURATIONS_S, TARGET_RATES_HZ, NOISE_FRACTIONS, MISSING_FRACTIONS, BLOCK_GAPS_S, _runs, _select_sites
+from src.pupillometry.config import EYES
+from src.pupillometry.loader import discover_recordings, recording_metadata, load_pupil_recording, MissingOculometryError
+from src.pupillometry.config import REFERENCE_CONFIG
+from src.pupillometry.masking import artefact_mask
+from src.pupillometry.curvature import curvature_error, local_linear_loo_score, adaptive_curvature_threshold
+from src.evaluation.uncertainty import curve_table, ratio_people, fixed_reference
 
 
 def policies(config, scaled=False):
@@ -36,7 +33,7 @@ def policies(config, scaled=False):
 
 
 def score(t,x,points):
-    return curvature_error(t,x) if points==3 else five_point_curvature_error(t,x)
+    return curvature_error(t,x) if points==3 else local_linear_loo_score(t,x)
 
 
 def flags(values,points,policy,config,scale=1.):
@@ -345,10 +342,10 @@ def run(data_dir,out_dir,*,joint_dir,n_jobs=3,seed=42,replicates=3,repeats=4000)
     heldout = set(split.loc[split.split.eq("heldout"),"participant"])
     if not heldout:
         raise ValueError("No held-out participants in joint calibration")
-    if meta.get("base_config", {}).get("blink_mask_version") != frozen_config().blink_mask_version:
+    if meta.get("base_config", {}).get("blink_mask_version") != REFERENCE_CONFIG.blink_mask_version:
         raise ValueError("Joint calibration used a different or unversioned blink mask; rerun joint calibration")
     multiplier = meta["selected_five_point_mad_multiplier"]
-    config = replace(frozen_config(),curvature5_mad_multiplier=multiplier)
+    config = replace(REFERENCE_CONFIG,curvature5_mad_multiplier=multiplier)
     by_person = defaultdict(list)
     skipped = []
     for path in discover_recordings(data,"CURATED"):

@@ -6,20 +6,20 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from src.pupillometry.experiments.full_experiments import run
+from src.experiments.full import run
 
-ROOT = "src.pupillometry."
+ROOT = "src."
 TARGETS = {
-    "blink": "experiments.blink_synthetic.run",
-    "study": "experiments.study.run_study",
-    "validation": "validation.run.run",
-    "summary": "validation.summary.summarize",
-    "geometry": "diagnostics.geometry_report.run",
-    "curvature": "experiments.curvature_experiments.run_curvature_experiments",
-    "adaptive": "experiments.adaptive_experiments.run",
-    "joint": "experiments.joint_curvature.run",
-    "robustness": "experiments.joint_robustness.run",
-    "efficiency": "benchmarks.efficiency.run_benchmark",
+    "blink": "experiments.blink.run",
+    "study": "experiments.comparison.run_study",
+    "validation": "experiments.validation.run",
+    "summary": "experiments.validation_summary.summarize",
+    "geometry": "experiments.geometry.run",
+    "curvature": "experiments.ablation.run_curvature_experiments",
+    "adaptive": "experiments.calibration.run_adaptive",
+    "joint": "experiments.calibration.run",
+    "robustness": "experiments.robustness.run",
+    "efficiency": "experiments.efficiency.run_benchmark",
     "uncertainty": "evaluation.uncertainty.run",
 }
 

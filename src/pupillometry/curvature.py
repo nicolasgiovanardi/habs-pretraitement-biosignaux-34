@@ -45,12 +45,12 @@ def curvature_error(t, observed):
     return np.abs(signed_innovation(t, observed))
 
 
-def local_linear_loo_score(t, x, valid, window_points):
+def local_linear_loo_score(t, x, valid=None, window_points=5):
     """Predict each center from a least-squares line fitted to neighbors only."""
     if window_points not in (3, 5, 7, 9):
         raise ValueError("window_points must be one of 3, 5, 7, 9")
     t, x = np.asarray(t, float), np.asarray(x, float)
-    valid = np.asarray(valid, bool) & np.isfinite(x)
+    valid = np.isfinite(x) if valid is None else np.asarray(valid, bool) & np.isfinite(x)
     n = len(x)
     half = window_points//2
     score = np.full(n, np.nan)
@@ -79,11 +79,6 @@ def local_linear_loo_score(t, x, valid, window_points):
         intercept = (sum_y[eligible]-slope*sum_u[eligible])/count
         score[centers[eligible]] = np.abs(x[centers[eligible]]-intercept)
     return score
-
-
-def five_point_curvature_error(t, observed):
-    """Four-neighbor local linear prediction; all five samples must be finite."""
-    return local_linear_loo_score(t, observed, np.isfinite(observed), 5)
 
 
 def moving_average_error(t, observed):

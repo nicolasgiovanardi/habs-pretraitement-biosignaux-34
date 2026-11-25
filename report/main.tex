@@ -50,7 +50,7 @@ HABS includes EEG, ECG, respiration, skin conductance and eye-tracking measureme
 Existing pupillometry guidelines~\cite{kret2019,mathot2018} gave us a starting point. Our goal was to develop \method{} as a simple rejection method rather than reproduce an established pipeline. The local predictor itself is classical.
 \section{Our research journey}
 \label{sec:journey}
-The difficult part was deciding what the formula should detect and what the data could support.
+The difficult part was deciding what the formula should detect and what the data could support. Section~\ref{sec:eda} summarizes all four exploratory investigations; their full details are in Appendix~\ref{sec:eda_full}.
 
 \subsection{Difficulty 1: the clocks did not agree}
 Stimulus-locked pupil responses require agreement between the eye and video clocks. The organizers reported synchronization issues (hackathon communication, 9 November 2026); our export inspection found no recoverable hardware eye timestamps.
@@ -87,6 +87,9 @@ The experiments grew, but \method{} is small. AI helped draft code, tests, plots
 
 \textbf{Decision:} separate the experimental suite from one self-contained reproduction notebook. \method{} is specified by a small configuration dictionary and two rejection stages. The experiments document how we reached it.
 \clearpage
+\setlength{\parskip}{2.5pt plus .5pt}
+\input{eda}
+\setlength{\parskip}{1pt plus .5pt}
 \flushbottom
 \begingroup
 \setlength{\abovedisplayskip}{7pt plus 2pt minus 2pt}
@@ -370,7 +373,7 @@ We began with an imperfect dataset and a broad question. We finish with \method,
 
 Rather than trying to reconstruct a perfect signal, we aim to make the available measurements easier to trust. We see \method{} as a promising foundation for future pupil-based research: easy to understand, easy to use, and open to improvement as better evidence becomes available.
 \clearpage
-% Main text ends above. References and appendices are outside the eight-page main body.
+% Main text ends above. References and appendices follow the ten-page main body.
 \begin{thebibliography}{10}
 \small\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\sloppy
 \bibitem{cleveland1979} William S. Cleveland. Robust locally weighted regression and smoothing scatterplots. \emph{Journal of the American Statistical Association}, 74(368):829--836, 1979. \href{https://doi.org/10.1080/01621459.1979.10481038}{doi:10.1080/01621459.1979.10481038}.

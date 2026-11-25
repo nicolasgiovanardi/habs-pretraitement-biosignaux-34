@@ -1,0 +1,124 @@
+\begingroup
+\setlength{\intextsep}{6pt plus 2pt minus 1pt}
+\section{Extended exploratory data analysis}\label{sec:eda_full}
+Before designing CLEAR, we asked what the eye stream actually measures, how its timing is represented, and where suspicious variation occurs. This appendix preserves the full protocols, tables and additional spatial diagnostics supporting Sec.~\ref{sec:eda}. The geometry and instruction analyses use the historical mask; the quality summaries use the corrected-mask study. Neither is an independent artifact-labeling experiment.
+
+\subsection{Sampling and timing investigation}\label{sec:eda_timing}
+\textbf{What is in the eye stream?} We analyzed the \texttt{CURATED} BDF exports. The 16 oculometry channels comprise shared gaze coordinates $(g_x,g_y)$ in pixels, two pupil diameters in mm, two three-dimensional eyeball-center positions in mm, and two unitless three-dimensional optical axes. Our cleaning target is the diameter of each eye; the other channels provide context. The available exports comprise three task types (Table~\ref{tab:eda_cohort}).
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}\toprule
+Task & Recordings & People & Median Hz\\\midrule
+Artifact & 220 & 220 & 183.55\\
+Emotion-video & 588 & 354 & 191.51\\
+Resting-state & 582 & 354 & 191.51\\\midrule
+Overall & 1,390 & 354 & 190.70\\\bottomrule
+\end{tabular}
+\caption{Processed cohort (including pilots); people overlap across tasks. Rates are the record-map effective rates, not recovered hardware sampling frequencies.}\label{tab:eda_cohort}
+\end{table}
+Of 1,408 requested recordings, 18 lack oculometry. The effective rates range from 76.58 to 199.82 Hz (IQR 178.37--193.89 Hz), rather than a universal nominal 200 Hz.
+
+\textbf{Timing reconstruction.} Let $t_0$ be the sidecar onset, $T$ the BDF export endpoint and $n$ the eye sample count after removing padding and onset filler. We use $t_i=t_0+(i-1)(T-t_0)/(n-1)$. If $f_e$ denotes the effective rate, the audit reports $f_r=(n-1)/(T-t_0)$ and $D=|(T-t_0)-(n-1)/f_e|$. Median $D$ is 3.61 ms, but its 95th percentile is 2.47 s and maximum 6.96 s. Twelve recordings have $|f_r/f_e-1|>1\%$. This measures disagreement between two export grids, not actual sample jitter. We therefore use the reconstructed intervals, never a universal nominal rate, and avoid event-locked emotion claims.
+\noindent See Fig.~\ref{fig:eda_timing} in the main text for the associated visualization.
+\subsection{Signal quality analysis}\label{sec:eda_quality}
+\textbf{Finiteness is not validity.} In the corrected study, the 2,780 loaded recording-eyes contain 305,375,294 finite pupil measurements. All raw values are finite and all complete 2-s windows meet the 80\% availability criterion. These counts refer to the post-loader BDF representation, not continuous successful tracking at acquisition. Finite values can still be distorted, and the export does not establish whether a blink was faithfully represented.
+
+\textbf{Temporal roughness.} For consecutive finite samples, let $v_i=|x_i-x_{i-1}|/(t_i-t_{i-1})$. We describe the median and 95th percentile of $v_i$ per recording-eye, and count contiguous episodes above $\med(v)+6\MAD(v)$ (unscaled MAD). This is a robust discontinuity proxy, not an artifact annotation. Rates use finite adjacent-pair exposure in minutes.
+\noindent See Fig.~\ref{fig:eda_quality} in the main text for the associated visualization.
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}\toprule
+Task & Eyes & Speed & P95 & Episodes/min\\
+ & & \multicolumn{2}{c}{(mm/s)} & \\\midrule
+Artifact & 440 & 8.92 & 45.46 & 285.63\\
+Video & 1,176 & 7.56 & 31.17 & 201.48\\
+Rest & 1,164 & 12.94 & 62.62 & 299.77\\\bottomrule
+\end{tabular}
+\caption{Recording-eye medians of the raw quality summaries in Fig.~\ref{fig:eda_quality}. The task panels differ in duration, rate and composition.}\label{tab:eda_quality}
+\end{table}
+Across all recording-eyes there are 6,189,556 suspicious episodes; 2,772 eyes have at least one. The median recording-eye rate is 246.24 episodes/min (IQR 171.31--350.86); the participant-balanced mean used elsewhere in the paper is 230.59/min. The corrected range/blink mask alone removes 34,979 observed samples across 87 recording-eyes (99.9885\% pooled retention; 99.9853\% participant mean). This weak rejection burden does not establish that the initial mask recognizes all blinks.
+
+\textbf{What we learned.} Roughness varies substantially even within the same task. Resting-state recordings are not a verified clean reference. These findings motivated local scoring, recording-specific thresholds and simultaneous reporting of preservation and rejection.
+\subsection{Geometric dependence}\label{sec:eda_geometry}
+\textbf{Relative geometry, not calibrated motion.} For eye $e$, let $u_e(t)$ be the normalized optical axis and $c_e(t)$ the reported center. We use within-recording reference values to define
+\begin{align*}
+\theta_e(t)&=\frac{180}{\pi}\arccos\bigl(\operatorname{clip}(u_e(t)^\top u_{e,0},-1,1)\bigr),\\
+d_e(t)&=\|c_e(t)-\med_t c_e(t)\|_2,
+\end{align*}
+where $u_{e,0}$ is the normalized componentwise median unit axis. Gaze eccentricity is the Euclidean pixel distance from the recording's median gaze location. Neither $\theta_e$ nor $d_e$ is a calibrated physical gaze angle, head translation or interpupillary distance.
+
+\textbf{Rank associations.} For each recording-eye, we computed Spearman correlations between baseline-retained pupil diameter and gaze coordinates, eccentricity, same-eye axis deflection and same-eye center displacement. Only finite paired rows contribute. The geometric diagnostics use the historical mask, with 2,772 defined correlations per feature; they have not been repeated under the corrected mask. No naive independent-sample significance tests are used because pupil observations are temporally dependent.
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{eda_correlations.pdf}
+\caption{Signed Spearman correlations across recording-eyes. Point: median; segment: interquartile range. Opposite signs can cancel, so the signed median is not the median association magnitude.}\label{fig:eda_corr}
+\end{figure}
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrr}\toprule
+Feature & Median $\rho$ & Median $|\rho|$\\\midrule
+Gaze x & 0.037 & 0.155\\
+Gaze y & -0.047 & 0.173\\
+Gaze eccentricity & -0.108 & 0.192\\
+Axis deflection & -0.133 & 0.215\\
+Center displacement & -0.185 & 0.267\\\bottomrule
+\end{tabular}
+\caption{Historical geometry correlations (2,772 defined recording-eyes per row). Same-eye left and right feature summaries are combined.}\label{tab:eda_corr}
+\end{table}
+The signed median is most negative for center displacement among these five features, and its median absolute correlation is the largest. Associations vary considerably: they need not have a consistent sign. This descriptive relationship alone is insufficient to infer measurement error or physiological response.
+\subsubsection{Does geometry predict beyond time?}
+We compared two Ridge regressions within each recording-eye. For rescaled time $z\in[-1,1]$, the baseline uses $(z,z^2)$; the expanded model adds $(g_x,g_y,g_x^2,g_y^2,g_xg_y,\theta_e,d_e)$. Both use an intercept, training-only feature standardization and Ridge penalty $\alpha=20$. This tests predictive association, not a correction rule for CLEAR.
+
+For each eye, we take up to 12,000 evenly spaced eligible rows with identical complete cases for both models. Five contiguous test intervals are held out in turn; training rows within 2 s of the observed test interval are removed. We pool squared errors over evaluated test rows. Define the percentage reduction
+\begin{equation*}
+G=100\frac{\mathrm{MSE}_{\mathrm{time}}-\mathrm{MSE}_{\mathrm{geom}}}{\mathrm{MSE}_{\mathrm{time}}}.
+\end{equation*}
+A positive $G$ favors the geometry-aware model. Eight recording-eyes have undefined $G$ because the time-only squared-error denominator is degenerate; they are excluded, not counted as failures or zero improvements.
+\noindent See Fig.~\ref{fig:eda_gain} in the main text for the associated visualization.
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrr}\toprule
+Task & Defined & $G>0$ & Median $G$\\\midrule
+Artifact & 436 & 338 & 25.18\%\\
+Video & 1,172 & 1,007 & 16.73\%\\
+Rest & 1,164 & 1,058 & 59.08\%\\\midrule
+All & 2,772 & 2,403 & 30.97\%\\\bottomrule
+\end{tabular}
+\caption{Historical blocked-regression results; the overall median is not an average of the three task medians.}\label{tab:eda_gain}
+\end{table}
+\textbf{Result.} Geometry improves out-of-block prediction in 86.69\% of defined recording-eyes, with median $G=30.97\%$ (IQR 9.07--57.65\%). The remaining 369 eyes do not improve. At the lower tail, the 5th percentile is $-18.91\%$; extra predictors can make prediction worse. Resting-state recordings show the largest median gain among the three tasks, but this is an observational comparison, not a controlled task effect.
+
+\textbf{Interpretation.} The eye geometry contains substantial information about measured pupil diameter. However, geometry and physiology can co-vary, and the baseline controls only quadratic time. A regression that predicts diameter well could subtract genuine physiological variation. This is why CLEAR uses geometry to diagnose potential confounding, not to regress away pupil responses.
+\subsubsection{Spatial measurement effects}
+Within each recording, we bin gaze into a $16\times16$ grid between the 1st and 99th percentiles of each gaze coordinate. For each eye and bin, we estimate median pupil deviation from that eye's baseline-retained median, requiring at least 30 retained samples. Coverage uses all finite-gaze samples in the bin as denominator. Across the supplied 415,748 defined bin summaries, we form a relative-coordinate map using the median within participant and then the median across participants (Fig.~\ref{fig:eda_map}); cells require at least 30 contributors. This is not a common calibrated screen map.
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=2.12in,keepaspectratio]{eda_gaze_map.pdf}
+\caption{Historical-mask pupil shifts (mm) in recording-relative gaze bins. All 256 cells have support (140--354 participants). The color scale shows descriptive spatial variation, not an identified foreshortening correction.}\label{fig:eda_map}
+\end{figure}
+\textbf{Is rejection uniform across gaze?} We use eight within-recording eccentricity quantile bins; retain 2,770 recording-eyes with all eight nonempty bins for every historical method, and pool observed and rejected sample counts within each bin.
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=2.46in,keepaspectratio]{eda_gaze_rejection.pdf}
+\caption{Historical nine-method rejection by relative gaze eccentricity. Pooled percentages of observed pupil samples with finite gaze (mask-only row: two decimals), not participant means or CLEAR results.}\label{fig:eda_gaze_rejection}
+\end{figure}
+Every non-raw historical method rejects a larger fraction in the highest octile than in the lowest. Fixed three-point curvature rises from 1.65\% to 3.78\%; LOESS from 6.74\% to 12.03\%. Thus rejection can be spatially selective. These differences are not proof of unfair rejection or greater true artifact incidence: the underlying signal, task and tracking quality can all vary with gaze. We do not extrapolate this result to CLEAR without a corrected-mask spatial analysis.
+\subsection{Artifact-focused exploration}\label{sec:eda_artifact}
+\textbf{What the instructions tell us.} The geometry run summarized 2,092 instruction windows from 220 artifact-task recordings. Instructions cover quiet rest, eyes closed, blinking, horizontal and vertical eye movement, head rotation and tilt, jaw clenching and repeated swallowing. Event boundaries are reconstructed from metadata onsets relative to the segment origin; the code limits windows to the recorded signal and uses a minimum duration of 0.5 s. A window is a behavioral instruction, not a timestamped corrupt pupil sample. Video and resting-state window summaries also exist (29,820 and 1,164 rows respectively); no stimulus-locked interpretation is attempted.
+
+We compare each person's median window summary within an instruction, then the median and IQR across people. For pupil and axis summaries, average the two available per-eye window medians; for binocular consistency use the window median of $|x_L-x_R|$ on paired finite observations. We keep the distinction between raw binocular difference and baseline-retained pupil diameter.
+\noindent See Fig.~\ref{fig:eda_events} in the main text for the associated visualization.
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrr}\toprule
+Instruction & Axis (deg) & $|L-R|$ & Pupil\\
+ & & (mm) & (mm)\\\midrule
+Quiet rest & 7.92 & 0.193 & 3.86\\
+Eyes closed & 9.20 & 0.219 & 3.46\\
+Blink & 7.36 & 0.198 & 3.78\\
+Eyes horizontal & 8.01 & 0.186 & 3.76\\
+Eyes vertical & 12.18 & 0.190 & 3.80\\
+Head rotation & 12.38 & 0.180 & 3.72\\
+Head tilt & 11.90 & 0.188 & 3.80\\
+Jaw clench & 8.63 & 0.175 & 3.90\\
+Swallow & 6.50 & 0.172 & 3.94\\\bottomrule
+\end{tabular}
+\caption{Median participant-level instruction summaries; pupil values refer to baseline-retained samples. Repeated quiet-rest windows are combined within participant.}\label{tab:eda_events}
+\end{table}
+Head rotation and vertical eye movement show larger median axis deflections than quiet rest. Eyes-closed windows show larger median interocular differences. The historical mask flags samples in only 26 of 2,092 windows, including just one blink-instruction window. This is not event recall: the instructions do not establish whether or when a blink occurred, and the historical blink implementation had the limitation described in Sec.~\ref{sec:journey}.
+
+\textbf{Exploration to design.} The original workflow produced six plots for one selected recording: raw timelines, gaze maps, geometry dependence, mask rasters, instruction windows and rejection by gaze. Here we report aggregate evidence rather than individual traces. Without ground truth, we use matched retention and synthetic perturbations to evaluate rejection.
+\clearpage
+\endgroup

@@ -1,10 +1,11 @@
 # HABS pupil-artifact study
 
 **Reproduce the proposed method:** [reproduce_method.ipynb](reproduce_method.ipynb)
- is the single concise notebook for the two-stage pipeline. It calls the existing
- implementation on a bundled example, with an explicitly labeled demo mode or
- parameters read from completed corrected-mask experiments. Final operating
- parameters and results remain pending execution.
+ is a self-contained notebook containing the full two-stage algorithm and a
+ minimal BDF/CSV loader, with no project-package imports or experiment-output
+ dependencies. Its constants are historical demonstration settings until the
+ corrected-mask experiments determine the final operating point. Research
+ experiments remain separate.
 
 Nine fixed-threshold masking methods evaluated under **three pillars**:
 artifact reduction, signal preservation, and data availability.

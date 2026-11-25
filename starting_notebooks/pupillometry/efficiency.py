@@ -381,7 +381,7 @@ def append_tracking(path, table):
 def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
                   warmups=1, seed=42, sizes=SIZES, memory=True, include_pilot=False,
                   synthetic_only=False, tracking_csv=None, original_only=False,
-                  five_point_mad_multiplier=None):
+                  five_point_mad_multiplier=None, include_five_point=False):
     started_utc = datetime.now(timezone.utc).isoformat()
     run_id = uuid.uuid4().hex
     data, out = Path(data_dir).resolve(), Path(out_dir).resolve()
@@ -407,11 +407,12 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
     rng = np.random.default_rng(seed)
     config = PupilConfig() if original_only else frozen_config()
     methods = BATCH_PIPELINES if original_only else BENCHMARK_PIPELINES
-    if five_point_mad_multiplier is not None:
+    if include_five_point or five_point_mad_multiplier is not None:
         if original_only:
             raise ValueError("Five-point timing is incompatible with --original-only")
         config = replace(config, curvature5_mad_multiplier=five_point_mad_multiplier)
-        methods = (*methods, *FIVE_POINT_PIPELINES)
+        five = FIVE_POINT_PIPELINES if five_point_mad_multiplier is not None else FIVE_POINT_PIPELINES[:2]
+        methods = (*methods, *five)
     rows, scaling_rows, skipped = [], [], []
     if synthetic_only:
         paths = []
@@ -524,6 +525,8 @@ def main():
     parser.add_argument("--no-memory", dest="memory", action="store_false")
     parser.add_argument("--include-pilot", action="store_true")
     parser.add_argument("--synthetic-only", action="store_true")
+    parser.add_argument("--include-five-point", action="store_true",
+                        help="Also time five-point fixed and quantile; MAD requires its multiplier")
     parser.add_argument("--five-point-mad-multiplier", type=float,
                         help="Include five-point methods at the independently selected MAD multiplier")
     parser.add_argument("--original-only", action="store_true",

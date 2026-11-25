@@ -156,6 +156,26 @@ nine-method benchmark. Use `--tracking-csv PATH` to share a
 persistent history across distinct output directories. See
 [EFFICIENCY.md](docs/EFFICIENCY.md) for protocol, outputs and caveats.
 
+## Full experiment suite
+
+The HABS entrypoint now defaults to `RUN = "full"`. It runs every implemented
+HABS experiment, using separate output folders, calibrating five-point MAD
+before timing it, and computing statistical uncertainty after the experiment
+CSV files are available. The old `RUN = "all"` remains the historical
+study + validation + geometry workflow.
+
+```bash
+python -m starting_notebooks.pupillometry.full_experiments /data out/full --n-jobs 12
+```
+
+Full efficiency timing defaults to all nonpilot recordings (rather than the
+standalone 40-recording default), with five repeats and memory tracing.
+A failed stage is recorded and independent stages still run; dependent
+stages are skipped if their prerequisites fail. The suite raises at the
+end if any required stage fails. Use a new or empty output directory.
+See [FULL_EXPERIMENTS.md](docs/FULL_EXPERIMENTS.md) for scope, dependency
+handling, optional independent external data and resource controls.
+
 ## Joint three- and five-point curvature
 
 Compare the two neighborhood sizes with fixed, quantile and independently

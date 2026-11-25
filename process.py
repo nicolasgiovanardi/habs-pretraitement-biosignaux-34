@@ -1,13 +1,20 @@
 """HABS entrypoint. Set RUN to choose the research workflows."""
 from pathlib import Path
 
-RUN = "full"  # "full", "all", "batch", "study", "validation", "geometry", "curvature", "efficiency", "adaptive", "joint_curvature"
+RUN = "calibrated_robustness"  # "calibrated_robustness", "full", "all", "batch", "study", "validation", "geometry", "curvature", "efficiency", "adaptive", "joint_curvature"
 MAX_RECORDINGS = None
 MAX_GEOMETRY_RECORDINGS = 4
 
 
 def process(data_dir: Path, out_dir: Path) -> None:
-    if RUN == "full":
+    if RUN == "calibrated_robustness":
+        from starting_notebooks.pupillometry.joint_curvature import run as calibrate
+        from starting_notebooks.pupillometry.joint_robustness import run as robustness
+
+        joint_dir = out_dir / "joint_curvature"
+        calibrate(data_dir, joint_dir, n_jobs=8)
+        robustness(data_dir, out_dir / "joint_robustness", joint_dir=joint_dir, n_jobs=8)
+    elif RUN == "full":
         from starting_notebooks.pupillometry.full_experiments import run
         run(data_dir, out_dir, n_jobs=12)
     elif RUN == "all":

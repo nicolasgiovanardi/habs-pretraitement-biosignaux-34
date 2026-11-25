@@ -21,8 +21,11 @@
 \makeatletter
 \apptocmd{\@maketitle}{%
   \noindent\begin{minipage}{\textwidth}
-  \centering\includegraphics[width=.80\textwidth]{approach_overview.png}
-  \captionof{figure}{\method{} overview. Starting from the raw pupil signal, we mask invalid and blink-related samples, reject local distortions with adaptive five-point curvature, and retain the original accepted values. The bottom panel illustrates the intuition (schematic).}\label{fig:pipeline}
+  \centering
+  \IfFileExists{figures/approach_overview.png}
+    {\includegraphics[width=.80\textwidth]{approach_overview.png}}
+    {\includegraphics[width=.80\textwidth]{pipeline.pdf}}
+  \captionof{figure}{\method{} overview. Starting from the raw pupil signal, we mask invalid and blink-related samples, reject local distortions with adaptive five-point curvature, and retain the original accepted values. The illustration is schematic.}\label{fig:pipeline}
   \end{minipage}\par\vspace{.4em}%
 }{}{\PackageError{overview}{Could not insert approach overview}{Check the title definition in the active style.}}
 \makeatother

@@ -1,12 +1,15 @@
 # CLEAR — HABS Team 34 research report
 
-> **Repository asset status:** The LaTeX sources and figure-generation script are committed. The binary `figures/` assets were not transferred. To compile the exact latest report, copy the `habs_paper/figures/` directory from the complete `HABS_Team34_CLEAR_full_cohort_LaTeX.zip` source archive into this directory. Figure 1 must be the new CLEAR overview image, `figures/approach_overview.png`. The compiled PDF is not committed.
+> **Repository asset status:** The LaTeX sources and figure assets are included. Figure 1 uses `figures/approach_overview.png` when available and falls back to the reproducible `figures/pipeline.pdf`. The compiled PDF is generated locally.
 
 `main.tex` is the main manuscript (exactly eight main-content pages in the supplied build), `appendix.tex` contains the technical supplement, and `figures/` contains twelve vector PDF figures and the supplied CLEAR approach overview PNG (Figure 1). `references.bib` contains the ten journal references; `main.tex` has a self-contained `thebibliography` to permit compilation without BibTeX.
 
 ## Compile
 
-Run twice in this directory:
+From the repository root, compile:
+    latexmk -cd -pdf -interaction=nonstopmode -halt-on-error report/main.tex
+
+The PDF is written to `report/main.pdf`. To build with pdfLaTeX directly, run twice in this directory:
 
     pdflatex -interaction=nonstopmode -halt-on-error main.tex
     pdflatex -interaction=nonstopmode -halt-on-error main.tex

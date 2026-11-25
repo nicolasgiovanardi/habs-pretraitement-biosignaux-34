@@ -5,7 +5,8 @@ from ..config import AVAILABLE_PIPELINES, EYES, PupilConfig
 from .masking import artefact_mask
 from .competitors import (loess_mask, kret_rejection_mask,
                           binocular_disagreement_masks)
-from .robust import curvature_error, dilation_speed_outliers, moving_average_error, adaptive_curvature_threshold
+from .robust import (curvature_error, five_point_curvature_error, dilation_speed_outliers,
+                     moving_average_error, adaptive_curvature_threshold)
 
 
 def clean_eye(t, x, pipeline, config):
@@ -29,6 +30,11 @@ def clean_eye(t, x, pipeline, config):
     elif pipeline in ("mask_curvature_quantile", "mask_curvature_mad"):
         score = curvature_error(t, np.where(invalid, np.nan, x))
         cutoff, _ = adaptive_curvature_threshold(score, pipeline, config)
+        invalid |= score > cutoff
+    elif pipeline in ("mask_curvature5", "mask_curvature5_quantile", "mask_curvature5_mad"):
+        score = five_point_curvature_error(t, np.where(invalid, np.nan, x))
+        cutoff = (config.curvature_cutoff_mm if pipeline == "mask_curvature5"
+                  else adaptive_curvature_threshold(score, pipeline, config)[0])
         invalid |= score > cutoff
     elif pipeline == "mask_loess":
         invalid |= loess_mask(t, x, invalid, config)

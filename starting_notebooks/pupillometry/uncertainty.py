@@ -345,7 +345,8 @@ def run(out_dir, *, curvature_dir=None, adaptive_dir=None, external_dir=None,
             p = pd.read_csv(Path(efficiency_dir)/"runtime_participant_speedups.csv")
             p["log_speedup"] = np.log(p.curvature_speedup.where(p.curvature_speedup>0))
             wide = p.pivot(index="participant",columns="method",values="log_speedup")
-            for reference in ("mask_curvature","mask_curvature_quantile","mask_curvature_mad"):
+            for reference in ("mask_curvature","mask_curvature_quantile","mask_curvature_mad",
+                              "mask_curvature5","mask_curvature5_quantile","mask_curvature5_mad"):
                 if reference not in wide:
                     continue
                 relative = wide.sub(wide[reference],axis=0).stack().rename("log_speedup").reset_index()

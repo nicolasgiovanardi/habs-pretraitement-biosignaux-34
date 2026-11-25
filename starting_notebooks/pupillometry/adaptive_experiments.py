@@ -15,6 +15,7 @@ from .evaluation.artefact_reduction import discontinuities, jump_coverage
 from .evaluation.pillars import window_availability
 from .processing.masking import artefact_mask
 from .processing.robust import (adaptive_curvature_threshold, curvature_error,
+                                five_point_curvature_error,
                                 speed, speed_threshold)
 from .curvature_experiments import load_curvature_recording, split_participants
 from .validation.run import PILOT
@@ -22,6 +23,9 @@ from .validation.run import PILOT
 FIXED = "mask_curvature"
 QUANTILE = "mask_curvature_quantile"
 MAD = "mask_curvature_mad"
+FIXED5 = "mask_curvature5"
+QUANTILE5 = "mask_curvature5_quantile"
+MAD5 = "mask_curvature5_mad"
 MULTIPLIERS = (2., 3., 4., 6., 8., 12., 16., 24., 32.)
 COUNT_PAIRS = {
     "retention_pct": ("retained_samples", "observed_samples"),
@@ -44,7 +48,7 @@ def snapshot(t, x, config):
 
 def decision(state, method, config):
     invalid, score = state
-    threshold, status = (config.curvature_cutoff_mm, "fixed") if method == FIXED else (
+    threshold, status = (config.curvature_cutoff_mm, "fixed") if method in (FIXED, FIXED5) else (
         adaptive_curvature_threshold(score, method, config))
     return invalid | (score > threshold), threshold, status
 
@@ -90,19 +94,36 @@ def evaluate_eye(t, x, config, candidates):
     sites = probe_sites(t, x, base, config)
     spike, step, pulse, spans, pulse_ids = probe_inputs(t, x, sites)
     states = [snapshot(t, z, config) for z in (spike, step, pulse)] if sites else []
+    # Same masks and probe sites; the five-point stencil requires five finite
+    # observations, not merely a finite triple. Compute it once per input.
+    need5 = any(m in (FIXED5, QUANTILE5, MAD5) for _,m,_ in candidates)
+    def wider(state, values):
+        invalid = state[0]
+        return invalid, five_point_curvature_error(t, np.where(invalid,np.nan,values))
+    base5 = wider(base,x) if need5 else None
+    states5 = [wider(s,z) for s,z in zip(states,(spike,step,pulse))] if need5 else []
+    centers = np.asarray(sites,dtype=int)
+    neighbors = np.array(sorted({c+j for c in sites for j in (-2,-1,1,2)}
+                                - set(sites)),dtype=int)
     raw_threshold = speed_threshold(speed(t, x), config.speed_mad_multiplier)
     observed = np.isfinite(x)
     rows = []
     for name, method, multiplier in candidates:
-        cfg = replace(config, curvature_mad_multiplier=multiplier) if multiplier is not None else config
-        before, threshold, status = decision(base, method, cfg)
+        is5 = method in (FIXED5, QUANTILE5, MAD5)
+        cfg = config
+        if multiplier is not None:
+            cfg = (replace(config, curvature5_mad_multiplier=multiplier) if is5
+                   else replace(config, curvature_mad_multiplier=multiplier))
+        local_base, local_states = (base5,states5) if is5 else (base,states)
+        before, threshold, status = decision(local_base, method, cfg)
         output = np.where(before, np.nan, x)
         total, covered, _ = jump_coverage(t, x, raw_threshold, before)
         residual = discontinuities(t, output, raw_threshold)
         available = window_availability(t, np.isfinite(output))
         row = dict(candidate=name, method=method, multiplier=multiplier,
                    threshold_mm=threshold, threshold_status=status,
-                   score_eligible=int(np.isfinite(base[1]).sum()),
+                   window_points=5 if is5 else 3,
+                   score_eligible=int(np.isfinite(local_base[1]).sum()),
                    observed_samples=int(observed.sum()),
                    retained_samples=int(np.isfinite(output).sum()),
                    raw_jumps=total, covered_jumps=covered,
@@ -115,14 +136,17 @@ def evaluate_eye(t, x, config, candidates):
                    spike_events=len(sites), spike_initially_retained=0, spike_new_centers=0,
                    step_events=len(sites), step_new_events=0, step_samples=0, step_new_samples=0,
                    pulse_samples=len(pulse_ids), pulse_initially_retained=0,
-                   pulse_new_rejections=0, pulse_total_rejections=0)
+                   pulse_new_rejections=0, pulse_total_rejections=0,
+                   spike_neighbor_samples=len(neighbors), spike_neighbors_initially_retained=0,
+                   spike_neighbors_new_rejections=0)
         if sites:
-            spike_mask, step_mask, pulse_mask = [decision(s, method, cfg)[0] for s in states]
-            centers = np.array(sites, dtype=int)
+            spike_mask, step_mask, pulse_mask = [decision(s, method, cfg)[0] for s in local_states]
             spike_new = spike_mask & ~before
             step_new = step_mask & ~before
             row.update(spike_initially_retained=int((~before[centers]).sum()),
                        spike_new_centers=int(spike_new[centers].sum()),
+                       spike_neighbors_initially_retained=int((~before[neighbors]).sum()),
+                       spike_neighbors_new_rejections=int(spike_new[neighbors].sum()),
                        step_new_events=sum(bool(step_new[a:b].any()) for a,b in spans),
                        step_samples=sum(b-a for a,b in spans),
                        step_new_samples=sum(int(step_new[a:b].sum()) for a,b in spans),

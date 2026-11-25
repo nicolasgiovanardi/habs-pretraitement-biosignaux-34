@@ -188,49 +188,38 @@ def summarize_preservation(out_dir):
     gap = pd.read_csv(out_dir/"synthetic_gaps.csv")
     pulse = pd.read_csv(out_dir/"synthetic_pulses.csv")
     quality = pd.read_csv(out_dir/"comparison.csv")
-    rows = []
-    for method in BATCH_PIPELINES:
-        row = quality.loc[quality.method.eq(method)].iloc[0].to_dict()
-        g = gap.loc[gap.method.eq(method)]
-        for duration, tag in ((0.1, "100ms"), (0.2, "200ms")):
-            d = g.loc[np.isclose(g.gap_duration_s, duration)]
-            participant = d.groupby("participant", as_index=False)[[
-                "eligible_gaps", "reconstructed_gaps", "scored_samples",
-                "squared_error_sum", "absolute_error_sum"]].sum()
-            e = participant.eligible_gaps.to_numpy(float)
-            k = participant.reconstructed_gaps.to_numpy(float)
-            n = participant.scored_samples.to_numpy(float)
-            row[f"gap_{tag}_success_pct_participant_mean"] = (
-                float(np.mean(100*k[e>0]/e[e>0])) if np.any(e>0) else np.nan)
-            row[f"gap_{tag}_rmse_mm_participant_mean"] = (
-                float(np.mean(np.sqrt(participant.squared_error_sum[n>0]/n[n>0])))
-                if np.any(n>0) else np.nan)
-            row[f"gap_{tag}_mae_mm_participant_mean"] = (
-                float(np.mean(participant.absolute_error_sum[n>0]/n[n>0]))
-                if np.any(n>0) else np.nan)
-            row[f"gap_{tag}_participants_scored"] = int(np.count_nonzero(n>0))
-        p = pulse.loc[pulse.method.eq(method)].groupby("participant", as_index=False)[[
-            "baseline_valid_pulse_samples", "newly_rejected_pulse_samples",
-            "baseline_valid_pulse_peaks", "retained_pulse_peaks", "measurable_pulses",
-            "amplitude_abs_error_sum_mm", "peak_time_abs_error_sum_s"]].sum()
-        e = p.baseline_valid_pulse_samples.to_numpy(float)
-        q = p.baseline_valid_pulse_peaks.to_numpy(float)
-        n = p.measurable_pulses.to_numpy(float)
-        row["new_pulse_rejection_pct_participant_mean"] = (
-            float(np.mean(100*p.newly_rejected_pulse_samples[e>0]/e[e>0]))
-            if np.any(e>0) else np.nan)
-        row["pulse_peak_retention_pct_participant_mean"] = (
-            float(np.mean(100*p.retained_pulse_peaks[q>0]/q[q>0]))
-            if np.any(q>0) else np.nan)
-        row["pulse_amplitude_mae_mm_participant_mean"] = (
-            float(np.mean(p.amplitude_abs_error_sum_mm[n>0]/n[n>0]))
-            if np.any(n>0) else np.nan)
-        row["pulse_peak_time_mae_s_participant_mean"] = (
-            float(np.mean(p.peak_time_abs_error_sum_s[n>0]/n[n>0]))
-            if np.any(n>0) else np.nan)
-        row["pulse_participants_scored"] = int(np.count_nonzero(e>0))
-        rows.append(row)
-    summary = pd.DataFrame(rows)
+    summary = quality.set_index("method").reindex(BATCH_PIPELINES)
+    keys = ["method", "participant"]
+    for duration, tag in ((.1, "100ms"), (.2, "200ms")):
+        g = gap.loc[np.isclose(gap.gap_duration_s, duration)].groupby(keys)[[
+            "eligible_gaps", "reconstructed_gaps", "scored_samples",
+            "squared_error_sum", "absolute_error_sum"]].sum()
+        eligible = g.eligible_gaps.where(g.eligible_gaps > 0)
+        scored = g.scored_samples.where(g.scored_samples > 0)
+        metrics = pd.DataFrame({
+            "success_pct": 100*g.reconstructed_gaps/eligible,
+            "rmse_mm": np.sqrt(g.squared_error_sum/scored),
+            "mae_mm": g.absolute_error_sum/scored,
+        })
+        for name, value in metrics.groupby(level="method").mean().items():
+            summary[f"gap_{tag}_{name}_participant_mean"] = value
+        summary[f"gap_{tag}_participants_scored"] = scored.groupby(level="method").count().reindex(summary.index, fill_value=0)
+    p = pulse.groupby(keys)[[
+        "baseline_valid_pulse_samples", "newly_rejected_pulse_samples",
+        "baseline_valid_pulse_peaks", "retained_pulse_peaks", "measurable_pulses",
+        "amplitude_abs_error_sum_mm", "peak_time_abs_error_sum_s"]].sum()
+    samples = p.baseline_valid_pulse_samples.where(p.baseline_valid_pulse_samples > 0)
+    peaks = p.baseline_valid_pulse_peaks.where(p.baseline_valid_pulse_peaks > 0)
+    measured = p.measurable_pulses.where(p.measurable_pulses > 0)
+    metrics = pd.DataFrame({
+        "new_pulse_rejection_pct": 100*p.newly_rejected_pulse_samples/samples,
+        "pulse_peak_retention_pct": 100*p.retained_pulse_peaks/peaks,
+        "pulse_amplitude_mae_mm": p.amplitude_abs_error_sum_mm/measured,
+        "pulse_peak_time_mae_s": p.peak_time_abs_error_sum_s/measured,
+    })
+    summary = summary.join(metrics.groupby(level="method").mean().add_suffix("_participant_mean"))
+    summary["pulse_participants_scored"] = samples.groupby(level="method").count().reindex(summary.index, fill_value=0)
+    summary = summary.reset_index()
     summary.to_csv(out_dir/"three_pillars.csv", index=False)
     columns = ["method", "retained_pct_participant_mean",
                "residual_discontinuity_rate_per_min_participant_mean",
@@ -238,30 +227,14 @@ def summarize_preservation(out_dir):
                "new_pulse_rejection_pct_participant_mean",
                "gap_100ms_success_pct_participant_mean",
                "gap_100ms_rmse_mm_participant_mean"]
-    def fmt(value):
-        return f"{value:.3f}" if pd.notna(value) else "N/A"
-    table = ["| "+" | ".join(columns)+" |",
-             "| "+" | ".join(["---"]*len(columns))+" |"]
-    for entry in summary[columns].itertuples(index=False, name=None):
-        table.append("| "+" | ".join(str(entry[0]) if j == 0 else fmt(value)
-                                     for j, value in enumerate(entry))+" |")
-    report = [
-        "# Three-pillar pupil preprocessing evaluation", "",
-        "Artifact reduction: residual extreme-speed episodes/min and raw jump coverage.",
-        "Signal preservation: incremental rejection of synthetic smooth binocular",
-        "pulses, plus conditional RMSE/MAE of a common linear interpolation",
-        "on held-out baseline-valid gaps. The nine detectors do not interpolate.",
-        "Data availability: originally observed retention, output finite coverage,",
-        "and non-overlapping two-second windows with >=80% finite samples.", "",
-        "No video or emotion timestamps are used; the released pupil stream",
-        "cannot be assumed aligned to movie frames. No accuracy against natural",
-        "artifact ground truth or real evoked-response preservation is claimed.", "",
-        *table, "",
-        "Undefined scores mean no eligible or evaluable synthetic events.",
-        "All reported averages are participant-balanced; gap error is conditional",
-        "on a successful interpolation and must be paired with success rate.", "",
-    ]
-    (out_dir/"three_pillars.md").write_text("\n".join(report), encoding="utf-8")
+    table = summary[columns].to_string(index=False, float_format=lambda v: f"{v:.3f}", na_rep="N/A")
+    (out_dir/"three_pillars.md").write_text(
+        "# Three-pillar pupil preprocessing evaluation\n\n"
+        "Participant-balanced means. Gap errors are conditional on successful interpolation. "
+        "The detectors only mask. Raw jumps and injected pulses are proxies, not natural artifact labels. "
+        "No video synchronization or emotion labels are used.\n\n"
+        + "\n".join("    "+line for line in table.splitlines()) + "\n",
+        encoding="utf-8")
     return summary
 
 

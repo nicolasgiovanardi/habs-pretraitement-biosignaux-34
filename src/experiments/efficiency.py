@@ -325,7 +325,7 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
                     logical_cpus=os.cpu_count(), cpu_model=_cpu_model(),
                     threadpools=pools, git_commit=commit,
                     versions={p: version(p) for p in ("numpy", "pandas", "scipy",
-                                                       "pyedflib", "threadpoolctl", "matplotlib")},
+                                                       "pyedflib", "threadpoolctl", "matplotlib", "statsmodels")},
                     config=asdict(config), methods=list(methods),
                     seed=seed, repeats=repeats, warmups=warmups, max_recordings=max_recordings,
                     recordings=count, participants=int(real.participants.iloc[0]) if real is not None else 0,
@@ -344,16 +344,13 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
              f"{config.curvature5_mad_multiplier}.",
              "The main speedup column retains fixed curvature as reference; pairwise CSVs include all curvature variants.", ""]
     if real is not None:
-        lines += ["| Method | Median ms | Eye samples/s | Curvature speedup (95% CI) | Retained % |",
-                  "| --- | ---: | ---: | ---: | ---: |"]
-        for r in real.itertuples():
-            lines.append(f"| {r.method} | {r.median_recording_wall_ms:.3f} | "
-                         f"{r.pooled_eye_samples_s:.0f} | {r.curvature_speedup_geomean:.3f} "
-                         f"[{r.curvature_speedup_ci_low:.3f}, {r.curvature_speedup_ci_high:.3f}] | "
-                         f"{r.participant_mean_retained_pct:.3f} |")
-        lines += ["", "Speedup > 1 favors curvature; only intervals entirely above 1",
-                  "support faster execution in this benchmark. Intervals are paired participant",
-                  "bootstrap percentiles, conditional on the sampled recordings; not simultaneous."]
+        columns = ["method", "median_recording_wall_ms", "pooled_eye_samples_s",
+                   "curvature_speedup_geomean", "curvature_speedup_ci_low",
+                   "curvature_speedup_ci_high", "participant_mean_retained_pct"]
+        table = real[columns].to_string(index=False, float_format=lambda v: f"{v:.4f}")
+        lines.extend("    "+line for line in table.splitlines())
+        lines += ["", "Speedup > 1 favors curvature. Paired participant bootstrap percentiles "
+                  "are conditional on the benchmark panel, not simultaneous."]
     lines += ["", "Peak traced allocation is not process RSS. Scaling slopes describe the",
               "measured synthetic prefix sizes, not proofs of asymptotic complexity.",
               "Runtime depends on hardware, software, and input; quality is evaluated separately.",

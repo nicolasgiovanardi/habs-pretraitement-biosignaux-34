@@ -25,7 +25,7 @@ def blink_candidates(pupil, delta=None):
     return candidate
 
 
-def _runs(mask):
+def contiguous_runs(mask):
     """Return half-open intervals of consecutive True samples."""
     transitions = np.diff(np.r_[False, mask, False].astype(np.int8))
     return zip(np.flatnonzero(transitions == 1), np.flatnonzero(transitions == -1))
@@ -42,7 +42,7 @@ def merge_blink_candidates(candidate, timestamps_us, gap_us):
     if gap_us <= 0:
         return merged
     n = len(merged)
-    for a,b in _runs(~merged):
+    for a,b in contiguous_runs(~merged):
         if a < 2 or b+2 > n:
             continue
         if (timestamps_us[b]-timestamps_us[a] <= gap_us
@@ -59,7 +59,7 @@ def blink_mask(pupil, timestamps_us, config):
     minimum = round(config.blink_min_duration_s*1_000_000)
     maximum = round(config.blink_max_duration_s*1_000_000)
     result = np.zeros(len(merged), dtype=bool)
-    for a,b in _runs(merged):
+    for a,b in contiguous_runs(merged):
         duration = timestamps_us[b-1]-timestamps_us[a]
         if minimum <= duration <= maximum:
             result[a:b] = True

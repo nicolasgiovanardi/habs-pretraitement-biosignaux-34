@@ -12,7 +12,7 @@ from scipy.signal import correlate
 from scipy.ndimage import maximum_filter1d
 
 from src.pupillometry.config import PupilConfig, BLINK_MASK_VERSION
-from src.pupillometry.masking import artefact_mask, blink_mask, blink_candidates, merge_blink_candidates
+from src.pupillometry.masking import contiguous_runs, artefact_mask, blink_mask, blink_candidates, merge_blink_candidates
 
 RATES = (100,200,400)
 DURATIONS_MS = (30,50,100,200,350,500,600)
@@ -22,11 +22,6 @@ IOU_MIN = .5
 TEMPLATE_DURATIONS_MS = (50,100,200,350,500)
 TEMPLATE_CORRELATION = .9
 TEMPLATE_DEPTH_MM = .15
-
-
-def runs(mask):
-    changes = np.diff(np.r_[False,np.asarray(mask,bool),False].astype(np.int8))
-    return list(zip(np.flatnonzero(changes==1),np.flatnonzero(changes==-1)))
 
 
 def synthesize(rate,duration_ms,depth,noise,scenario,rng):
@@ -128,7 +123,7 @@ def masks(t,x,config):
 def counts(truth,pred,rate):
     """One-to-one maximum-cardinality matching among interval IoU >= .5."""
     truth,pred = np.asarray(truth,bool),np.asarray(pred,bool)
-    true,predicted = runs(truth),runs(pred)
+    true,predicted = list(contiguous_runs(truth)),list(contiguous_runs(pred))
     matched = []
     if true and predicted:
         iou = np.zeros((len(true),len(predicted)))

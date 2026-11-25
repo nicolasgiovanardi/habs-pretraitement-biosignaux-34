@@ -14,11 +14,11 @@ from scipy.signal import resample_poly
 from threadpoolctl import threadpool_limits
 
 from src.experiments.calibration import FIXED, MAD, QUANTILE, FIXED5, MAD5, QUANTILE5
-from src.experiments.ablation import AMPLITUDES_MM, DURATIONS_S, TARGET_RATES_HZ, NOISE_FRACTIONS, MISSING_FRACTIONS, BLOCK_GAPS_S, _runs, _select_sites
+from src.experiments.ablation import AMPLITUDES_MM, DURATIONS_S, TARGET_RATES_HZ, NOISE_FRACTIONS, MISSING_FRACTIONS, BLOCK_GAPS_S, _select_sites
 from src.pupillometry.config import EYES
 from src.pupillometry.loader import discover_recordings, recording_metadata, load_pupil_recording, MissingOculometryError
 from src.pupillometry.config import REFERENCE_CONFIG
-from src.pupillometry.masking import artefact_mask
+from src.pupillometry.masking import artefact_mask, contiguous_runs
 from src.pupillometry.curvature import curvature_error, local_linear_loo_score, adaptive_curvature_threshold
 from src.evaluation.uncertainty import curve_table, ratio_people, fixed_reference
 
@@ -58,7 +58,7 @@ def perturbations(t,x,valid,rng,replicates):
     """Identical perturbation realization for every method; mask is frozen."""
     sd = np.std(x[valid]) if valid.any() else 0.
     ids = np.flatnonzero(valid)
-    runs = _runs(valid)
+    runs = list(contiguous_runs(valid))
     for rep in range(replicates):
         noise = rng.normal(size=len(ids))
         for level in NOISE_FRACTIONS:
@@ -178,7 +178,7 @@ def resampled_segments(t,x,valid,target):
     ratio = Fraction(target/native).limit_denominator(1000)
     actual = native*ratio.numerator/ratio.denominator
     segments = []
-    for a,b in _runs(valid):
+    for a,b in contiguous_runs(valid):
         if b-a<20:
             continue
         y = resample_poly(x[a:b],ratio.numerator,ratio.denominator,padtype="line")

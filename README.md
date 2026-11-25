@@ -80,7 +80,10 @@ The root process.py is the HABS entry point. Its current default runs joint cali
 
 The package entry point is clean_pupil(frame) in src/pupillometry/clear.py.
 It defaults to the selected five-point quantile method. Comparison scripts
-explicitly choose other methods. No pymovements installation is required.
+explicitly choose other methods. No pymovements installation is required. The experiments use NumPy,
+SciPy, Pandas, scikit-learn and Statsmodels rather than a separate
+experiment framework. Historical time-window LOESS and BCa/band protocols
+are preserved to reproduce the published comparisons.
 
 ## Protocols
 

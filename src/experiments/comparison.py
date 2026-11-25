@@ -126,45 +126,25 @@ def summarize(quality_path, out_dir):
     comparison = pd.DataFrame(rows)
     comparison.to_csv(out_dir / "comparison.csv", index=False)
 
-    def fmt(x):
-        return f"{x:.2f}" if pd.notna(x) else "N/A"
-
-    lines = [
-        "# Nine-method descriptive comparison", "",
-        f"Participants: {q.participant.nunique()}; recording-eyes: {q[key].drop_duplicates().shape[0]}.",
-        "All methods were evaluated on the same recordings at their declared fixed thresholds.",
-        "", "| Method | Retained % | Final finite % | Usable 2-s windows % | Raw jump coverage % | Residual jumps/min | Median speed (mm/s) | P95 speed (mm/s) |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-    ]
-    for item in comparison.itertuples():
-        lines.append(
-            f"| `{item.method}` | {fmt(item.retained_pct_participant_mean)} | "
-            f"{fmt(item.final_finite_pct_participant_mean)} | "
-            f"{fmt(item.usable_2s_window_pct_participant_mean)} | "
-            f"{fmt(item.jump_coverage_pct_participant_mean)} | "
-            f"{fmt(item.residual_discontinuity_rate_per_min_participant_mean)} | "
-            f"{fmt(item.median_abs_speed_mm_s_participant_mean)} | "
-            f"{fmt(item.p95_abs_speed_mm_s_participant_mean)} |"
-        )
-    lines.extend([
-        "", "## Interpretation", "",
-        "These methods generally retain different fractions of data. Higher raw jump",
-        "coverage at lower retention is not evidence of a superior detector at",
-        "equal data loss. The jump episodes are defined from raw speed, not",
-        "independently adjudicated artifacts. Pooled and participant-level values",
-        "are both in `comparison.csv`; missing jump episodes are excluded from",
-        "the participant-level coverage mean.",
-        "All columns are participant means: residual jumps/min uses valid-pair",
-        "exposure within each participant, and speed summaries first average",
-        "recording-eye medians/95th percentiles within each participant.",
-        "These speed summaries are not pooled quantiles of all samples.",
-        "Usable windows are nonoverlapping 2-second intervals retaining at least",
-        "80% of samples; they are not video trials. The numerator and denominator",
-        "of usable-window coverage are summed within participant first.",
-        "Eye timestamps are reconstructed from BDF export metadata.",
-        "",
-    ])
-    (out_dir / "analysis.md").write_text("\n".join(lines), encoding="utf-8")
+    columns = {
+        "method": "Method",
+        "retained_pct_participant_mean": "Retained %",
+        "final_finite_pct_participant_mean": "Final finite %",
+        "usable_2s_window_pct_participant_mean": "Usable 2-s windows %",
+        "jump_coverage_pct_participant_mean": "Raw jump coverage %",
+        "residual_discontinuity_rate_per_min_participant_mean": "Residual jumps/min",
+        "median_abs_speed_mm_s_participant_mean": "Median speed (mm/s)",
+        "p95_abs_speed_mm_s_participant_mean": "P95 speed (mm/s)",
+    }
+    table = comparison[list(columns)].rename(columns=columns).to_string(
+        index=False, float_format=lambda v: f"{v:.2f}", na_rep="N/A")
+    (out_dir/"analysis.md").write_text(
+        "# Nine-method descriptive comparison\n\n"
+        f"Participants: {q.participant.nunique()}; recording-eyes: {q[key].drop_duplicates().shape[0]}.\n\n"
+        "Participant-balanced means at fixed parameters, not matched retention. "
+        "Raw jump episodes are proxies. Speed summaries average recording-eye summaries, "
+        "not pooled samples. Timestamps are reconstructed from export metadata.\n\n"
+        + "\n".join("    "+line for line in table.splitlines()) + "\n", encoding="utf-8")
     return comparison
 
 

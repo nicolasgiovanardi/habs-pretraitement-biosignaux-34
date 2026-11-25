@@ -2,6 +2,8 @@
 import argparse
 import json
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
+from scipy.stats import bootstrap
 import pandas as pd
 from dataclasses import replace, asdict
 from pathlib import Path
@@ -51,8 +53,9 @@ def probe_sites(t, x, state, config, max_sites=8):
     guard = radius + max(2, int(round(.1/dt)))
     safe = (~invalid & np.isfinite(score) & (score <= config.curvature_cutoff_mm)
             & (x >= config.diameter_min_mm+1.) & (x <= config.diameter_max_mm-1.))
-    sites = [c for c in range(guard+1, len(t)-guard-1, 2*guard+1)
-             if safe[c-guard:c+guard+1].all()]
+    centers = np.arange(guard+1, len(t)-guard-1, 2*guard+1)
+    sites = (centers[sliding_window_view(safe, 2*guard+1)[centers-guard].all(axis=1)].tolist()
+             if centers.size else [])
     if len(sites) > max_sites:
         sites = [sites[i] for i in np.linspace(0, len(sites)-1, max_sites).astype(int)]
     return sites
@@ -182,9 +185,8 @@ def participant_metrics(frame):
 def summarize(frame):
     people = participant_metrics(frame)
     metrics = [*COUNT_PAIRS, "residual_jumps_min"]
-    summary = people.groupby("candidate")[metrics].mean()
-    for metric in metrics:
-        summary[metric+"_n"] = people.groupby("candidate")[metric].count()
+    groups = people.groupby("candidate")[metrics]
+    summary = groups.mean().join(groups.count().add_suffix("_n"))
     summary["participants"] = people.groupby("candidate").participant.nunique()
     summary["median_threshold_mm"] = frame.groupby("candidate").threshold_mm.median()
     summary["fallback_recording_eyes"] = frame.assign(
@@ -218,8 +220,8 @@ def paired_differences(people, seed=42, repeats=4000):
                 continue
             delta = (wide[candidate]-wide["fixed"]).dropna().to_numpy()
             n = len(delta)
-            ci = (np.quantile(delta[rng.integers(0,n,size=(repeats,n))].mean(axis=1), [.025,.975])
-                  if n > 1 else [np.nan,np.nan])
+            ci = (bootstrap((delta,), np.mean, n_resamples=repeats, method="percentile",
+                            random_state=rng).confidence_interval if n > 1 else (np.nan, np.nan))
             rows.append(dict(candidate=candidate, metric=metric, paired_participants=n,
                              mean_difference=float(delta.mean()) if n else np.nan,
                              ci_low=ci[0], ci_high=ci[1]))
@@ -306,11 +308,8 @@ def run_adaptive(data_dir, out_dir, *, n_jobs=3, seed=42, include_pilot=False,
              "Synthetic probes are not physiological or natural artifact ground truth.",
              "The original nine-method batch and fixed threshold are unchanged.", ""]
     if test_summary is not None:
-        lines += ["| Candidate | Retention % | Jump coverage % | Spike detection % | Pulse loss % |",
-                  "| --- | ---: | ---: | ---: | ---: |"]
-        for r in test_summary.itertuples():
-            lines.append(f"| {r.candidate} | {r.retention_pct:.3f} | {r.jump_coverage_pct:.3f} | "
-                         f"{r.spike_detection_pct:.3f} | {r.pulse_rejection_pct:.4f} |")
+        table = test_summary[["candidate", "retention_pct", "jump_coverage_pct", "spike_detection_pct", "pulse_rejection_pct"]].to_string(index=False, float_format=lambda v: f"{v:.4f}")
+        lines.extend("    "+line for line in table.splitlines())
     (out/"adaptive_report.md").write_text("\n".join(lines)+"\n", encoding="utf-8")
     return metadata
 
@@ -345,9 +344,8 @@ def summarize_joint(frame):
     metrics = ["spike_neighbor_loss_pct","score_eligible_pct"]
     people = people.merge(sums[["participant","candidate",*metrics]],
                           on=["participant","candidate"],validate="one_to_one")
-    extra = people.groupby("candidate")[metrics].mean()
-    for metric in metrics:
-        extra[metric+"_n"] = people.groupby("candidate")[metric].count()
+    groups = people.groupby("candidate")[metrics]
+    extra = groups.mean().join(groups.count().add_suffix("_n"))
     summary = summary.merge(extra.reset_index(),on="candidate",validate="one_to_one")
     return summary, people
 
@@ -461,12 +459,8 @@ def run(data_dir,out_dir,*,n_jobs=3,seed=42,include_pilot=False,max_recordings=N
              "The comparison is retrospective; synthetic probes and jumps are not natural artifact labels.",
              "Intervals and tests compare five vs three within threshold policy.", ""]
     if test_summary is not None:
-        lines += ["| Candidate | Retention % | Jump coverage % | Spike detection % | Pulse loss % | Neighbor loss % |",
-                  "| --- | ---: | ---: | ---: | ---: | ---: |"]
-        for r in test_summary.itertuples():
-            lines.append(f"| {r.candidate} | {r.retention_pct:.3f} | {r.jump_coverage_pct:.3f} | "
-                         f"{r.spike_detection_pct:.3f} | {r.pulse_rejection_pct:.4f} | "
-                         f"{r.spike_neighbor_loss_pct:.3f} |")
+        table = test_summary[["candidate", "retention_pct", "jump_coverage_pct", "spike_detection_pct", "pulse_rejection_pct", "spike_neighbor_loss_pct"]].to_string(index=False, float_format=lambda v: f"{v:.4f}")
+        lines.extend("    "+line for line in table.splitlines())
     (out/"joint_report.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
     return meta
 

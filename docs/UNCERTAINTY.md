@@ -46,6 +46,12 @@ matched-retention validation runner's pooled-ratio CIs are not replaced.
 
 ## Intervals and hypothesis tests
 
+Holm adjustment uses Statsmodels and paired contrast tests use SciPy
+(one-sample t tests on participant differences). The custom BCa mean
+implementation is retained for the documented finite-bootstrap tail
+checks, shared resampling weights and explicit undefined-interval statuses.
+The simultaneous bands also retain their original complete-case protocol.
+
 For each condition and contrast: percentile and BCa 95% bootstrap intervals
 for participant means (4,000 replicates by default). The BCa acceleration
 uses the closed-form jackknife influence of the mean; bias correction uses

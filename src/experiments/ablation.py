@@ -8,6 +8,7 @@ from pathlib import Path
 import zlib
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 import pandas as pd
 from joblib import Parallel, delayed, parallel_config
 from scipy.signal import resample_poly
@@ -15,7 +16,7 @@ from scipy.signal import resample_poly
 from src.pupillometry.config import PupilConfig
 from src.pupillometry.loader import discover_recordings, load_pupil_recording, MissingOculometryError
 from src.evaluation.metrics import jump_coverage, discontinuities
-from src.pupillometry.masking import artefact_mask
+from src.pupillometry.masking import artefact_mask, contiguous_runs
 from src.pupillometry.curvature import curvature_error, local_linear_loo_score, speed, speed_threshold
 from src.experiments.validation import PILOT
 
@@ -30,13 +31,6 @@ MISSING_FRACTIONS = (0.01, 0.05, 0.10, 0.20)
 BLOCK_GAPS_S = (0.05, 0.10, 0.20, 0.50)
 TARGET_RETENTION = (97, 98, 99)
 CURVATURE_THRESHOLD_MM = 0.293
-
-
-def _runs(mask):
-    mask = np.asarray(mask, dtype=bool)
-    starts = np.flatnonzero(mask & ~np.r_[False, mask[:-1]])
-    stops = np.flatnonzero(mask & ~np.r_[mask[1:], False]) + 1
-    return list(zip(starts, stops))
 
 
 def _base_signal(t, x, config):
@@ -98,12 +92,10 @@ def _select_sites(t, valid, score, threshold, max_sites=4, guard_s=0.75):
     dt = float(np.median(np.diff(t)))
     guard = max(4, int(np.ceil(guard_s/dt)))
     stride = max(2*guard+1, int(round(1.5/dt)))
-    candidates = []
-    for center in range(guard+1, len(t)-guard-1, stride):
-        lo, hi = center-guard, center+guard+1
-        if (valid[lo:hi].all() and np.isfinite(score[lo:hi]).all()
-                and np.all(score[lo:hi] <= threshold)):
-            candidates.append(center)
+    centers = np.arange(guard+1, len(t)-guard-1, stride)
+    safe = valid & np.isfinite(score) & (score <= threshold)
+    candidates = (centers[sliding_window_view(safe, 2*guard+1)[centers-guard].all(axis=1)].tolist()
+                  if centers.size else [])
     if len(candidates) > max_sites:
         candidates = [candidates[i] for i in
                       np.linspace(0, len(candidates)-1, max_sites).astype(int)]
@@ -276,7 +268,7 @@ def noise_missingness_rows(rec, eye, t, x, valid, config, replicates=3, seed=42)
         for replicate in range(replicates):
             available = valid.copy()
             width = max(1, int(round(duration/np.median(np.diff(t)))))
-            runs = [(a, b) for a, b in _runs(valid) if b-a >= width]
+            runs = [(a, b) for a, b in contiguous_runs(valid) if b-a >= width]
             if runs:
                 a, b = runs[int(rng.integers(0, len(runs)))]
                 start = int(rng.integers(a, b-width+1))
@@ -301,7 +293,7 @@ def sampling_rate_rows(rec, eye, t, x, valid, config):
         aggregates = {name: dict(eligible=0, rejected=0, events=0, detected=0,
                                  segments=0, pulse_samples=0, pulse_rejected=0)
                       for name in ("fixed", "dt_squared")}
-        for start, stop in _runs(valid):
+        for start, stop in contiguous_runs(valid):
             if stop-start < 20:
                 continue
             y = resample_poly(x[start:stop], ratio.numerator, ratio.denominator, padtype="line")
@@ -573,37 +565,14 @@ def cohort_size_scaling(rows, repeats=200, seed=42):
 
 
 def _write_report(out, metadata, global_threshold):
-    lines = [
-        "# Curvature ablation and scaling experiments", "",
-        f"Participants: {metadata['participants']}; recordings: {metadata['recordings']}.",
-        (f"Development-derived threshold (97.7% score quantile, participant-median): "
-         f"{global_threshold:.4f} mm." if np.isfinite(global_threshold)
-         else "Development-derived threshold unavailable (insufficient participants)."),
-        "", "## Experiments and outputs", "",
-        "1. Threshold sensitivity: curvature cutoffs from 0.05 to 0.80 mm.",
-        "2. Sampling-rate robustness: anti-aliased resampling to 50–150 Hz; fixed",
-        "   versus dt-squared threshold scaling. This scaling is approximate for",
-        "   smooth curvature and is not expected to preserve impulse response.",
-        "3. Artifact amplitude/duration: positive/negative impulse, step, ramp and",
-        "   oscillation injections across 0.05–1.00 mm and 0.025–0.50 s.",
-        "4. Neighborhood ablation: leave-one-out local linear prediction using",
-        "   3/5/7/9 points, compared at 97/98/99% matched retention.",
-        "5. Noise/missingness: Gaussian noise, random dropout and contiguous gaps.",
-        "6. Participant threshold generalization: 70/30 participant split; the",
-        "   global threshold is the median participant 97.7th score percentile",
-        "   on development participants. Participant-specific test thresholds",
-        "   are unsupervised within-person references, not held-out estimates.",
-        "7. Cohort-size scaling: repeated participant subsamples; intervals show",
-        "   subset-estimate stability, not independent external validation.", "",
-        "## Interpretation limits", "",
-        "Raw-speed jump coverage is a proxy, not labeled artifact sensitivity.",
-        "Synthetic disturbances are controlled probes, not natural-artifact truth.",
-        "No video timestamps or emotion labels are used. Sampling times are",
-        "reconstructed from the BDF export. The production threshold remains",
-        "0.293 mm; these experiments do not change it automatically.",
-        "", "See the CSV files for recording-level numerators and denominators.", "",
-    ]
-    (out/"curvature_experiments.md").write_text("\n".join(lines), encoding="utf-8")
+    (out/"curvature_experiments.md").write_text(
+        "# Curvature ablation and scaling experiments\n\n"
+        f"Participants: {metadata['participants']}; recordings: {metadata['recordings']}.\n"
+        f"Development-derived threshold: {global_threshold:.4f} mm (NaN if unavailable).\n\n"
+        "See the CSVs and curvature_experiment_metadata.json for results and parameters. "
+        "See docs/CURVATURE_EXPERIMENTS.md for protocols and limitations. "
+        "Raw-speed jumps and synthetic probes are not natural artifact labels.\n",
+        encoding="utf-8")
 
 
 def run_curvature_experiments(data_dir, out_dir, *, participants=None,

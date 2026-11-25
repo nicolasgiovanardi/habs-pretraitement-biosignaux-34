@@ -6,7 +6,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.special import ndtr, ndtri
-from scipy.stats import t as student_t
+from scipy.stats import sem, ttest_1samp
+from statsmodels.stats.multitest import multipletests
 from threadpoolctl import threadpool_limits
 
 ALPHA = .05
@@ -15,16 +16,13 @@ MARGIN_PP = .5
 
 
 def holm(pvalues):
-    """Holm step-down adjusted p-values; undefined tests count as p=1."""
+    """Undefined tests remain missing but count toward the Holm family."""
     p = np.asarray(pvalues, float)
+    if not p.size:
+        return p
     finite = np.isfinite(p)
-    safe = np.where(finite, p, 1.)
-    order = np.argsort(safe, kind="stable")
-    adjusted = np.empty(len(p))
-    adjusted[order] = np.minimum(1., np.maximum.accumulate(
-        (len(p)-np.arange(len(p)))*safe[order]))
+    adjusted = multipletests(np.where(finite, p, 1.), method="holm")[1]
     return np.where(finite, adjusted, np.nan)
-
 
 def bootstrap_means(values, rng, repeats):
     """Resample complete participant rows; common draws across columns."""
@@ -98,23 +96,18 @@ def simultaneous_band(wide, rng, repeats=REPEATS):
 
 
 def mean_test(values, null=0., alternative="two-sided"):
-    """Paired t approximation on participant contrasts; not exact without normality."""
-    x = np.asarray(values,float)
+    """One-sample t test on paired contrasts; constants stay undefined."""
+    x = np.asarray(values, float)
     x = x[np.isfinite(x)]
-    n = len(x)
-    m = float(x.mean()) if n else np.nan
-    result = dict(n=n, mean=m, se=np.nan, p=np.nan, lower95=np.nan, upper95=np.nan)
-    if n < 2 or np.ptp(x)==0:
+    result = dict(n=len(x), mean=float(x.mean()) if len(x) else np.nan,
+                  se=np.nan, p=np.nan, lower95=np.nan, upper95=np.nan)
+    if len(x) < 2 or np.ptp(x) == 0:
         return result
-    se = x.std(ddof=1)/np.sqrt(n)
-    z = (m-null)/se
-    p = (student_t.sf(z,n-1) if alternative=="greater" else
-         student_t.cdf(z,n-1) if alternative=="less" else
-         2*student_t.sf(abs(z),n-1))
-    q = student_t.ppf(.95,n-1)
-    result.update(se=se,p=float(p),lower95=m-q*se,upper95=m+q*se)
+    test = ttest_1samp(x, null, alternative=alternative)
+    interval = ttest_1samp(x, 0.).confidence_interval(confidence_level=.90)
+    result.update(se=float(sem(x)), p=float(test.pvalue),
+                  lower95=interval.low, upper95=interval.high)
     return result
-
 
 def ratio_people(frame, keys, ratios, averages=()):
     """Pool valid counts within participant; undefined denominators stay missing."""

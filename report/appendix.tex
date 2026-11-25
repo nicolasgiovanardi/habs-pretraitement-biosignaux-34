@@ -1,5 +1,5 @@
 \appendix
-\section{Operating configuration}\label{sec:config}
+\section{CLEAR operating configuration}\label{sec:config}
 \begin{table}[H]\centering\small
 \begin{tabular}{ll}\toprule Parameter & Value \\\midrule
 Diameter range & 1--9 mm\\
@@ -13,8 +13,8 @@ Curvature threshold & $Q_{0.977}$\\
 Minimum eligible scores & 40\\
 Fallback cutoff & 0.293 mm\\
 \bottomrule\end{tabular}
-\caption{Selected operating point, corresponding to \texttt{elapsed-gap-nonzero-diff-v2}. The selected quantile policy does not require a MAD multiplier.}\label{tab:config}\end{table}
-The repository \url{https://github.com/XuananLe/habs-pretraitement-biosignaux-34} contains a self-contained \texttt{reproduce\_method.ipynb}. The configuration specified here is the chosen method; the notebook's reference defaults are not evidence of a finalized run. The paper describes the method evaluated by the corrected joint experiment. To reproduce the result, set five points and the quantile policy, use the same mask and retain the fixed fallback. No interpolation is part of the proposed preprocessing.
+\caption{\method{} operating point, corresponding to \texttt{elapsed-gap-nonzero-diff-v2}. The selected quantile policy does not require a MAD multiplier.}\label{tab:config}\end{table}
+The repository \url{https://github.com/XuananLe/habs-pretraitement-biosignaux-34} contains a self-contained \texttt{reproduce\_method.ipynb}. The configuration specified here defines \method; the notebook's reference defaults are not evidence of a finalized run. \method{} is the five-point quantile configuration (Q5) evaluated in the corrected joint experiment. To reproduce the result, set five points and the quantile policy, use the same mask and retain the fixed fallback. No interpolation is part of \method.
 
 \section{Mathematical proofs}
 \subsection{Affine invariance and smooth-signal bound}
@@ -83,7 +83,7 @@ Fixed 5 & 157.195 & 99.007 & 0 & 65.986\\
 MAD 3 & 138.866 & 98.904 & .000260 & 71.991\\
 MAD 5 & 116.982 & 98.779 & .000170 & 75.994\\
 Q 3 & 140.150 & 99.430 & .002637 & 70.753\\
-Q 5 & 134.820 & 99.519 & .000808 & 72.153\\\bottomrule
+CLEAR & 134.820 & 99.519 & .000808 & 72.153\\\bottomrule
 \end{tabular}\caption{Remaining primary held-out quality metrics. Pulse is incremental smooth-pulse rejection; step is incremental center detection. These columns are not interchangeable with total affected-sample loss.}\end{table}
 \begin{table}[H]\centering\scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{rrrrl}\toprule
@@ -156,7 +156,7 @@ Template + invalid & 90.48 & 70.59 & 0.000\\
 \bottomrule\end{tabular}\caption{Event recall and complete-scenario non-event loss (\%). Gap, padding and difference-rule sensitivity are synthetic diagnostics; they do not select new production blink parameters.}\end{table}
 The complete benchmark tests a range of duration limits and mask settings. Candidate-only flags do not enforce the accepted event length. The gap variations require two candidate samples on either side and are not a controlled interruption-length experiment. Retaining the current rule avoids tuning the blink mask to an unvalidated synthetic template.
 \subsection{Broader baseline comparison}
-\begin{figure}[H]\centering\includegraphics[width=.75\textwidth]{nine_methods.pdf}\caption{Corrected-mask initial nine-method study. Curvature offers greater coverage than size and moving average at similar retention; LOESS removes more data. No Q5 point is placed on this different cohort's plot.}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.75\textwidth]{nine_methods.pdf}\caption{Corrected-mask initial nine-method study. Curvature offers greater coverage than size and moving average at similar retention; LOESS removes more data. No \method{} (Q5) point is placed on this different cohort's plot.}\end{figure}
 \clearpage
 \section{Extended robustness plots}
 \noindent Robustness uses 394 recordings from 105 held-out participants (104 for defined amplitude-duration metrics). Gaussian noise fractions are $0,.01,.02,.05,.1$ of each baseline standard deviation. Random dropout fractions are $0,.01,.05,.1,.2$; contiguous gaps are $0,.05,.1,.2,.5$ s. Resampling targets 50, 75, 100, 125 and 150 Hz when below the native rate. Runs are processed separately so downsampling does not bridge missing intervals. Results quantify sensitivity to the tested perturbations, not to arbitrary recording conditions.
@@ -181,9 +181,9 @@ Moving avg. & 7.776 & 10.665\\
 Q 3 & 6.918 & 10.665\\
 MAD 3 & 7.602 & 10.665\\
 Fixed 5 & 8.125 & 10.665\\
-Q 5 & 8.673 & 10.665\\
+CLEAR & 8.673 & 10.665\\
 MAD 5 & 9.433 & 10.666\\
-\bottomrule\end{tabular}\caption{Full 14-method runtime panel. $^\dagger$Median peak traced allocation on real recordings, not process RSS.}\end{table}
+\bottomrule\end{tabular}\caption{Full 14-method runtime panel; \method{} corresponds to Q5 in the plots. $^\dagger$Median peak traced allocation on real recordings, not process RSS.}\end{table}
 \twocolumn
 \section{Statistical inference and provenance}
 The primary corrected-mask joint experiment pools sample/event counts within participant and compares the resulting participant-level ratios. For each metric, paired differences are calculated on participants with both outcomes defined. We use 4,000 participant bootstrap draws with seed 42 to estimate percentile and bias-corrected accelerated (BCa) intervals~\cite{efron1987}. Where available, simultaneous bands use max standardized bootstrap deviations across complete-case participants within a family and metric. Tests use paired $t$ approximations and Holm adjustment~\cite{holm1979} within a family of comparisons per metric. Noninferiority, equivalence and joint tests are separate families. The noninferiority null is $H_0:\Delta R\le-0.5$ percentage points, with alternative $\Delta R>-0.5$. The joint claim also requires positive jump coverage; the intersection-union $p$-value is the maximum of the two component one-sided $p$-values before adjustment. Equivalence uses two one-sided tests~\cite{schuirmann1987} within $[-0.5,+0.5]$ pp. These are retrospective statistical comparisons under the chosen estimands and margin, not population-level clinical validation.

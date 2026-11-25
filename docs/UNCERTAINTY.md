@@ -9,8 +9,7 @@ change any detector or threshold.
         --adaptive-dir out/adaptive \
         --efficiency-dir out/efficiency
 
-Supply only the available input directories; --external-dir out/external
-supports the frozen external protocol. Input directories must contain the
+Supply only available input directories. They must contain the
 original detailed CSVs, not just Markdown reports or summary CSVs.
 Default seed=42, repeats=4000; --repeats and --margin-pp are configurable.
 Efficiency requires runtime_participant_speedups.csv (a real-recording run).
@@ -35,7 +34,7 @@ the rates). Between rates, the eligible recordings can differ; simultaneous
 bands restrict to common participants, not necessarily common recording-eyes.
 The paired sampling contrast is scaled vs fixed within the same rate.
 
-For adaptive and external evaluation, use the participant CSVs as produced
+For adaptive evaluation, use the participant CSVs as produced
 by the corresponding runner. For efficiency use log participant speedups,
 then exponentiate estimates and intervals. Each available curvature variant
 is a separate reference family; ratios are recomputed on paired participants. For retrospective threshold generalization, use the
@@ -64,13 +63,13 @@ and estimate separately from available-case pointwise count and estimate.
 Bands for empirically constant columns are flagged and degenerate. They
 are not clipped to percentage bounds. Families: threshold sweep, injection
 shape/sign, neighborhood, sampling rate, perturbation type/unit, threshold
-generalization, adaptive development/held-out, external and efficiency.
+generalization, adaptive development/held-out and efficiency.
 Each metric has its own family; this is not experiment-wide simultaneous
 coverage across all metrics. The paired contrasts use the same participant
 row, and Holm-adjusted two-sided paired t p-values within family/metric.
 References are fixed 0.293 mm for threshold, 3 points within retention
 target for neighborhood, fixed threshold within rate for sampling, level
-zero for noise/missingness, fixed for adaptive/external/generalization and
+zero for noise/missingness, fixed for adaptive/generalization and
 each curvature reference for its own efficiency family. Injection conditions have bands but no
 arbitrary pairwise hypothesis tests. Development-grid inference is
 descriptive: adjusted p-values are suppressed after selection.

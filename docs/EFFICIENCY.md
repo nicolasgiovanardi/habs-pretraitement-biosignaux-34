@@ -1,11 +1,5 @@
 # Computational efficiency protocol
 
-> **Blink-mask version 2:** All current workflows use corrected elapsed-time
-> gap merging and a nonzero finite-difference quantile. Historical results
-> and operating-point calibration used the earlier mask. The old fixed
-> cutoff 0.293 mm, quantile 0.977 and three-point MAD multiplier 8 are retained
-> as reference settings, not revalidated by this code change. See
-> [BLINK_MASK.md](BLINK_MASK.md) for the exact behavior and rerun requirements.
 
 Benchmark eleven methods through clean_pupil: the original nine pipelines and
 both adaptive curvature variants, using the frozen HABS calibration (MAD
@@ -116,4 +110,4 @@ Five-point candidates can optionally be included after separate calibration:
     python -m src.pupillometry.benchmarks.efficiency DATA OUT --five-point-mad-multiplier SELECTED_VALUE
 
 This runs fourteen methods and adds five-point speedup references. The
-existing eleven-method benchmark remains the default. See JOINT_CURVATURE.md.
+existing eleven-method benchmark remains the default. See CURVATURE_EXPERIMENTS.md#joint-threefive-point-comparison.

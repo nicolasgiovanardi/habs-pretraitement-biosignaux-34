@@ -14,7 +14,7 @@ def utc_now():
 
 def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
         efficiency_max_recordings=0, efficiency_repeats=5, memory=True,
-        geometry_max_plots=1, external_manifest=None):
+        geometry_max_plots=1):
     data, out = Path(data_dir).resolve(), Path(out_dir).resolve()
     if not data.is_dir():
         raise FileNotFoundError(data)
@@ -25,12 +25,6 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
     if (n_jobs<1 or bootstrap_repeats<1000 or efficiency_max_recordings<0
             or efficiency_repeats<1 or geometry_max_plots<0):
         raise ValueError("Invalid job, bootstrap, efficiency or plot settings")
-    external = Path(external_manifest).resolve() if external_manifest is not None else None
-    if external is not None:
-        if not external.is_file():
-            raise FileNotFoundError(external)
-        if external.parent == out or external.parent in out.parents:
-            raise ValueError("Output directory must be outside the independent input cohort")
     from ..config import BLINK_MASK_VERSION
     from .blink_synthetic import run as blink_synthetic
     from .study import run_study
@@ -43,7 +37,6 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
     from .joint_robustness import run as robustness
     from ..benchmarks.efficiency import run_benchmark
     from ..evaluation.uncertainty import run as uncertainty
-    from .external_validation import run as external_run
 
     out.mkdir(parents=True,exist_ok=True)
     try:
@@ -56,7 +49,6 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
                     efficiency_max_recordings=efficiency_max_recordings,
                     efficiency_repeats=efficiency_repeats,memory_tracing=memory,
                     geometry_max_plots=geometry_max_plots,
-                    external_manifest=str(external) if external else None,
                     historical_study_includes_pilot=True,
                     validation_adaptive_curvature_efficiency_exclude_pilot=True,
                     blink_mask_version=BLINK_MASK_VERSION,
@@ -129,15 +121,10 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
     stage("efficiency",lambda: run_benchmark(data,out/"efficiency",max_recordings=efficiency_max_recordings,
                       repeats=efficiency_repeats,seed=seed,memory=memory,include_five_point=True,
                       five_point_mad_multiplier=multiplier))
-    if external is None:
-        skip("external_validation","No independent cohort manifest supplied")
-    else:
-        stage("external_validation",lambda: external_run(external,out/"external_validation",
-                                                         n_jobs=n_jobs))
     # Run postprocessing on the successfully completed stages only.
     sources = {}
     for name,arg in (("curvature","curvature_dir"),("adaptive","adaptive_dir"),
-                     ("efficiency","efficiency_dir"),("external_validation","external_dir")):
+                     ("efficiency","efficiency_dir")):
         if manifest["stages"][name]["status"]=="completed":
             sources[arg] = out/name
     if sources:
@@ -155,7 +142,6 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
              f"Five-point MAD multiplier: {multiplier}.",
              "Study includes the historical batch; pilot handling follows each original protocol.",
              "HABS inference remains retrospective. No natural artifact ground truth is supplied.",
-             "GAN generation is not implemented. External evaluation requires independent data.",
              "", "| Stage | Status | Output directory |","| --- | --- | --- |"]
     for name,r in manifest["stages"].items():
         lines.append(f"| {name} | {r['status']} | {r.get('directory','—')} |")
@@ -178,7 +164,6 @@ def main():
     parser.add_argument("--efficiency-repeats",type=int,default=5)
     parser.add_argument("--no-memory",dest="memory",action="store_false")
     parser.add_argument("--geometry-max-plots",type=int,default=1)
-    parser.add_argument("--external-manifest",type=Path)
     print(run(**vars(parser.parse_args())))
 
 

@@ -317,11 +317,11 @@ def adaptive_tables(path,family,rng,repeats,margin,test=True):
     return a,b,retention_tests(p,family,margin) if test else []
 
 
-def run(out_dir, *, curvature_dir=None, adaptive_dir=None, external_dir=None,
+def run(out_dir, *, curvature_dir=None, adaptive_dir=None,
         efficiency_dir=None, repeats=REPEATS, seed=42, margin_pp=MARGIN_PP):
     if repeats < 1000 or not np.isfinite(margin_pp) or margin_pp<=0:
         raise ValueError("Need at least 1000 bootstrap repeats and a positive margin")
-    if not any((curvature_dir,adaptive_dir,external_dir,efficiency_dir)):
+    if not any((curvature_dir,adaptive_dir,efficiency_dir)):
         raise ValueError("Supply at least one experiment result directory")
     rng = np.random.default_rng(seed)
     levels,contrasts,tests = [],[],[]
@@ -337,10 +337,6 @@ def run(out_dir, *, curvature_dir=None, adaptive_dir=None, external_dir=None,
                     continue
                 a,b,c = adaptive_tables(path,"adaptive_"+name,rng,repeats,margin_pp,test)
                 levels.extend(a); contrasts.extend(b); tests.extend(c)
-        if external_dir:
-            a,b,c = adaptive_tables(Path(external_dir)/"external_participants.csv",
-                                    "external",rng,repeats,margin_pp)
-            levels.extend(a); contrasts.extend(b); tests.extend(c)
         if efficiency_dir:
             p = pd.read_csv(Path(efficiency_dir)/"runtime_participant_speedups.csv")
             p["log_speedup"] = np.log(p.curvature_speedup.where(p.curvature_speedup>0))
@@ -381,7 +377,7 @@ def run(out_dir, *, curvature_dir=None, adaptive_dir=None, external_dir=None,
                     retrospective_habs=True,cohort_scaling="existing empirical subsampling intervals unchanged",
                     level_rows=len(levels),contrast_rows=len(contrasts),retention_tests=len(tests),
                     inputs={k:str(v) for k,v in dict(curvature=curvature_dir,adaptive=adaptive_dir,
-                            external=external_dir,efficiency=efficiency_dir).items() if v})
+                            efficiency=efficiency_dir).items() if v})
     (out/"uncertainty_metadata.json").write_text(json.dumps(metadata,indent=2),encoding="utf-8")
     return metadata
 
@@ -389,7 +385,7 @@ def run(out_dir, *, curvature_dir=None, adaptive_dir=None, external_dir=None,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out_dir",type=Path)
-    for name in ("curvature","adaptive","external","efficiency"):
+    for name in ("curvature","adaptive","efficiency"):
         parser.add_argument(f"--{name}-dir",type=Path)
     parser.add_argument("--repeats",type=int,default=REPEATS)
     parser.add_argument("--seed",type=int,default=42)

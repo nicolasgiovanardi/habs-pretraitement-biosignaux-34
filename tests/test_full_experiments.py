@@ -20,7 +20,6 @@ TARGETS = {
     "joint": "experiments.joint_curvature.run",
     "robustness": "experiments.joint_robustness.run",
     "efficiency": "benchmarks.efficiency.run_benchmark",
-    "external": "experiments.external_validation.run",
     "uncertainty": "evaluation.uncertainty.run",
 }
 
@@ -44,17 +43,13 @@ class FullSuiteTests(unittest.TestCase):
         self.assertEqual(result["status"],"completed")
         self.mocks["blink"].assert_called_once_with(self.out/"blink_synthetic",seed=42,repeats=4000)
         for name in TARGETS:
-            if name=="external":
-                self.mocks[name].assert_not_called()
-            else:
-                self.mocks[name].assert_called_once()
+            self.mocks[name].assert_called_once()
         kwargs = self.mocks["efficiency"].call_args.kwargs
         self.assertEqual(kwargs["max_recordings"],0)
         self.assertEqual(kwargs["five_point_mad_multiplier"],12.)
         self.mocks["robustness"].assert_called_once_with(self.data,self.out/"joint_robustness",
             joint_dir=self.out/"joint_curvature",n_jobs=2,seed=42,repeats=4000)
         self.assertTrue(kwargs["include_five_point"])
-        self.assertEqual(result["stages"]["external_validation"]["status"],"skipped")
         self.assertEqual(self.mocks["uncertainty"].call_args.kwargs["adaptive_dir"],
                          self.out/"adaptive")
         self.assertTrue((self.out/"full_report.md").exists())
@@ -63,20 +58,14 @@ class FullSuiteTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run(self.data,self.out)
 
-    def test_no_feasible_mad_and_external(self):
-        external = self.root/"external"/"manifest.json"
-        external.parent.mkdir()
-        external.write_text("{}")
+    def test_no_feasible_mad(self):
         self.mocks["joint"].return_value = {"selected_five_point_mad_multiplier":None}
-        result = run(self.data,self.out,external_manifest=external)
+        result = run(self.data,self.out)
         kwargs = self.mocks["efficiency"].call_args.kwargs
         self.assertTrue(kwargs["include_five_point"])
         self.assertIsNone(kwargs["five_point_mad_multiplier"])
         self.assertIn("not included",result["five_point_mad_timing_status"])
-        self.mocks["external"].assert_called_once_with(external,self.out/"external_validation",
-                                                       n_jobs=12)
-        self.assertEqual(self.mocks["uncertainty"].call_args.kwargs["external_dir"],
-                         self.out/"external_validation")
+        self.assertNotIn("external_dir",self.mocks["uncertainty"].call_args.kwargs)
 
     def test_failures_recorded_independent_stages_continue(self):
         self.mocks["validation"].side_effect = ValueError("validation test error")

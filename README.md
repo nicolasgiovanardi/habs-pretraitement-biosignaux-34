@@ -1,5 +1,11 @@
 # HABS pupil-artifact study
 
+**Reproduce the proposed method:** [reproduce_method.ipynb](reproduce_method.ipynb)
+ is the single concise notebook for the two-stage pipeline. It calls the existing
+ implementation on a bundled example, with an explicitly labeled demo mode or
+ parameters read from completed corrected-mask experiments. Final operating
+ parameters and results remain pending execution.
+
 Nine fixed-threshold masking methods evaluated under **three pillars**:
 artifact reduction, signal preservation, and data availability.
 Study mode adds signed binocular spike and step injections across all methods,
@@ -67,7 +73,7 @@ python -m unittest discover -s tests -v
 
 For full-cohort analyses use the mounted dataset root instead of `sample`.
 Validation without `--pilot` **excludes** the four pilot participants
-P001/P002/P004/P047. HABS `process.py` defaults to `RUN = "all"` for the study, validation, and geometry.
+P001/P002/P004/P047. HABS `process.py` defaults to `RUN = "full"`; `"all"` preserves the original study, validation and geometry subset.
 Each workflow can also run separately with `"batch"`, `"validation"`,
 `"geometry"`, `"study"`, or `"curvature"`. The curvature experiment
 is separate from RUN=all because it is computationally intensive. Jobs are
@@ -132,7 +138,7 @@ adaptive experiment calibrates the MAD multiplier on a development split
 and evaluates a frozen choice against fixed and quantile variants on held-out
 participants. See [ADAPTIVE_CURVATURE.md](docs/ADAPTIVE_CURVATURE.md).
 Set RUN="adaptive" for the HABS workflow.
-The completed HABS calibration selected MAD multiplier 8. For validation on
+The historical HABS calibration (before the blink-mask correction) selected MAD multiplier 8. For validation on
 new participants, use the frozen [external protocol](docs/EXTERNAL_VALIDATION.md)
 with an independent cohort manifest; the previously examined HABS cohort
 cannot be made externally held out by resplitting it.

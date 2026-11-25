@@ -1,5 +1,12 @@
 # Full experiment suite
 
+> **Blink-mask version 2:** All current workflows use corrected elapsed-time
+> gap merging and a nonzero finite-difference quantile. Historical results
+> and operating-point calibration used the earlier mask. The old fixed
+> cutoff 0.293 mm, quantile 0.977 and three-point MAD multiplier 8 are retained
+> as reference settings, not revalidated by this code change. See
+> [BLINK_MASK.md](BLINK_MASK.md) for the exact behavior and rerun requirements.
+
 Run all implemented HABS workflows in one invocation:
 
     python -m starting_notebooks.pupillometry.full_experiments /data out/full --n-jobs 12
@@ -11,6 +18,10 @@ written into the source dataset or committed to GitHub.
 
 ## Stages
 
+- blink_synthetic/: generated complete and partial blink-like disturbances,
+  clean, smooth and spike controls; mask ablations, template comparator,
+  parameter sensitivity, event/sample metrics and seed-bootstrap intervals.
+  See [BLINK_SYNTHETIC.md](BLINK_SYNTHETIC.md). No HABS inputs are used.
 - study/: original nine-method batch, three pillars, gap/pulse tests,
   signed synthetic artifact probes, paired comparisons and Pareto plots.
   This descriptive historical comparison includes pilots.

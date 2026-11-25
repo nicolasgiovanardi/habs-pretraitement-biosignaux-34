@@ -1,6 +1,8 @@
 """Settings for nine pupil-masking methods."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+BLINK_MASK_VERSION = "elapsed-gap-nonzero-diff-v2"
 
 
 PIPELINES = ("raw", "mask_only")
@@ -20,6 +22,7 @@ class PupilConfig:
     # Exploratory settings, not thresholds validated for Neon or this dataset.
     diameter_min_mm: float = 1.0
     diameter_max_mm: float = 9.0
+    blink_mask_version: str = field(default=BLINK_MASK_VERSION, init=False)
     blink_delta_mm: float | None = None
     blink_min_duration_s: float = 0.05
     blink_max_duration_s: float = 0.5
@@ -50,6 +53,16 @@ class PupilConfig:
     def __post_init__(self):
         from math import isfinite
 
+        if self.blink_delta_mm is not None and (
+                not isfinite(self.blink_delta_mm) or self.blink_delta_mm <= 0):
+            raise ValueError("Blink delta must be finite and positive")
+        if (not isfinite(self.blink_min_duration_s) or not isfinite(self.blink_max_duration_s)
+                or not 0 <= self.blink_min_duration_s <= self.blink_max_duration_s
+                or self.blink_max_duration_s <= 0):
+            raise ValueError("Invalid blink duration range")
+        for name in ("blink_merge_gap_s", "mask_margin_s"):
+            if not isfinite(getattr(self, name)) or getattr(self, name) < 0:
+                raise ValueError(f"{name} must be finite and nonnegative")
         if not isfinite(self.speed_mad_multiplier) or self.speed_mad_multiplier <= 0:
             raise ValueError("Speed MAD multiplier must be finite and positive")
         if not isfinite(self.rejection_speed_mads) or self.rejection_speed_mads <= 0:

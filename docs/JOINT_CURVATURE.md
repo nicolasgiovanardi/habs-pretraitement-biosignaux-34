@@ -1,5 +1,12 @@
 # Joint three/five-point curvature experiment
 
+> **Blink-mask version 2:** All current workflows use corrected elapsed-time
+> gap merging and a nonzero finite-difference quantile. Historical results
+> and operating-point calibration used the earlier mask. The old fixed
+> cutoff 0.293 mm, quantile 0.977 and three-point MAD multiplier 8 are retained
+> as reference settings, not revalidated by this code change. See
+> [BLINK_MASK.md](BLINK_MASK.md) for the exact behavior and rerun requirements.
+
 A five-point stencil uses the center and four neighbors (two on either
 side). Fit a local least-squares line to the neighbors, then score the
 absolute residual at the center. On a uniform grid the prediction is the

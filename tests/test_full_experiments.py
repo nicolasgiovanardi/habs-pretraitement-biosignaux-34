@@ -10,6 +10,7 @@ from starting_notebooks.pupillometry.full_experiments import run
 
 ROOT = "starting_notebooks.pupillometry."
 TARGETS = {
+    "blink": "blink_synthetic.run",
     "study": "study.run_study",
     "validation": "validation.run.run",
     "summary": "validation.summary.summarize",
@@ -41,6 +42,7 @@ class FullSuiteTests(unittest.TestCase):
     def test_full_dependencies_and_calibrated_timing(self):
         result = run(self.data,self.out,n_jobs=2)
         self.assertEqual(result["status"],"completed")
+        self.mocks["blink"].assert_called_once_with(self.out/"blink_synthetic",seed=42,repeats=4000)
         for name in TARGETS:
             if name=="external":
                 self.mocks[name].assert_not_called()

@@ -345,6 +345,8 @@ def run(data_dir,out_dir,*,joint_dir,n_jobs=3,seed=42,replicates=3,repeats=4000)
     heldout = set(split.loc[split.split.eq("heldout"),"participant"])
     if not heldout:
         raise ValueError("No held-out participants in joint calibration")
+    if meta.get("base_config", {}).get("blink_mask_version") != frozen_config().blink_mask_version:
+        raise ValueError("Joint calibration used a different or unversioned blink mask; rerun joint calibration")
     multiplier = meta["selected_five_point_mad_multiplier"]
     config = replace(frozen_config(),curvature5_mad_multiplier=multiplier)
     by_person = defaultdict(list)
@@ -403,6 +405,7 @@ def run(data_dir,out_dir,*,joint_dir,n_jobs=3,seed=42,replicates=3,repeats=4000)
                   durations_s=list(DURATIONS_S),noise_fractions=list(NOISE_FRACTIONS),
                   missing_fractions=list(MISSING_FRACTIONS),block_gaps_s=list(BLOCK_GAPS_S),
                   split_is_retrospective=True,calibration_directory=str(joint),
+                  blink_mask_version=config.blink_mask_version,
                   mask_policy="frozen common mask; adaptive thresholds recomputed after perturbation",
                   sampling_policy="anti-aliased downsampling of valid runs; inject after resampling",
                   level_rows=len(levels),contrast_rows=len(contrasts))

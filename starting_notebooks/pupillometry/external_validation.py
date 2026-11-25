@@ -147,7 +147,8 @@ def run(manifest_path, out_dir, *, n_jobs=3):
     (out/"external_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     lines = ["# Frozen external curvature evaluation", "",
              f"Cohort: {manifest['cohort_id']}; participants: {metadata['participants']}; recordings: {len(records)}.",
-             "Parameters frozen on HABS: fixed 0.293 mm, quantile 0.977, MAD multiplier 8.",
+             "Historical HABS operating points: fixed 0.293 mm, quantile 0.977, MAD multiplier 8.",
+             "The v2 blink mask is corrected; the historical calibration was under v1.",
              "External independence is declared by the provider, not independently verified.",
              "No external multiplier selection or threshold-policy changes are performed.",
              "Quantile/MAD thresholds are computed within each input recording-eye as specified.",

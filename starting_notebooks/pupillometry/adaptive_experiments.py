@@ -288,7 +288,7 @@ def run(data_dir, out_dir, *, n_jobs=3, seed=42, include_pilot=False,
     pd.DataFrame([dict(participant=p, split="development" if p in development else "heldout")
                   for p in participants]).to_csv(out/"adaptive_split.csv", index=False)
     pd.DataFrame({"recording": skipped}).to_csv(out/"adaptive_skipped.csv", index=False)
-    metadata = dict(seed=seed, development_participants=len(development), heldout_participants=len(heldout),
+    metadata = dict(blink_mask_version=cfg.blink_mask_version, seed=seed, development_participants=len(development), heldout_participants=len(heldout),
                     recordings=len(paths), excluded_pilot=not include_pilot, selected_mad_multiplier=selected,
                     heldout_mad_candidate=mad_candidate[0] if heldout else None,
                     heldout_mad_multiplier=mad_candidate[2] if heldout else None,

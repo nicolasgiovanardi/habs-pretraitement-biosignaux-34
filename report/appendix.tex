@@ -166,29 +166,33 @@ The complete benchmark tests a range of duration limits and mask settings. Candi
 \begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{noise_missingness.pdf}\caption{Retention relative to originally valid samples under Gaussian noise, independent random missingness and contiguous missing blocks. The common mask remains frozen.}\end{figure}
 \clearpage
 \section{Efficiency details}
-\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{scaling.pdf}\caption{Synthetic length scaling, 1,000--250,000 rows per eye. Logarithmic axes show elapsed time and peak traced allocation. Small inputs are affected by fixed overhead.}\end{figure}
-\begin{table}[H]\centering\small\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lrr}\toprule Method & Median ms & Peak MiB$^\dagger$\\\midrule
-Raw & 6.078 & 10.665\\
-Mask only & 6.113 & 10.665\\
-Speed MAD & 8.242 & 10.666\\
-Size z & 6.337 & 10.665\\
-Fixed 3 & 6.328 & 10.665\\
-Binocular & 22.492 & 10.665\\
-LOESS & 28.827 & 10.665\\
-Kret-inspired & 54.306 & 10.665\\
-Moving avg. & 7.776 & 10.665\\
-Q 3 & 6.918 & 10.665\\
-MAD 3 & 7.602 & 10.665\\
-Fixed 5 & 8.125 & 10.665\\
-CLEAR & 8.673 & 10.665\\
-MAD 5 & 9.433 & 10.666\\
-\bottomrule\end{tabular}\caption{Full 14-method runtime panel; \method{} corresponds to Q5 in the plots. $^\dagger$Median peak traced allocation on real recordings, not process RSS.}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{scaling.pdf}\caption{Synthetic length scaling, 1,000--250,000 rows per eye. Each point is the median of the ten shard medians. Logarithmic axes show elapsed time and peak traced allocation; small inputs are affected by fixed overhead.}\end{figure}
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}\toprule
+Method & Median ms & P95 ms & Peak MiB & Speedup & 95\% BCa CI & 95\% band\\\midrule
+Raw & 7.710 & 46.581 & 15.434 & 0.653 & [0.651, 0.654] & [0.651, 0.655]\\
+Mask only & 7.698 & 46.672 & 15.434 & 0.653 & [0.652, 0.655] & [0.651, 0.655]\\
+Speed MAD & 10.890 & 65.654 & 15.434 & 0.916 & [0.914, 0.918] & [0.913, 0.919]\\
+Size z & 7.970 & 47.930 & 15.434 & 0.672 & [0.670, 0.673] & [0.670, 0.674]\\
+Fixed 3 & 8.034 & 48.575 & 15.434 & 0.680 & [0.678, 0.681] & [0.678, 0.682]\\
+Binocular & 31.456 & 220.116 & 15.434 & 2.978 & [2.970, 2.987] & [2.966, 2.990]\\
+LOESS & 41.309 & 292.950 & 15.434 & 3.845 & [3.801, 3.880] & [3.793, 3.897]\\
+Kret-inspired & 78.943 & 561.590 & 15.434 & 7.392 & [7.302, 7.462] & [7.287, 7.498]\\
+Moving avg. & 9.992 & 60.732 & 15.434 & 0.849 & [0.848, 0.851] & [0.847, 0.852]\\
+Q 3 & 8.861 & 53.539 & 15.435 & 0.749 & [0.748, 0.751] & [0.747, 0.751]\\
+MAD 3 & 9.893 & 61.692 & 15.435 & 0.853 & [0.851, 0.854] & [0.850, 0.855]\\
+Fixed 5 & 10.549 & 67.870 & 15.434 & 0.929 & [0.928, 0.930] & [0.927, 0.931]\\
+\textbf{CLEAR} & 11.374 & 72.836 & 15.434 & 1.000 & -- & [1.000, 1.000]\\
+MAD 5 & 12.486 & 80.978 & 15.434 & 1.103 & [1.101, 1.105] & [1.100, 1.106]\\
+\bottomrule\end{tabular}
+\caption{Full-cohort runtime and memory panel (350 participants, 1,378 recordings). Peak is the median recording-level peak traced allocation, not process RSS. Speedup is the participant-paired geometric mean of comparator time divided by \method{} time; values above one favor \method. Pointwise BCa intervals and simultaneous bands are from the final uncertainty analysis. The self-comparison is constant and its BCa interval undefined.}\label{tab:efficiency_full}
+\end{table}
+\noindent In the full-cohort timing run, \method{} retains 97.694\% of observed samples (participant mean); this is a separate panel from the corrected held-out quality comparison. Its total measured preprocessing time is 38.52 s for 302,926,928 eye samples (aggregated recording medians). \method{} is faster than binocular disagreement, LOESS, Kret-inspired rejection and five-point MAD for all 350 participants. The largest traced allocation is 202.90 MiB on this real-recording panel.
 \twocolumn
 \section{Statistical inference and provenance}
 The primary corrected-mask joint experiment pools sample/event counts within participant and compares the resulting participant-level ratios. For each metric, paired differences are calculated on participants with both outcomes defined. We use 4,000 participant bootstrap draws with seed 42 to estimate percentile and bias-corrected accelerated (BCa) intervals~\cite{efron1987}. Where available, simultaneous bands use max standardized bootstrap deviations across complete-case participants within a family and metric. Tests use paired $t$ approximations and Holm adjustment~\cite{holm1979} within a family of comparisons per metric. Noninferiority, equivalence and joint tests are separate families. The noninferiority null is $H_0:\Delta R\le-0.5$ percentage points, with alternative $\Delta R>-0.5$. The joint claim also requires positive jump coverage; the intersection-union $p$-value is the maximum of the two component one-sided $p$-values before adjustment. Equivalence uses two one-sided tests~\cite{schuirmann1987} within $[-0.5,+0.5]$ pp. These are retrospective statistical comparisons under the chosen estimands and margin, not population-level clinical validation.
 
-\textbf{Provenance and distinct panels.} The supplied results archive documents the mask-version correction and the partial full run. Primary results derive from \path{five_point_corrected_mask/joint_curvature}, its \texttt{joint\_robustness} sibling, and \path{corrected_mask_partial_full_run/blink_synthetic} and \texttt{study}. Latest timing uses the separately supplied \texttt{performance\_run.csv}, \texttt{runtime\_summary(1).csv}, \path{runtime_curvature_pairwise.csv} and \texttt{scaling\_summary(1).csv}. The metadata in \texttt{performance\_run.csv} identifies mask version 2; it lacks a Git commit. The partial full-run manifest is not a completed full suite. The new uncertainty metadata names historical curvature and adaptive directories and the new efficiency directory, so we use joint-specific corrected-mask inference for five-versus-three comparisons rather than combining incompatible results. No external validation is claimed.
+\textbf{Provenance and distinct panels.} Primary corrected-mask results derive from \path{five_point_corrected_mask/joint_curvature}, its \texttt{joint\_robustness} sibling, and \path{corrected_mask_partial_full_run/blink_synthetic} and \texttt{study}. The full-cohort compute archive supplies \path{efficiency-full-cohort/runtime_summary.csv}, paired speedups, trial records and metadata, and ten shard-level scaling summaries. Each shard identifies mask version 2 and lacks a Git commit. The partial full-run manifest remains incomplete. The final uncertainty archive (\path{uncertainty-final/}) reports 1,427 pointwise estimates and 331 contrasts, with 4,000 participant bootstrap draws and simultaneous bands where defined. Its curvature and adaptive inputs remain historical; its efficiency input is the merged full-cohort run. We retain joint-specific corrected-mask inference for five-versus-three quality comparisons. No external validation is claimed.
 
 \subsection{Historical experiments (previous mask)}
 The earlier matched-retention experiment compared speed, size and three-point curvature at fixed retained budgets, using all-valid and common-triples scopes. The table below is the all-valid result, pooled count coverage rather than the participant-mean ratio used in the corrected joint experiment. It motivated the curvature investigation; it is not a corrected-mask five-point result.

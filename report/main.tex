@@ -332,19 +332,18 @@ With no perturbation, both quantile policies retain about 97.7\% of the baseline
 
 \clearpage
 \section{Computational cost}
-We time all 14 configurations on 140 recordings from 118 nonpilot participants: five repetitions, one warm-up, single-thread-limited processing and separate allocation measurements (AMD EPYC 9V84). 
+We benchmark all 14 configurations on the full nonpilot panel: 1,378 recordings from 350 participants (15 missing-oculometry skips). Ten shards on AMD EPYC 9V84 hosts use five timed repetitions, one warm-up, single-thread-limited processing and separate allocation measurements (96,460 timed trials).
 
-It measures the in-memory preprocessing implementation, not BDF loading or visualization. Metadata identifies the corrected mask but lacks the Git revision.
+Timing excludes BDF loading and visualization. Methods are paired on the same host per recording; absolute times describe the realized host mix. All shards identify the corrected mask but lack Git revisions.
 \begin{figure}[H]
 \centering\includegraphics[width=\linewidth,height=2.4in,keepaspectratio]{runtime.pdf}
-\caption{Median wall time per recording, including the shared mask for preprocessing methods. \method{} (Q5, teal) takes 8.67 ms. Raw is a no-rejection output control.}\label{fig:runtime}
+\caption{Median wall time per recording, including the shared mask for preprocessing methods. \method{} (teal) takes 11.37 ms across the full nonpilot cohort. Raw is a no-rejection output control.}\label{fig:runtime}
 \end{figure}
-\method\ achieves 8.67 ms median runtime and approximately 7.78 million eye-samples/s pooled throughput. Participant-paired geometric speedups relative to LOESS and Kret-inspired rejection are 3.54$\times$ (95\% CI 3.44--3.64) and 6.70$\times$ (6.50--6.92), respectively. The corresponding speedup relative to Q 3 is 0.781$\times$ (0.774--0.788), i.e., a roughly 28\% increase in paired runtime. This is a modest computational price for the improvement in coverage and collateral loss.
-
+\method\ achieves 11.37 ms median runtime (95th percentile 72.84 ms) and 7.86 million eye-samples/s pooled throughput. Participant-paired geometric speedups relative to LOESS and Kret-inspired rejection are 3.84$\times$ (95\% BCa CI 3.80--3.88) and 7.39$\times$ (7.30--7.46), respectively. \method{} is faster than both for all 350 participants. Relative to Q 3, its speedup is 0.749$\times$ (0.748--0.751), a 33.5\% paired runtime increase. This is a modest price for the observed quality improvements.
 
 \textbf{Complexity.} Fixed-width scores require $O(n)$ arithmetic and vectorized storage. Quantile evaluation requires order statistics; a sorting-based implementation has an $O(n\log n)$ upper bound. We do not infer algorithmic complexity from timing alone. 
 
-At 250,000 samples per eye, \method\ takes 51.21 ms with 41.57 MiB peak traced allocation, versus 35.25 ms and 24.58 MiB for Q 3. Traced allocation is not process RSS; see appendix scaling curves.
+At 250,000 samples per eye, \method\ takes 51.37 ms with 41.57 MiB peak traced allocation, versus 35.50 ms and 24.58 MiB for Q 3 (medians of ten shard medians). Traced allocation is not process RSS; see appendix scaling curves.
 
 \newpage
 \section{Discussion and conclusion}

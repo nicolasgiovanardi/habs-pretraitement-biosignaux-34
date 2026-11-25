@@ -1,5 +1,5 @@
 """Regenerate figures/tables from supplied archive and latest standalone timing CSVs.
-Usage: python make_figures.py /path/to/habs-available-experiment-results.zip /path/to/timing_csv_folder
+Usage: python make_figures.py /path/to/habs-available-experiment-results.zip /path/to/habs-full-cohort-compute-and-uncertainty.zip
 """
 import sys, zipfile
 from pathlib import Path
@@ -11,7 +11,9 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 ROOT=Path(__file__).resolve().parent
 F=ROOT/'figures'; F.mkdir(exist_ok=True)
-Z=zipfile.ZipFile(sys.argv[1]); D=Path(sys.argv[2])
+Z=zipfile.ZipFile(sys.argv[1]); T=zipfile.ZipFile(sys.argv[2])
+def timing(name):
+    with T.open(name) as file: return pd.read_csv(file)
 def read(name):
     with Z.open(name) as f: return pd.read_csv(f)
 J='five_point_corrected_mask/joint_curvature/'
@@ -48,7 +50,7 @@ for k,scenario,col in [(-1,'complete',C3),(1,'partial',C5)]:
     r=b[(b.scenario==scenario)&(b.metric=='event_recall')].set_index('method').loc[sel];ax.barh(y+k*w/2,100*r.estimate,height=w,color=col,label=scenario.capitalize())
 ax.set_yticks(y,blabel);ax.invert_yaxis();ax.set(xlabel='Event recall (%)',xlim=(0,105));ax.legend(loc='lower right',frameon=False);ax.grid(axis='x',alpha=.18);save(fig,'blink_recall')
 # Figure 4: runtime per recording.
-r=pd.read_csv(D/'runtime_summary(1).csv'); labels2={'raw':'Raw','mask_only':'Mask only','mask_speed_mad':'Speed MAD','mask_size_zscore':'Size z','mask_curvature':'Fixed 3','mask_curvature5':'Fixed 5','mask_curvature_quantile':'Q 3','mask_curvature5_quantile':'Q 5','mask_curvature_mad':'MAD 3','mask_curvature5_mad':'MAD 5','mask_binocular_disagreement':'Binocular','mask_loess':'LOESS','mask_kret_filter':'Kret-inspired','mask_moving_average':'Moving avg.'}
+r=timing('efficiency-full-cohort/runtime_summary.csv'); labels2={'raw':'Raw','mask_only':'Mask only','mask_speed_mad':'Speed MAD','mask_size_zscore':'Size z','mask_curvature':'Fixed 3','mask_curvature5':'Fixed 5','mask_curvature_quantile':'Q 3','mask_curvature5_quantile':'CLEAR','mask_curvature_mad':'MAD 3','mask_curvature5_mad':'MAD 5','mask_binocular_disagreement':'Binocular','mask_loess':'LOESS','mask_kret_filter':'Kret-inspired','mask_moving_average':'Moving avg.'}
 r=r.sort_values('median_recording_wall_ms');fig,ax=plt.subplots(figsize=(3.35,3.4),layout='constrained');ax.barh(np.arange(len(r)),r.median_recording_wall_ms,color=[C5 if a=='mask_curvature5_quantile' else BG for a in r.method]);ax.set_yticks(np.arange(len(r)),[labels2[a] for a in r.method]);ax.invert_yaxis();ax.set_xlabel('Median wall time (ms)');ax.grid(axis='x',alpha=.2);save(fig,'runtime')
 # Appendix: complete corrected initial panel.
 s=read(S+'three_pillars.csv'); print('study columns',s.columns.tolist());
@@ -86,14 +88,14 @@ for ax,pert,label in zip(axs,['gaussian_noise','random_missingness','contiguous_
     ax.set_xlabel(label);ax.ticklabel_format(axis='y',style='plain',useOffset=False);ax.grid(alpha=.2)
 axs[0].set_ylim(97.68,97.72);axs[0].set_ylabel('Retained of original (%)');axs[0].legend(frameon=False);save(fig,'noise_missingness')
 # Runtime scaling.
-d=pd.read_csv(D/'scaling_summary(1).csv');fig,axs=plt.subplots(1,2,figsize=(6.6,2.6),layout='constrained');
+d=pd.concat([timing(n) for n in T.namelist() if n.endswith('/scaling_summary.csv')]).groupby(['n_rows','method'],as_index=False)[['wall_ms','peak_traced_mib']].median();fig,axs=plt.subplots(1,2,figsize=(6.6,2.6),layout='constrained');
 for name,col,sty in [('mask_curvature_quantile',C3,'-'),('mask_curvature5_quantile',C5,'-'),('mask_curvature5_mad',ACC,'--'),('mask_loess','#a855f7','-.'),('mask_kret_filter','#444444',':')]:
     a=d[d.method==name].sort_values('n_rows');
     for ax,metric in zip(axs,['wall_ms','peak_traced_mib']):ax.plot(a.n_rows,a[metric],marker='o',ms=3,color=col,ls=sty,label=labels2[name]);ax.set_xscale('log');ax.set_yscale('log');ax.set_xlabel('Samples per eye');ax.grid(alpha=.15,which='both')
 axs[0].set_ylabel('Runtime (ms)');axs[1].set_ylabel('Peak traced allocation (MiB)');axs[1].legend(frameon=False,fontsize=7);save(fig,'scaling')
 
 # Historical neighborhood-size grid (separate from corrected-mask results).
-n = pd.read_csv(D/'uncertainty_pointwise_and_bands.csv')
+n = timing('uncertainty-final/uncertainty_pointwise_and_bands.csv')
 n = n[n.family.eq('neighborhood')].copy()
 n[['budget','points']] = n.condition.str.extract(r'target_retention_pct=(\d+)\|window_points=(\d+)').astype(int)
 fig, axs = plt.subplots(1, 2, figsize=(6.6, 2.55), layout='constrained')

@@ -381,7 +381,8 @@ def append_tracking(path, table):
 def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
                   warmups=1, seed=42, sizes=SIZES, memory=True, include_pilot=False,
                   synthetic_only=False, tracking_csv=None, original_only=False,
-                  five_point_mad_multiplier=None, include_five_point=False):
+                  five_point_mad_multiplier=None, include_five_point=False,
+                  shard_index=0, shard_count=1):
     started_utc = datetime.now(timezone.utc).isoformat()
     run_id = uuid.uuid4().hex
     data, out = Path(data_dir).resolve(), Path(out_dir).resolve()
@@ -404,6 +405,10 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
         raise ValueError("Invalid recording count, repeats, warmups or scaling sizes")
     if len(set(sizes)) != len(sizes):
         raise ValueError("Scaling sizes must be distinct")
+    if not 0 <= shard_index < shard_count:
+        raise ValueError("Shard index must be in [0, shard count)")
+    if shard_count > 1 and (max_recordings or synthetic_only):
+        raise ValueError("Sharding requires an uncapped real-recording panel")
     rng = np.random.default_rng(seed)
     config = PupilConfig() if original_only else frozen_config()
     methods = BATCH_PIPELINES if original_only else BENCHMARK_PIPELINES
@@ -421,6 +426,7 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
         if not include_pilot:
             paths = [p for p in paths if p.parent.name not in {"P001", "P002", "P004", "P047"}]
         paths = recording_order(paths, rng)
+        paths = paths[shard_index::shard_count]
         if not paths:
             raise ValueError("No selected recordings; use --include-pilot for the bundled sample")
     count = 0
@@ -479,7 +485,8 @@ def run_benchmark(data_dir, out_dir, *, max_recordings=40, repeats=5,
                     recordings=count, participants=int(real.participants.iloc[0]) if real is not None else 0,
                     missing_oculometry_skips=len(skipped), include_pilot=include_pilot,
                     synthetic_only=synthetic_only, scaling_sizes=list(sizes), synthetic_fs_hz=200,
-                    memory_tracing=memory)
+                    memory_tracing=memory, shard_index=shard_index, shard_count=shard_count,
+                    assigned_recordings=len(paths))
     (out/"runtime_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     lines = ["# Computational efficiency benchmark", "",
              f"Real recordings: {count}; participants: {metadata['participants']}.",
@@ -529,6 +536,8 @@ def main():
                         help="Also time five-point fixed and quantile; MAD requires its multiplier")
     parser.add_argument("--five-point-mad-multiplier", type=float,
                         help="Include five-point methods at the independently selected MAD multiplier")
+    parser.add_argument("--shard-index", type=int, default=0)
+    parser.add_argument("--shard-count", type=int, default=1)
     parser.add_argument("--original-only", action="store_true",
                         help="Benchmark the original nine methods only")
     parser.add_argument("--tracking-csv", type=Path,

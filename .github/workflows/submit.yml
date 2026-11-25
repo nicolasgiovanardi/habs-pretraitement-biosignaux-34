@@ -8,6 +8,11 @@ name: HABS
 #   habs run --data ./sample --out ./out
 on:
   workflow_dispatch:
+    inputs:
+      full_compute:
+        description: Submit ten full-cohort efficiency shards
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -70,10 +75,27 @@ jobs:
       # Uploads this commit and waits only for the image. Returns in a minute
       # or two with the pip log, and hands the job id to the next job.
       - id: submit
+        if: ${{ !inputs.full_compute }}
         run: habs submit --sha "${{ github.sha }}" --until built
+
+      - name: Submit full-cohort efficiency shards
+        if: ${{ inputs.full_compute }}
+        run: |
+          set -euo pipefail
+          source_dir="$(mktemp -d)"
+          trap 'rm -rf "$source_dir"' EXIT
+          git archive HEAD | tar -x -C "$source_dir"
+          for shard in {0..9}; do
+            printf '{"shard_index":%s,"shard_count":10,"five_point_mad_multiplier":8.0}\n' \
+              "$shard" > "$source_dir/habs_efficiency_shard.json"
+            echo "Submitting efficiency shard $((shard + 1))/10"
+            habs submit --source "$source_dir" --repo "$GITHUB_REPOSITORY" \
+              --sha "$GITHUB_SHA" --until built --timeout 120
+          done
 
   run:
     name: run on a GPU
+    if: ${{ !inputs.full_compute }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 90

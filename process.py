@@ -7,6 +7,23 @@ MAX_GEOMETRY_RECORDINGS = 4
 
 
 def process(data_dir: Path, out_dir: Path) -> None:
+    shard_file = Path(__file__).with_name("habs_efficiency_shard.json")
+    if shard_file.is_file():
+        import json
+        from shutil import copyfile
+        from tempfile import TemporaryDirectory
+
+        from starting_notebooks.pupillometry.efficiency import run_benchmark
+
+        shard = json.loads(shard_file.read_text())
+        print(f"Full-cohort efficiency shard: {shard}", flush=True)
+        with TemporaryDirectory() as temporary:
+            tracking = Path(temporary) / "performance_tracking.csv"
+            run_benchmark(data_dir, out_dir, max_recordings=0, include_five_point=True,
+                          tracking_csv=tracking, **shard)
+            copyfile(tracking, out_dir / tracking.name)
+        return
+
     if RUN == "calibrated_robustness":
         from joblib import cpu_count
 

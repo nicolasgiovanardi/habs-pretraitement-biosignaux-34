@@ -218,6 +218,19 @@ were obtained under the old mask; run the full suite again to reassess
 them. See [BLINK_MASK.md](docs/BLINK_MASK.md). The independent evaluation
 manifest protocol ID is now `habs-curvature-three-point-v2`.
 
+## Synthetic blink detection benchmark
+
+The full suite measures blink recovery against known generated intervals,
+including partial blink-like dips, negative controls, mask ablations,
+template matching and blink-parameter sensitivity.
+
+```bash
+python -m starting_notebooks.pupillometry.blink_synthetic out/blink_synthetic
+```
+
+See [BLINK_SYNTHETIC.md](docs/BLINK_SYNTHETIC.md). No real blink labels or
+HABS recordings are needed. The benchmark does not select production parameters.
+
 ## Statistical uncertainty (postprocessing)
 
 Run the participant-level bootstrap, BCa intervals, simultaneous confidence

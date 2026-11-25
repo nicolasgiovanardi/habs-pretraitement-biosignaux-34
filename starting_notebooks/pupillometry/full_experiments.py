@@ -32,6 +32,7 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
         if external.parent == out or external.parent in out.parents:
             raise ValueError("Output directory must be outside the independent input cohort")
     from .config import BLINK_MASK_VERSION
+    from .blink_synthetic import run as blink_synthetic
     from .study import run_study
     from .validation.run import run as validate
     from .validation.summary import summarize
@@ -97,6 +98,8 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
         return result
 
     save()
+    stage("blink_synthetic",lambda: blink_synthetic(out/"blink_synthetic",seed=seed,
+                                                        repeats=bootstrap_repeats))
     # Study already contains the entire original batch; avoid repeating it.
     stage("study",lambda: run_study(data,out/"study",n_jobs=n_jobs))
     stage("validation",lambda: validate(data,out/"validation",n_jobs=n_jobs))

@@ -18,6 +18,10 @@ written into the source dataset or committed to GitHub.
 
 ## Stages
 
+- blink_synthetic/: generated complete and partial blink-like disturbances,
+  clean, smooth and spike controls; mask ablations, template comparator,
+  parameter sensitivity, event/sample metrics and seed-bootstrap intervals.
+  See [BLINK_SYNTHETIC.md](BLINK_SYNTHETIC.md). No HABS inputs are used.
 - study/: original nine-method batch, three pillars, gap/pulse tests,
   signed synthetic artifact probes, paired comparisons and Pareto plots.
   This descriptive historical comparison includes pilots.

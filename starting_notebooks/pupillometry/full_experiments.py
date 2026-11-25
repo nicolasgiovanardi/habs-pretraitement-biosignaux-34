@@ -38,6 +38,7 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
     from .curvature_experiments import run_curvature_experiments
     from .adaptive_experiments import run as adaptive
     from .joint_curvature import run as joint
+    from .joint_robustness import run as robustness
     from .efficiency import run_benchmark
     from .uncertainty import run as uncertainty
     from .external_validation import run as external_run
@@ -113,6 +114,11 @@ def run(data_dir, out_dir, *, n_jobs=12, seed=42, bootstrap_repeats=4000,
     manifest["five_point_mad_multiplier"] = multiplier
     manifest["five_point_mad_timing_status"] = ("included" if multiplier is not None else
         "not included: calibration failed or no feasible candidate")
+    if manifest["stages"]["joint_curvature"]["status"]=="completed":
+        stage("joint_robustness",lambda: robustness(data,out/"joint_robustness",
+              joint_dir=out/"joint_curvature",n_jobs=n_jobs,seed=seed,repeats=bootstrap_repeats))
+    else:
+        skip("joint_robustness","Joint calibration failed; held-out inventory unavailable",required=True)
     # Fixed and quantile five-point methods remain benchmarkable without a MAD fit.
     stage("efficiency",lambda: run_benchmark(data,out/"efficiency",max_recordings=efficiency_max_recordings,
                       repeats=efficiency_repeats,seed=seed,memory=memory,include_five_point=True,

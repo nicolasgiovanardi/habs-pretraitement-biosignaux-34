@@ -25,6 +25,11 @@ written into the source dataset or committed to GitHub.
 - adaptive/: original three-point MAD calibration and held-out comparison.
 - joint_curvature/: five-point MAD calibration against frozen three-point
   variants, matched-policy paired intervals, Holm and retention tests.
+- joint_robustness/: held-out three/five-point sampling-rate, noise/dropout/gap,
+  and full signed amplitude-duration morphology grids; fixed, quantile and
+  independently calibrated MAD policies; sampling also includes dt-squared
+  thresholds. Paired participant intervals and Holm-adjusted contrasts.
+  See [JOINT_ROBUSTNESS.md](JOINT_ROBUSTNESS.md).
 - efficiency/: all nonpilot eye recordings (0 means unlimited) and all six
   synthetic sizes, five repeats, one warmup, separate traced allocation.
   Five-point fixed and quantile are included; five-point MAD is included
@@ -40,7 +45,7 @@ written into the source dataset or committed to GitHub.
 
 The full run does not re-run the batch separately because study already
 includes it. Existing original methods and thresholds are unchanged;
-five-point methods are tested in joint curvature and timing, not silently
+five-point methods are tested in joint curvature, robustness and timing, not silently
 substituted in the legacy nine-method study or geometry panel. Pilot
 exclusion and metric estimands differ by historical workflow, so compare
 only matched panels. HABS is retrospective. Synthetic probes are not
@@ -65,7 +70,9 @@ full_manifest.json is atomically updated at each stage transition and
 records timing, status, directory, selected multiplier and error details.
 Independent stages continue after a stage exception. Validation summary
 is blocked if validation fails; uncertainty uses successful inputs only.
-If joint calibration fails or no candidate is feasible, timing still
+If joint calibration fails, joint robustness is blocked; if only MAD has no
+feasible candidate, fixed and quantile robustness still run. If joint
+calibration fails or no candidate is feasible, timing still
 includes fixed/quantile five-point methods, not uncalibrated MAD.
 A missing external manifest is an explicit optional skip, not a failure.
 A failed required stage causes the suite to raise at the end, after

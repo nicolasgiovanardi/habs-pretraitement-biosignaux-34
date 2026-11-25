@@ -1,0 +1,238 @@
+\appendix
+\section{CLEAR operating configuration}\label{sec:config}
+\begin{table}[H]\centering\small
+\begin{tabular}{ll}\toprule Parameter & Value \\\midrule
+Diameter range & 1--9 mm\\
+Blink difference multiplier & 5\\
+Blink difference quantile & 0.95\\
+Blink duration (endpoint span) & 50--500 ms\\
+Merge gap & 5 ms\\
+Mask margin & 20 ms\\
+Stencil size & 5\\
+Curvature threshold & $Q_{0.977}$\\
+Minimum eligible scores & 40\\
+Fallback cutoff & 0.293 mm\\
+\bottomrule\end{tabular}
+\caption{\method{} operating point, corresponding to \texttt{elapsed-gap-nonzero-diff-v2}. The selected quantile policy does not require a MAD multiplier.}\label{tab:config}\end{table}
+The repository \url{https://github.com/XuananLe/habs-pretraitement-biosignaux-34} contains a self-contained \texttt{reproduce\_method.ipynb}. The configuration specified here defines \method; the notebook's reference defaults are not evidence of a finalized run. \method{} is the five-point quantile configuration (Q5) evaluated in the corrected joint experiment. To reproduce the result, set five points and the quantile policy, use the same mask and retain the fixed fallback. No interpolation is part of \method.
+
+\section{Mathematical proofs}
+\subsection{Affine invariance and smooth-signal bound}
+\begin{proposition}Let $s\in C^2$ over $[t_i-rh,t_i+rh]$, $|s''|\le M$, and let $L_r$ be the signed residual on the uniform grid. Then $L_r$ annihilates affine functions and satisfies Eq.~\eqref{eq:bias}.
+\end{proposition}
+\begin{proof} The weights on neighbors sum to one and their first moments vanish, so $L_r(a+bt)=0$. Taylor's theorem with remainder gives $s(t_i\pm jh)=s(t_i)\pm jhs'(t_i)+R_{\pm j}$ with $|R_{\pm j}|\le Mj^2h^2/2$. Therefore
+\begin{align*}
+|L_rs_i|&\le \frac1{2r}\sum_{j=1}^r(|R_j|+|R_{-j}|)\\
+&\le\frac{Mh^2}{2r}\sum_{j=1}^rj^2\\
+&=\frac{Mh^2(r+1)(2r+1)}{12}.
+\end{align*}
+The quadratic function $s(t)=Mt^2/2$ attains the bound. If $s\in C^4$, symmetric Taylor expansion cancels odd powers and yields $L_rs_i=-h^2(r+1)(2r+1)s''(t_i)/12+O(h^4)$ for fixed $r$.
+\end{proof}
+\subsection{Irregular sampling}
+On the three-point grid write $h_-=t_i-t_{i-1}$ and $h_+=t_{i+1}-t_i$. The degree-one interpolation remainder is
+\begin{equation*}
+ Ls_i=\frac{s''(\xi)}{2}(t_i-t_{i-1})(t_i-t_{i+1})
+ =-\frac{s''(\xi)}{2}h_-h_+,
+\end{equation*}
+for some $\xi\in(t_{i-1},t_{i+1})$, assuming $s\in C^2$. This follows by subtracting the interpolating polynomial and a multiple of $(t-t_{i-1})(t-t_{i+1})$ chosen to vanish at $t_i$; two applications of Rolle's theorem yield the remainder. Thus the deterministic bias bound is $Mh_-h_+/2$. The neighbor interpolation weights are nonnegative and sum to one, so the noise contribution under $|\varepsilon|\le\eta$ is at most $2\eta$.
+
+For $m=4$ neighbors at distinct offsets $u_j$, the OLS intercept in Eq.~\eqref{eq:intercept} follows from the normal equations. Its weights are
+\begin{equation*}
+ w_j=\frac{S_{uu}-S_u u_j}{mS_{uu}-S_u^2},\qquad
+ \sum_j w_j=1,\quad\sum_j w_j u_j=0.
+\end{equation*}
+The denominator is positive by strict Cauchy--Schwarz if offsets are not all equal. The residual is affine invariant on irregular grids too. Taylor's theorem gives
+\begin{equation*}
+ |Ls_i|\le\tfrac M2\sum_j|w_j|u_j^2,\qquad
+ |L\varepsilon_i|\le\eta(1+\sum_j|w_j|).
+\end{equation*}
+Independent homoscedastic noise has variance $\sigma^2(1+\sum_j w_j^2)$. Cauchy--Schwarz shows $\sum_j w_j^2\ge1/m$, with equality at equal weights. These bounds do not assume that irregular-grid weights are nonnegative. Poorly spaced or nearly singular time grids may worsen numerical conditioning.
+\subsection{Separation under bounded noise}
+\begin{theorem}For a uniform stencil, assume $|s''|\le M$ and $|\varepsilon_i|\le\eta$ on every relevant neighborhood. Write $B_r=b_r+2\eta$. At a clean center with zero artifact contribution to the score, $C_i\le B_r$. At a center with $|L_ra_i|\ge A$, $C_i\ge A-B_r$. A fixed threshold $\tau$ separates these two classes whenever $B_r\le\tau<A-B_r$; such a threshold exists if $A>2B_r$.
+\end{theorem}
+\begin{proof} The noise coefficients have $\ell_1$ norm 2. The triangle inequality bounds $|L_r(s+\varepsilon)_i|\le B_r$, and the reverse triangle inequality gives $|L_rx_i|\ge|L_ra_i|-B_r$. The stated interval is nonempty precisely when $A>2B_r$.
+\end{proof}
+The clean assumption concerns $L_ra$, not merely $a_i=0$: an artifact in a neighbor can perturb an otherwise clean center. For an isolated impulse at $i_0$ of signed amplitude $a$, $L_ra_{i_0}=a$, $L_ra_{i_0\pm j}=-a/(2r)$ for $1\le j\le r$, and all other contributions vanish. Combining the previous inequalities proves Eq.~\eqref{eq:localization}. The sufficient amplitude condition becomes $A>4B_1$ for three points, and $A>8B_2/3$ for five. The larger $B_2$ prevents a universal ordering of these conditions. On an infinite uniform grid the signed frequency response is $H_r(\omega)=1-r^{-1}\sum_{j=1}^r\cos(j\omega)$, which has a second-order zero at DC. A constant or linear plateau is invisible away from its boundaries.
+\subsection{Stochastic error and dependent residuals}
+\begin{proposition}Suppose the noise variables are independent and each is centered, $\sigma$-sub-Gaussian: $\mathbb E e^{u\varepsilon_i}\le e^{u^2\sigma^2/2}$ for all real $u$. Then $L_r\varepsilon_i$ is sub-Gaussian with proxy $v_r=\sigma^2(1+1/(2r))$ and
+\begin{equation*}
+ \Pr(|L_r\varepsilon_i|\ge z)\le2e^{-z^2/(2v_r)}.
+\end{equation*}
+For clean neighborhoods, $\Pr(C_i>\tau)\le2\exp[-(\tau-b_r)^2/(2v_r)]$ for $\tau>b_r$. For $|L_ra_i|\ge A$ with $A>\tau+b_r$, $\Pr(C_i\le\tau)\le2\exp[-(A-\tau-b_r)^2/(2v_r)]$.
+\end{proposition}
+\begin{proof} Let $c_0=1$ and $c_{\pm j}=-1/(2r)$. Independence yields
+\begin{equation*}
+ \mathbb E e^{uL_r\varepsilon_i}\le\exp\left(\frac{u^2\sigma^2}{2}\sum_j c_j^2\right).
+\end{equation*}
+Since $\sum c_j^2=1+1/(2r)$, Chernoff's bound optimized over $u$ gives the two-sided tail. The clean and artifact inequalities follow by triangle and reverse triangle inequalities. With independent variance $\sigma^2$ errors, the exact variance is Eq.~\eqref{eq:variance}.
+\end{proof}
+For example, a deterministic threshold $\tau\ge b_r+\sqrt{2v_r\log(2/\alpha)}$ bounds the clean-center false positive probability by $\alpha$. A sufficient amplitude for missed-detection probability at most $\beta$ is $A\ge\tau+b_r+\sqrt{2v_r\log(2/\beta)}$. These statements do not apply directly to a data-dependent quantile without controlling its random value. They also are marginal bounds rather than simultaneous claims over all centers.
+
+For stationary noise with autocovariance $\gamma(\ell)$, $\operatorname{Var}(L_r\varepsilon_i)=\sum_{j,k}c_jc_k\gamma(j-k)$. In the three-point case this is $1.5\gamma(0)-2\gamma(1)+0.5\gamma(2)$. Even for independent noise, neighboring three-point residuals are correlated: lag-one covariance is $-\sigma^2$ and lag-two is $\sigma^2/4$. Thus sample-level independent-observation confidence intervals are inappropriate. Our statistical unit is the participant.
+\subsection{Quantile rejection budget}
+For $N$ distinct finite scores ordered increasingly $c_{(1)}<\dots<c_{(N)}$, the \href{https://numpy.org/doc/2.4/reference/generated/numpy.quantile.html}{NumPy linear quantile convention} uses zero-based index $z=q(N-1)$ and interpolates between the order statistics at $\lfloor z\rfloor$ and $\lceil z\rceil$. The count strictly above that threshold is $N-1-\lfloor q(N-1)\rfloor$. With ties the count can be smaller. In the absence of fallback, quantile rejection is therefore approximately $(1-q)N$, with a rounding error below one sample for distinct scores. This explains the near-matched observed retention in the two quantile stencils when their eligible neighborhoods are similar; it does not prove that the rejected samples are artifacts. At high dropout, $N$ differs between stencils and the budget applies only to eligible centers.
+\subsection{Independent dropout}
+Conditional on observing the center, the $2r$ distinct neighboring availability indicators are independent under independent dropout. Their joint survival probability is $(1-p)^{2r}$. For any available run of length $\ell$ in the discrete mask, only $\max(\ell-2r,0)$ centers have full support. Real contiguous gaps therefore differ from independent dropout, even at identical missing fraction.
+\section{Expanded tables and protocol}
+\subsection{Matched policies and five-point calibration}
+\begin{table}[H]\centering\scriptsize\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{lrrrr}\toprule
+Candidate & Jump/min & Window \% & Pulse \% & Step \%\\\midrule
+Fixed 3 & 161.629 & 98.215 & 0 & 67.291\\
+Fixed 5 & 157.195 & 99.007 & 0 & 65.986\\
+MAD 3 & 138.866 & 98.904 & .000260 & 71.991\\
+MAD 5 & 116.982 & 98.779 & .000170 & 75.994\\
+Q 3 & 140.150 & 99.430 & .002637 & 70.753\\
+CLEAR & 134.820 & 99.519 & .000808 & 72.153\\\bottomrule
+\end{tabular}\caption{Remaining primary held-out quality metrics. Pulse is incremental smooth-pulse rejection; step is incremental center detection. These columns are not interchangeable with total affected-sample loss.}\end{table}
+\begin{table}[H]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rrrrl}\toprule
+$\lambda_5$ & Ret. \% & Spike \% & Pulse \% & Feasible\\\midrule
+2 & 83.036 & 92.550 & .046500 & No\\
+3 & 89.715 & 96.891 & .019851 & No\\
+4 & 93.216 & 98.596 & .008523 & No\\
+6 & 96.227 & 98.967 & .001343 & No\\
+8 & 97.472 & 97.154 & .000307 & Yes\\
+12 & 98.635 & 88.228 & .000010 & Yes\\
+16 & 99.198 & 77.372 & 0 & Yes\\
+24 & 99.691 & 52.610 & 0 & Yes\\
+32 & 99.869 & 33.241 & 0 & Yes\\\bottomrule
+\end{tabular}\caption{Corrected-mask development calibration. Feasibility requires retention $\ge97\%$, incremental pulse loss $\le0.1\%$. The selected feasible multiplier maximizes spike detection.}\end{table}
+\begin{table}[H]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrr}\toprule
+Five minus three & $\Delta$ Ret. & $\Delta$ Jump & Lower 95\%\\\midrule
+Fixed & +.1803 & +1.6957 & +.09115\\
+MAD & -.2989 & +8.9781 & -.33255\\
+Quantile & -.000272 & +2.3816 & -.000360\\\bottomrule
+\end{tabular}\caption{Paired retention noninferiority tests (pp). Last column is one-sided lower retention bound. All three pass the 0.5-pp exploratory margin, and joint coverage improvement plus noninferiority tests reject after Holm correction.}\end{table}
+\subsection{Broader corrected-mask baseline study}\label{sec:baselines}
+\begin{table}[H]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}\toprule
+Method & Ret. & Jump & Resid. & Window\\
+ & \% & \% & /min & \%\\\midrule
+Raw & 100.000 & 0.000 & 230.594 & 100.000\\
+Mask only & 99.985 & 0.133 & 230.356 & 99.984\\
+Speed MAD & 98.832 & 12.176 & 207.073 & 99.847\\
+Size z & 97.746 & 21.061 & 186.088 & 98.211\\
+Fixed 3 & 97.713 & 32.877 & 163.545 & 98.592\\
+Binocular & 99.081 & 12.454 & 208.500 & 99.963\\
+LOESS & 92.218 & 72.643 & 67.824 & 88.267\\
+Kret-inspired & 95.801 & 43.882 & 131.259 & 96.240\\
+Moving avg. & 97.781 & 16.657 & 199.395 & 98.491\\
+\bottomrule\end{tabular}\caption{Corrected-mask nine-method study, 354 participants including pilots. Participant means, not directly comparable with the different joint held-out panel.}\end{table}
+\subsection{Synthetic blink comparison}
+\begin{table}[H]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrr}\toprule
+Scenario & Mask & Event R & Event F1 & Loss\\\midrule
+Complete & Missing/range & 90.48 & 90.48 & 0.000\\
+Complete & Events only & 63.49 & 75.47 & 0.008\\
+Complete & Stage 1 & 93.65 & 93.65 & 0.717\\
+Complete & Template & 90.48 & 90.48 & 0.000\\
+Partial & Missing/range & 0.00 & 0.00 & 0.000\\
+Partial & Events only & 3.84 & 7.39 & 0.005\\
+Partial & Stage 1 & 3.09 & 5.95 & 0.095\\
+Partial & Template & 70.59 & 82.74 & 0.164\\
+\bottomrule\end{tabular}\caption{Synthetic blink outcomes in percent. Loss is the non-event sample rejection rate. All rows are mean replicate-cluster ratios.}\end{table}
+For sample masks with true set $G$ and prediction $P$, $TP=|G\cap P|$, $FP=|P\setminus G|$, $FN=|G\setminus P|$, $TN=|G^c\cap P^c|$. Precision is $TP/(TP+FP)$, recall $TP/(TP+FN)$, F1 $2TP/(2TP+FP+FN)$, IoU $TP/(TP+FP+FN)$ and clean loss $FP/(FP+TN)$. For events, use one-to-one matching on intervals with IoU $\ge0.5$. A match is a true positive, unmatched predictions are false positives, and unmatched truth intervals are false negatives. The reported onset and offset MAEs condition on matched intervals. False events per negative minute quantify negative-control behavior. A zero denominator is undefined, not zero. Seed clusters are resampled for percentile intervals; a repeated identical value across seeds can yield a degenerate interval, not proof of universal performance.
+\onecolumn
+\subsection{Blink parameter sensitivity}
+\begin{table}[H]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrr}\toprule
+Method & Complete R & Partial R & Complete loss\\\midrule
+Missing/range & 90.48 & 0.00 & 0.000\\
+Candidates only & 93.78 & 8.70 & 0.034\\
+Duration, no merge & 90.48 & 1.11 & 0.000\\
+Duration + merge & 90.48 & 3.84 & 0.008\\
+Events only & 63.49 & 3.84 & 0.008\\
+Current mask & 93.65 & 3.09 & 0.717\\
+Gap 0 ms & 95.24 & 1.11 & 0.535\\
+Gap 20 ms & 93.65 & 5.01 & 0.744\\
+Padding 40 ms & 71.43 & 1.92 & 1.780\\
+Delta 3, q=.95 & 93.65 & 4.12 & 0.760\\
+Delta 8, q=.95 & 93.65 & 1.98 & 0.632\\
+Delta 5, q=.90 & 93.65 & 6.88 & 0.794\\
+Delta 5, q=.99 & 95.24 & 0.00 & 0.423\\
+Template + invalid & 90.48 & 70.59 & 0.000\\
+\bottomrule\end{tabular}\caption{Event recall and complete-scenario non-event loss (\%). Gap, padding and difference-rule sensitivity are synthetic diagnostics; they do not select new production blink parameters.}\end{table}
+The complete benchmark tests a range of duration limits and mask settings. Candidate-only flags do not enforce the accepted event length. The gap variations require two candidate samples on either side and are not a controlled interruption-length experiment. Retaining the current rule avoids tuning the blink mask to an unvalidated synthetic template.
+\subsection{Broader baseline comparison}
+\begin{figure}[H]\centering\includegraphics[width=.75\textwidth]{nine_methods.pdf}\caption{Corrected-mask initial nine-method study. Curvature offers greater coverage than size and moving average at similar retention; LOESS removes more data. No \method{} (Q5) point is placed on this different cohort's plot.}\end{figure}
+\clearpage
+\section{Extended robustness plots}
+\noindent Robustness uses 394 recordings from 105 held-out participants (104 for defined amplitude-duration metrics). Gaussian noise fractions are $0,.01,.02,.05,.1$ of each baseline standard deviation. Random dropout fractions are $0,.01,.05,.1,.2$; contiguous gaps are $0,.05,.1,.2,.5$ s. Resampling targets 50, 75, 100, 125 and 150 Hz when below the native rate. Runs are processed separately so downsampling does not bridge missing intervals. Results quantify sensitivity to the tested perturbations, not to arbitrary recording conditions.
+\begin{figure}[H]\centering\includegraphics[width=.83\textwidth]{robustness.pdf}\caption{Corrected-mask robustness: (a) step detection under anti-aliased resampling, shaded pointwise BCa intervals; (b) neighborhood eligibility after random dropout. The quantile is re-estimated after perturbation.}\end{figure}
+\clearpage
+\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{amplitude_duration.pdf}\caption{Participant mean incremental event detection for positive steps and ramps on the corrected held-out inventory. Each cell has a common amplitude-duration condition; each method recomputes its adaptive cutoff. The CSV grid also includes negative disturbances, impulses and one-cycle oscillations. Event detection is not recovery of the complete disturbed interval.}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{noise_missingness.pdf}\caption{Retention relative to originally valid samples under Gaussian noise, independent random missingness and contiguous missing blocks. The common mask remains frozen.}\end{figure}
+\clearpage
+\section{Efficiency details}
+\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{scaling.pdf}\caption{Synthetic length scaling, 1,000--250,000 rows per eye. Each point is the median of the ten shard medians. Logarithmic axes show elapsed time and peak traced allocation; small inputs are affected by fixed overhead.}\end{figure}
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}\toprule
+Method & Median ms & P95 ms & Peak MiB & Speedup & 95\% BCa CI & 95\% band\\\midrule
+Raw & 7.710 & 46.581 & 15.434 & 0.653 & [0.651, 0.654] & [0.651, 0.655]\\
+Mask only & 7.698 & 46.672 & 15.434 & 0.653 & [0.652, 0.655] & [0.651, 0.655]\\
+Speed MAD & 10.890 & 65.654 & 15.434 & 0.916 & [0.914, 0.918] & [0.913, 0.919]\\
+Size z & 7.970 & 47.930 & 15.434 & 0.672 & [0.670, 0.673] & [0.670, 0.674]\\
+Fixed 3 & 8.034 & 48.575 & 15.434 & 0.680 & [0.678, 0.681] & [0.678, 0.682]\\
+Binocular & 31.456 & 220.116 & 15.434 & 2.978 & [2.970, 2.987] & [2.966, 2.990]\\
+LOESS & 41.309 & 292.950 & 15.434 & 3.845 & [3.801, 3.880] & [3.793, 3.897]\\
+Kret-inspired & 78.943 & 561.590 & 15.434 & 7.392 & [7.302, 7.462] & [7.287, 7.498]\\
+Moving avg. & 9.992 & 60.732 & 15.434 & 0.849 & [0.848, 0.851] & [0.847, 0.852]\\
+Q 3 & 8.861 & 53.539 & 15.435 & 0.749 & [0.748, 0.751] & [0.747, 0.751]\\
+MAD 3 & 9.893 & 61.692 & 15.435 & 0.853 & [0.851, 0.854] & [0.850, 0.855]\\
+Fixed 5 & 10.549 & 67.870 & 15.434 & 0.929 & [0.928, 0.930] & [0.927, 0.931]\\
+\textbf{CLEAR} & 11.374 & 72.836 & 15.434 & 1.000 & -- & [1.000, 1.000]\\
+MAD 5 & 12.486 & 80.978 & 15.434 & 1.103 & [1.101, 1.105] & [1.100, 1.106]\\
+\bottomrule\end{tabular}
+\caption{Full-cohort runtime and memory panel (350 participants, 1,378 recordings). Peak is the median recording-level peak traced allocation, not process RSS. Speedup is the participant-paired geometric mean of comparator time divided by \method{} time; values above one favor \method. Pointwise BCa intervals and simultaneous bands are from the final uncertainty analysis. The self-comparison is constant and its BCa interval undefined.}\label{tab:efficiency_full}
+\end{table}
+\noindent In the full-cohort timing run, \method{} retains 97.694\% of observed samples (participant mean); this is a separate panel from the corrected held-out quality comparison. Its total measured preprocessing time is 38.52 s for 302,926,928 eye samples (aggregated recording medians). \method{} is faster than binocular disagreement, LOESS, Kret-inspired rejection and five-point MAD for all 350 participants. The largest traced allocation is 202.90 MiB on this real-recording panel.
+\twocolumn
+\section{Statistical inference and provenance}
+The primary corrected-mask joint experiment pools sample/event counts within participant and compares the resulting participant-level ratios. For each metric, paired differences are calculated on participants with both outcomes defined. We use 4,000 participant bootstrap draws with seed 42 to estimate percentile and bias-corrected accelerated (BCa) intervals~\cite{efron1987}. Where available, simultaneous bands use max standardized bootstrap deviations across complete-case participants within a family and metric. Tests use paired $t$ approximations and Holm adjustment~\cite{holm1979} within a family of comparisons per metric. Noninferiority, equivalence and joint tests are separate families. The noninferiority null is $H_0:\Delta R\le-0.5$ percentage points, with alternative $\Delta R>-0.5$. The joint claim also requires positive jump coverage; the intersection-union $p$-value is the maximum of the two component one-sided $p$-values before adjustment. Equivalence uses two one-sided tests~\cite{schuirmann1987} within $[-0.5,+0.5]$ pp. These are retrospective statistical comparisons under the chosen estimands and margin, not population-level clinical validation.
+
+\textbf{Provenance and distinct panels.} Primary corrected-mask results derive from \path{five_point_corrected_mask/joint_curvature}, its \texttt{joint\_robustness} sibling, and \path{corrected_mask_partial_full_run/blink_synthetic} and \texttt{study}. The full-cohort compute archive supplies \path{efficiency-full-cohort/runtime_summary.csv}, paired speedups, trial records and metadata, and ten shard-level scaling summaries. Each shard identifies mask version 2 and lacks a Git commit. The partial full-run manifest remains incomplete. The final uncertainty archive (\path{uncertainty-final/}) reports 1,427 pointwise estimates and 331 contrasts, with 4,000 participant bootstrap draws and simultaneous bands where defined. Its curvature and adaptive inputs remain historical; its efficiency input is the merged full-cohort run. We retain joint-specific corrected-mask inference for five-versus-three quality comparisons. No external validation is claimed.
+
+\subsection{Historical experiments (previous mask)}
+The earlier matched-retention experiment compared speed, size and three-point curvature at fixed retained budgets, using all-valid and common-triples scopes. The table below is the all-valid result, pooled count coverage rather than the participant-mean ratio used in the corrected joint experiment. It motivated the curvature investigation; it is not a corrected-mask five-point result.
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rrrr}\toprule Budget \% & Curvature & Speed & Size\\\midrule
+97 & 54.574 & 46.240 & 28.732\\
+98 & 38.310 & 29.809 & 21.548\\
+99 & 18.227 & 13.602 & 12.400\\\bottomrule
+\end{tabular}\caption{Historical all-valid matched-retention jump coverage (\%). 350 participants; 2,750 recording-eyes at 97/98\%, 2,749 at 99\%. Earlier blink mask only.}\end{table}
+The historical curvature experiment also examines fixed cutoffs 0.05--0.80 mm, signed artifact shapes, downsampling, Gaussian noise and missingness, development-derived global threshold generalization, and cohort-size subsampling. The full neighborhood grid is reported separately below. Its metadata reports 351 participants and 1,393 recordings and a development-derived global cutoff of 0.2513 mm. Neither that cutoff nor its results are silently substituted for the corrected-mask selected policy. The geometric association analysis from the earlier mask is similarly exploratory and does not identify a causal effect of head movement or gaze geometry. Reassessment with the corrected mask is required before drawing updated numerical conclusions from these earlier panels.
+
+\textbf{Research integrity.} The underlying signals and participant-level CSVs are not distributed in this source bundle. The result plots are regenerated by the accompanying script using the supplied archive and timing files. Figure~\ref{fig:pipeline} is a supplied AI-assisted conceptual schematic; Fig.~\ref{fig:impulse} is a mathematical illustration. Neither represents experimental measurements. The bibliography cites published journal articles for external scientific and statistical background. Versioned software documentation is linked separately for reproducibility, not treated as peer-reviewed research. The HABS dataset citation remains pending verified official publication details; the synchronization issue is attributed to the organizers' hackathon communication. All reported HABS experiments, figures and derivations are our own analyses.
+
+
+\clearpage
+\onecolumn
+\section{Full neighborhood-size ablation (historical mask)}\label{sec:grid}
+For each recording-eye, let $O$ count originally finite samples, $V$ count survivors of the common mask, and $E=\bigcap_{k\in\{3,5,7,9\}}E_k$ denote the common finite-score centers. At target retention $p$, reject the $m_p=V-\operatorname{round}(pO)$ highest scores on $E$, independently for each stencil, using stable ranking. Exclude infeasible cases ($m_p<0$ or $m_p>|E|$). Thus all stencils share the candidate centers and rejection budget: we compare ranking quality, not numerical cutoffs. The original metadata reports 351 participants and 1,393 recordings overall; the neighborhood CSV has 350 participants and 2,756 recording-eyes, with 2,750 feasible at 97 and 98\% and 2,749 at 99\%. Estimates are means of participant-level averages over feasible recording-eyes.
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{6pt}
+\begin{tabular}{rrrrrrr}\toprule
+Target & Points & Coverage & 95\% BCa CI & Residual & 95\% BCa CI & Eligible\\
+retention (\%) & $k$ & (\%) & (\%) & jumps/min & (jumps/min) & (\%)\\\midrule
+97 & 3 & 60.31 & [58.78, 61.82] & 137.71 & [129.56, 145.83] & 99.993 \\
+97 & 5 & \textbf{62.78} & [61.29, 64.30] & 130.77 & [122.94, 138.58] & 99.985 \\
+97 & 7 & 60.53 & [58.97, 62.16] & 138.36 & [130.21, 146.43] & 99.978 \\
+97 & 9 & 57.98 & [56.34, 59.68] & 145.79 & [137.35, 154.20] & 99.970 \\
+\midrule
+98 & 3 & 45.32 & [43.66, 47.00] & 178.56 & [169.28, 187.67] & 99.993 \\
+98 & 5 & \textbf{46.99} & [45.36, 48.64] & 173.51 & [164.54, 182.30] & 99.985 \\
+98 & 7 & 44.45 & [42.80, 46.11] & 180.86 & [171.76, 189.86] & 99.978 \\
+98 & 9 & 41.86 & [40.23, 43.55] & 187.43 & [178.09, 196.53] & 99.970 \\
+\midrule
+99 & 3 & 24.70 & [23.27, 26.19] & 227.84 & [217.75, 237.20] & 99.993 \\
+99 & 5 & \textbf{25.56} & [24.22, 27.04] & 224.96 & [215.07, 234.30] & 99.985 \\
+99 & 7 & 23.57 & [22.28, 24.97] & 229.93 & [219.96, 239.29] & 99.978 \\
+99 & 9 & 21.80 & [20.54, 23.14] & 233.80 & [223.84, 243.21] & 99.971 \\
+\bottomrule\end{tabular}
+\caption{All 12 neighborhood conditions. Point estimates and pointwise participant-bootstrap BCa intervals from the historical curvature uncertainty analysis (350 participants, 4,000 draws). Eligibility is the stencil-specific finite-score fraction among mask-valid samples; rejection is restricted to common eligible centers. Bold marks the highest coverage in each retention block. Five points also achieve the lowest residual jump rate at each budget.}\label{tab:gridfull}
+\end{table}
+\begin{figure}[H]\centering\includegraphics[width=.78\textwidth]{neighborhood_grid.pdf}
+\caption{Matched-retention neighborhood grid under the historical blink mask. Left: jump coverage (higher is better). Right: residual jump rate (lower is better). Five points (teal) lead all four candidates at each of the three budgets. Points are participant means. Error bars are pointwise 95\% BCa intervals; overlapping marginal intervals do not determine paired significance.}\label{fig:gridfull}
+\end{figure}
+\textbf{Paired evidence.} Five minus three jump coverage gains are $+2.473$ pp [2.333, 2.623], $+1.676$ pp [1.528, 1.826] and $+0.860$ pp [0.704, 1.009] at 97, 98 and 99\% retention, respectively (95\% BCa intervals). All three contrasts remain significant after Holm adjustment over the nine neighborhood jump-coverage contrasts ($p_{\rm Holm}<10^{-21}$). Five points lead the tested grid; no global optimum is established. The corrected-mask study compares only three and five points.

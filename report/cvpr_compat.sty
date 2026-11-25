@@ -1,0 +1,21 @@
+% Local fallback for offline compilation. CVPR dimensions match the author kit;
+% this is not the official cvpr.sty package. Use official cvpr.sty if available.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{cvpr_compat}[2026/11/25 CVPR-compatible camera-ready layout]
+\RequirePackage{times}
+\RequirePackage{geometry}
+\geometry{letterpaper,textwidth=6.875in,textheight=8.875in,top=1in,centering,includehead=false,includefoot=false}
+% Geometry's centering may affect top; restore official top explicitly.
+\setlength{\topmargin}{0in}\setlength{\headheight}{0pt}\setlength{\headsep}{0pt}
+\setlength{\oddsidemargin}{-.1875in}\setlength{\evensidemargin}{-.1875in}
+\setlength{\columnsep}{.3125in}\setlength{\parindent}{1pc}
+\RequirePackage[numbers,sort&compress]{natbib}
+\RequirePackage[font=small,labelfont=normal,labelsep=period]{caption}
+\setlength{\bibsep}{1pt}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-1.5ex plus -.4ex minus -.2ex}{.8ex plus .2ex}{\normalfont\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-1.25ex plus -.3ex minus -.2ex}{.55ex plus .2ex}{\normalfont\normalsize\bfseries}}
+\renewcommand\@maketitle{\newpage\null\begin{center}{\LARGE\bfseries\@title\par}\vskip .8em{\large\@author\par}\vskip .6em\end{center}}
+\renewenvironment{abstract}{\begin{center}\large\bfseries Abstract\end{center}\small\itshape\noindent}{\par\vspace{.6em}}
+\makeatother
+\pagestyle{plain}

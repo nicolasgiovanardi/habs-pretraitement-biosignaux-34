@@ -8,12 +8,16 @@ MAX_GEOMETRY_RECORDINGS = 4
 
 def process(data_dir: Path, out_dir: Path) -> None:
     if RUN == "calibrated_robustness":
+        from joblib import cpu_count
+
         from starting_notebooks.pupillometry.joint_curvature import run as calibrate
         from starting_notebooks.pupillometry.joint_robustness import run as robustness
 
+        workers = cpu_count()
+        print(f"Five-point calibration and robustness: {workers} CPU workers", flush=True)
         joint_dir = out_dir / "joint_curvature"
-        calibrate(data_dir, joint_dir, n_jobs=8)
-        robustness(data_dir, out_dir / "joint_robustness", joint_dir=joint_dir, n_jobs=8)
+        calibrate(data_dir, joint_dir, n_jobs=workers)
+        robustness(data_dir, out_dir / "joint_robustness", joint_dir=joint_dir, n_jobs=workers)
     elif RUN == "full":
         from starting_notebooks.pupillometry.full_experiments import run
         run(data_dir, out_dir, n_jobs=12)

@@ -71,12 +71,35 @@ The root process.py is the HABS entry point. Its current default runs joint cali
         curvature.py             Local linear scores and thresholds
         config.py                Selected and comparison settings
         loader.py                Eye stream loading and timing
-        baselines.py             Competing methods
-      experiments/               Calibration, comparison, robustness and timing
-      evaluation/                Metrics and statistical inference
-    tests/                       Regression tests
+        baselines/               Trend-based and binocular competitors
+      experiments/
+        ablation/                Neighborhood, threshold and perturbation studies
+        calibration/             Adaptive and joint curvature calibration
+        robustness/              Held-out perturbation experiments
+        blink/                   Synthetic blink benchmark
+        comparison/              Nine-method comparison and preservation
+        geometry/                Eye geometry and exploratory diagnostics
+        efficiency/              Runtime, scaling and cohort aggregation
+        validation/              Matched-retention and artifact injection studies
+        full.py                  Complete suite
+      evaluation/
+        metrics/                 Quality and preservation measures
+        uncertainty/             Bootstrap, paired inference and result tables
+        reporting.py             Short Markdown summaries
+    tests/
+      pupillometry/              Core algorithm and baseline tests
+      evaluation/                Metric and statistical inference tests
+      experiments/               Experiment tests, including curvature/
     docs/                        Experimental protocols
     report/                      Manuscript and reproducible figures
+
+Python modules are limited to 200 lines (checked by the regression suite).
+Larger experiments separate scientific probes, participant summaries and run orchestration.
+Each experiment package exposes its command and used public functions through
+__main__.py and __init__.py. Internal helpers live in their defining modules. The two legacy aggregation commands remain available.
+Within packages, runner.py orchestrates the experiment and focused modules implement
+its scientific probes and summaries. Former flat helper modules now live in their
+respective packages.
 
 The package entry point is clean_pupil(frame) in src/pupillometry/clear.py.
 It defaults to the selected five-point quantile method. Comparison scripts

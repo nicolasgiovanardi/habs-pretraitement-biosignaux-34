@@ -15,8 +15,6 @@ class PupilRecording:
     day: int
     task: str
     samples: pd.DataFrame
-    channels: pd.DataFrame
-    events: pd.DataFrame
     info: dict
 
 
@@ -74,7 +72,7 @@ def recording_metadata(path):
     return match, sidecar, indices, correction, {item["source_label"]: item for item in provenance}
 
 
-def read_eye_channel(reader, idx, detail, provenance, filler_count, rate):
+def read_eye_channel(reader, idx, detail, provenance, filler_count):
     name = detail["name"]
     labels = reader.getSignalLabels()
     if not isinstance(idx, int) or not 0 <= idx < len(labels):
@@ -88,16 +86,9 @@ def read_eye_channel(reader, idx, detail, provenance, filler_count, rate):
     stored_count = int(reader.getNSamples()[idx])
     item = provenance[name]
     count = stored_count - int(item.get("padding_sample_count", 0))
-    source = "export_provenance" if "padding_sample_count" in item else "export_provenance (no padding reported)"
     if not filler_count < count <= stored_count:
         raise ValueError(f"Unexpected eye-stream sample count for {name}")
-    values = reader.readSignal(idx, 0, count)[filler_count:]
-    row = {"name": name, "bdf_label": label, "unit": detail["units"],
-           "stored_rate_hz": reader.getSampleFrequency(idx), "effective_rate_hz": rate,
-           "stored_samples": stored_count, "usable_samples": len(values),
-           "export_padding_removed": stored_count - count,
-           "onset_filler_removed": filler_count, "padding_source": source}
-    return values, row
+    return reader.readSignal(idx, 0, count)[filler_count:]
 
 
 def estimated_timestamps(onset, end_s, n, rate):
@@ -115,12 +106,12 @@ def estimated_timestamps(onset, end_s, n, rate):
 
 
 def load_pupil_recording(path):
-    """Read eye channels and annotations; timestamps follow the sidecar estimate."""
+    """Read eye channels; timestamps follow the sidecar export estimate."""
     path = Path(path)
     match, sidecar, indices, correction, provenance = recording_metadata(path)
     rate = float(correction["EffectiveSamplingFrequency"])
     onset = float(correction.get("OnsetSeconds", 0))
-    columns, rows = {}, []
+    columns = {}
     with pyedflib.EdfReader(str(path)) as reader:
         master_rate = max(reader.getSampleFrequencies())
         total = sidecar.get("TotalSamples")
@@ -131,10 +122,7 @@ def load_pupil_recording(path):
             raise ValueError("Eye-stream onset is beyond the recording end")
         filler_count = round(onset * rate)
         for idx, detail in zip(indices, correction["Channels"], strict=True):
-            values, row = read_eye_channel(reader, idx, detail, provenance, filler_count, rate)
-            columns[detail["name"]] = values
-            rows.append(row)
-        times, durations, descriptions = reader.readAnnotations()
+            columns[detail["name"]] = read_eye_channel(reader, idx, detail, provenance, filler_count)
     if len({len(v) for v in columns.values()}) != 1:
         raise ValueError("Unequal packed channel lengths; exact sample alignment is unknown")
     n = len(next(iter(columns.values())))
@@ -143,16 +131,11 @@ def load_pupil_recording(path):
     samples = pd.DataFrame(columns)
     time_s, reconstructed_rate, grid_drift_s = estimated_timestamps(onset, end_s, n, rate)
     samples.insert(0, "time_s", time_s)
-    events = pd.DataFrame({"time_s": times, "duration_s": durations, "description": descriptions})
-    events["code"] = pd.to_numeric(events.description, errors="coerce")
     info = {"effective_rate_hz": rate, "reconstructed_rate_hz": reconstructed_rate,
             "rate_discrepancy_percent": 100 * (reconstructed_rate / rate - 1),
             "timebase_grid_drift_s": grid_drift_s,
-            "nominal_end_s": onset + (n - 1) / rate,
-            "onset_s": onset, "end_s": end_s,
-            "timestamp_source": "uniform estimate from BDF export and record map; not hardware times",
-            "source_nan_counts": {name: provenance[name].get("source_nan_count") for name in columns}}
-    return PupilRecording(path, match[1], int(match[2]), match[3], samples, pd.DataFrame(rows), events, info)
+            "timestamp_source": "uniform estimate from BDF export and record map; not hardware times"}
+    return PupilRecording(path, match[1], int(match[2]), match[3], samples, info)
 
 def discover_recordings(data_dir, layer="CURATED"):
     if layer not in {"CURATED", "PREPROCESSED"}:

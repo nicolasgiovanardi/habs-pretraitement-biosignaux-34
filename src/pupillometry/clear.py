@@ -1,7 +1,7 @@
 """Compare original pupil measurements with artefact masking."""
 
 import numpy as np
-from src.pupillometry.config import AVAILABLE_PIPELINES, CLEAR_METHOD, EYES, PupilConfig
+from src.pupillometry.config import AVAILABLE_PIPELINES, CLEAR_METHOD, CURVATURE_PIPELINES, EYES, PupilConfig
 from src.pupillometry.masking import artefact_mask
 from src.pupillometry.baselines import loess_mask, kret_rejection_mask, binocular_disagreement_masks
 from src.pupillometry.curvature import curvature_error, local_linear_loo_score, dilation_speed_outliers, moving_average_error, adaptive_curvature_threshold
@@ -23,16 +23,12 @@ def clean_eye(t, x, pipeline, config):
         scored = error[np.isfinite(error)]
         if scored.size:
             invalid |= error > 18 * np.median(scored)
-    elif pipeline == "mask_curvature":
-        invalid |= curvature_error(t, np.where(invalid, np.nan, x)) > config.curvature_cutoff_mm
-    elif pipeline in ("mask_curvature_quantile", "mask_curvature_mad"):
-        score = curvature_error(t, np.where(invalid, np.nan, x))
-        cutoff, _ = adaptive_curvature_threshold(score, pipeline, config)
-        invalid |= score > cutoff
-    elif pipeline in ("mask_curvature5", "mask_curvature5_quantile", "mask_curvature5_mad"):
-        score = local_linear_loo_score(t, np.where(invalid, np.nan, x))
-        cutoff = (config.curvature_cutoff_mm if pipeline == "mask_curvature5"
-                  else adaptive_curvature_threshold(score, pipeline, config)[0])
+    elif pipeline in CURVATURE_PIPELINES:
+        values = np.where(invalid, np.nan, x)
+        score = (local_linear_loo_score(t, values) if pipeline.startswith("mask_curvature5")
+                 else curvature_error(t, values))
+        cutoff = (adaptive_curvature_threshold(score, pipeline, config)[0]
+                  if pipeline.endswith(("_quantile", "_mad")) else config.curvature_cutoff_mm)
         invalid |= score > cutoff
     elif pipeline == "mask_loess":
         invalid |= loess_mask(t, x, invalid, config)

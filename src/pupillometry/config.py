@@ -52,45 +52,35 @@ class PupilConfig:
     def __post_init__(self):
         from math import isfinite
 
-        if self.blink_delta_mm is not None and (
-                not isfinite(self.blink_delta_mm) or self.blink_delta_mm <= 0):
-            raise ValueError("Blink delta must be finite and positive")
-        if (not isfinite(self.blink_min_duration_s) or not isfinite(self.blink_max_duration_s)
-                or not 0 <= self.blink_min_duration_s <= self.blink_max_duration_s
-                or self.blink_max_duration_s <= 0):
-            raise ValueError("Invalid blink duration range")
-        for name in ("blink_merge_gap_s", "mask_margin_s"):
-            if not isfinite(getattr(self, name)) or getattr(self, name) < 0:
-                raise ValueError(f"{name} must be finite and nonnegative")
-        if not isfinite(self.speed_mad_multiplier) or self.speed_mad_multiplier <= 0:
-            raise ValueError("Speed MAD multiplier must be finite and positive")
-        if not isfinite(self.rejection_speed_mads) or self.rejection_speed_mads <= 0:
-            raise ValueError("Rejection MAD multiplier must be finite and positive")
-        if not isfinite(self.curvature_cutoff_mm) or self.curvature_cutoff_mm <= 0:
-            raise ValueError("Curvature cutoff must be finite and positive")
-        if not 0 < self.curvature_quantile < 1:
-            raise ValueError("Curvature quantile must be in (0, 1)")
-        if not isfinite(self.curvature_mad_multiplier) or self.curvature_mad_multiplier <= 0:
-            raise ValueError("Curvature MAD multiplier must be finite and positive")
-        if self.curvature5_mad_multiplier is not None and (
-                not isfinite(self.curvature5_mad_multiplier) or self.curvature5_mad_multiplier <= 0):
-            raise ValueError("Five-point MAD multiplier must be finite and positive")
-        if not isinstance(self.curvature_min_scores, int) or self.curvature_min_scores < 1:
-            raise ValueError("Curvature minimum score count must be a positive integer")
-        if not isfinite(self.binocular_sigma_floor_mm) or self.binocular_sigma_floor_mm <= 0:
-            raise ValueError("Binocular sigma floor must be finite and positive")
-        if not isfinite(self.binocular_min_dominance_mm) or self.binocular_min_dominance_mm < 0:
-            raise ValueError("Binocular dominance margin must be finite and nonnegative")
-        if (not isinstance(self.binocular_min_calibration_triples, int)
-                or self.binocular_min_calibration_triples < 3):
-            raise ValueError("Binocular minimum calibration triples must be >= 3")
-        for name in ("disagreement_window_s", "disagreement_sigma_multiplier",
-                     "loess_span_s", "loess_mad_multiplier", "loess_floor_mm",
-                     "kret_trend_mads", "kret_trend_floor_mm", "kret_gap_min_s",
-                     "kret_edge_pad_s", "kret_island_gap_s", "kret_min_island_s"):
+        positive = (
+            "speed_mad_multiplier", "rejection_speed_mads", "curvature_cutoff_mm",
+            "curvature_mad_multiplier", "binocular_sigma_floor_mm",
+            "disagreement_window_s", "disagreement_sigma_multiplier",
+            "loess_span_s", "loess_mad_multiplier", "loess_floor_mm",
+            "kret_trend_mads", "kret_trend_floor_mm", "kret_gap_min_s",
+            "kret_edge_pad_s", "kret_island_gap_s", "kret_min_island_s",
+        )
+        optional = ("blink_delta_mm", "curvature5_mad_multiplier")
+        for name in (*positive, *optional):
             value = getattr(self, name)
+            if name in optional and value is None:
+                continue
             if not isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be finite and positive")
+        for name in ("blink_merge_gap_s", "mask_margin_s", "binocular_min_dominance_mm"):
+            value = getattr(self, name)
+            if not isfinite(value) or value < 0:
+                raise ValueError(f"{name} must be finite and nonnegative")
+        if not (isfinite(self.blink_min_duration_s) and isfinite(self.blink_max_duration_s)
+                and 0 <= self.blink_min_duration_s <= self.blink_max_duration_s
+                and self.blink_max_duration_s > 0):
+            raise ValueError("Invalid blink duration range")
+        if not 0 < self.curvature_quantile < 1:
+            raise ValueError("Curvature quantile must be in (0, 1)")
+        for name, minimum in (("curvature_min_scores", 1), ("binocular_min_calibration_triples", 3)):
+            value = getattr(self, name)
+            if not isinstance(value, int) or value < minimum:
+                raise ValueError(f"{name} must be an integer >= {minimum}")
 
 
 # Historical MAD comparator is frozen separately from generic defaults.

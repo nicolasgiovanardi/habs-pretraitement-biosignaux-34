@@ -1,5 +1,6 @@
 """HABS entrypoint. Set RUN to choose the research workflows."""
 from pathlib import Path
+from importlib import import_module
 
 RUN = "calibrated_robustness"  # "calibrated_robustness", "full", "all", "batch", "study", "validation", "geometry", "curvature", "efficiency", "adaptive", "joint_curvature"
 MAX_RECORDINGS = None
@@ -7,6 +8,15 @@ MAX_GEOMETRY_RECORDINGS = 4
 
 
 def process(data_dir: Path, out_dir: Path) -> None:
+    extension_file = Path(__file__).with_name("habs_extension.json")
+    if extension_file.is_file():
+        import json
+        from joblib import cpu_count
+        from src.experiments.extensions import run
+        settings = json.loads(extension_file.read_text())
+        run(data_dir, out_dir / "extensions", n_jobs=min(8, cpu_count()), **settings)
+        return
+
     shard_file = Path(__file__).with_name("habs_efficiency_shard.json")
     if shard_file.is_file():
         import json
@@ -30,9 +40,6 @@ def process(data_dir: Path, out_dir: Path) -> None:
         joint_dir = out_dir / "joint_curvature"
         calibrate(data_dir, joint_dir, n_jobs=workers)
         robustness(data_dir, out_dir / "joint_robustness", joint_dir=joint_dir, n_jobs=workers)
-    elif RUN == "full":
-        from src.experiments.full import run
-        run(data_dir, out_dir, n_jobs=12)
     elif RUN == "all":
         from src.experiments.comparison import run_study
         from src.experiments.validation import run as validate
@@ -43,31 +50,20 @@ def process(data_dir: Path, out_dir: Path) -> None:
         summarize(out_dir / "validation")
         geometry(data_dir, out_dir / "geometry", task="all", max_recordings=None,
                  continue_on_error=False)
-    elif RUN == "batch":
-        from src.experiments.comparison import run_batch
-        run_batch(data_dir, out_dir, max_recordings=MAX_RECORDINGS,
-                  continue_on_error=True)
-    elif RUN == "study":
-        from src.experiments.comparison import run_study
-        run_study(data_dir, out_dir)
-    elif RUN == "validation":
-        from src.experiments.validation import run
-        run(data_dir, out_dir)
-    elif RUN == "geometry":
-        from src.experiments.geometry import run
-        run(data_dir, out_dir, max_recordings=MAX_GEOMETRY_RECORDINGS)
-    elif RUN == "curvature":
-        from src.experiments.ablation import run_curvature_experiments
-        run_curvature_experiments(data_dir, out_dir, n_jobs=8)
-    elif RUN == "efficiency":
-        from src.experiments.efficiency import run_benchmark
-
-        run_benchmark(data_dir, out_dir)
-    elif RUN == "adaptive":
-        from src.experiments.calibration import run_adaptive as run
-        run(data_dir, out_dir, n_jobs=8)
-    elif RUN == "joint_curvature":
-        from src.experiments.calibration import run
-        run(data_dir, out_dir, n_jobs=12, max_recordings=MAX_RECORDINGS)
     else:
-        raise ValueError(f"Unknown HABS RUN mode: {RUN!r}")
+        # Single-experiment modes share the same entrypoint contract.
+        modes = {
+            "full": ("full", "run", {"n_jobs": 12}),
+            "batch": ("comparison", "run_batch", {"max_recordings": MAX_RECORDINGS, "continue_on_error": True}),
+            "study": ("comparison", "run_study", {}),
+            "validation": ("validation", "run", {}),
+            "geometry": ("geometry", "run", {"max_recordings": MAX_GEOMETRY_RECORDINGS}),
+            "curvature": ("ablation", "run_curvature_experiments", {"n_jobs": 8}),
+            "efficiency": ("efficiency", "run_benchmark", {}),
+            "adaptive": ("calibration", "run_adaptive", {"n_jobs": 8}),
+            "joint_curvature": ("calibration", "run", {"n_jobs": 12, "max_recordings": MAX_RECORDINGS}),
+        }
+        if RUN not in modes:
+            raise ValueError(f"Unknown HABS RUN mode: {RUN!r}")
+        module, function, options = modes[RUN]
+        getattr(import_module(f"src.experiments.{module}"), function)(data_dir, out_dir, **options)

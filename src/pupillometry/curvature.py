@@ -110,7 +110,7 @@ def adaptive_curvature_threshold(score, method, config):
         cutoff = float(np.quantile(values, config.curvature_quantile))
     else:
         center = float(np.median(values))
-        mad = float(np.median(np.abs(values-center)))
+        mad = float(median_abs_deviation(values))
         if mad <= 1e-12:
             return config.curvature_cutoff_mm, "degenerate_mad"
         cutoff = center + multiplier*mad

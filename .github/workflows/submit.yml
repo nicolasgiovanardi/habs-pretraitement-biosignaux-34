@@ -13,6 +13,10 @@ on:
         description: Submit ten full-cohort efficiency shards
         type: boolean
         default: false
+      research_extensions:
+        description: Run the CLEAR theory and matched-budget extension
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,6 +53,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Validate experiment selection
+        if: ${{ inputs.full_compute && inputs.research_extensions }}
+        run: exit 1
+
       - name: Check your team key is filled in
         run: |
           case "$HABS_KEY" in
@@ -76,7 +84,19 @@ jobs:
       # or two with the pip log, and hands the job id to the next job.
       - id: submit
         if: ${{ !inputs.full_compute }}
-        run: habs submit --sha "${{ github.sha }}" --until built
+        env:
+          RESEARCH_EXTENSIONS: ${{ inputs.research_extensions }}
+        run: |
+          set -euo pipefail
+          if [[ "$RESEARCH_EXTENSIONS" == true ]]; then
+            source_dir="$(mktemp -d)"
+            trap 'rm -rf "$source_dir"' EXIT
+            git archive HEAD | tar -x -C "$source_dir"
+            printf '{"git_revision":"%s"}\n' "$GITHUB_SHA" > "$source_dir/habs_extension.json"
+            habs submit --source "$source_dir" --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --until built
+          else
+            habs submit --sha "$GITHUB_SHA" --until built
+          fi
 
       - name: Submit full-cohort efficiency shards
         if: ${{ inputs.full_compute }}

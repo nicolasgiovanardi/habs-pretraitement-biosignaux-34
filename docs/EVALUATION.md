@@ -153,7 +153,7 @@ coverage percentages or intervals. The included sample is not the full cohort.
 
 ### Matched-retention estimands
 
-`src/experiments/validation.py` now writes two separately identified scopes:
+`src/experiments/validation/` now writes two separately identified scopes:
 
 - `common_triples`: the original, shared subset where the center and its
   immediate neighbors pass the common initial mask. This is a controlled
@@ -174,7 +174,7 @@ pipelines. `retention_curve.csv` and `paired_differences.csv` include
 
 ### Injection stress tests
 
-`src/experiments/validation.py` now tests isolated spikes, approximately
+`src/experiments/validation/` now tests isolated spikes, approximately
 0.1-second steps, approximately 1-second sustained steps, and approximately
 1-second smooth positive dilation pulses. All methods receive the same injected
 sites within each experimental context. At most 16 locations per eye/recording

@@ -2,7 +2,7 @@
 from pathlib import Path
 from importlib import import_module
 
-RUN = "gaze_residual"  # "calibrated_robustness", "full", "all", "batch", "study", "validation", "geometry", "curvature", "efficiency", "adaptive", "joint_curvature", "gaze_residual"
+RUN = "calibrated_robustness"  # "calibrated_robustness", "full", "all", "batch", "study", "validation", "geometry", "curvature", "efficiency", "adaptive", "joint_curvature", "gaze_residual"
 MAX_RECORDINGS = None
 MAX_GEOMETRY_RECORDINGS = 4
 

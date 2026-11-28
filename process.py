@@ -2,7 +2,7 @@
 from pathlib import Path
 from importlib import import_module
 
-RUN = "calibrated_robustness"  # "calibrated_robustness", "full", "all", "batch", "study", "validation", "geometry", "curvature", "efficiency", "adaptive", "joint_curvature"
+RUN = "gaze_residual"  # "calibrated_robustness", "full", "all", "batch", "study", "validation", "geometry", "curvature", "efficiency", "adaptive", "joint_curvature", "gaze_residual"
 MAX_RECORDINGS = None
 MAX_GEOMETRY_RECORDINGS = 4
 
@@ -61,6 +61,7 @@ def process(data_dir: Path, out_dir: Path) -> None:
             "curvature": ("ablation", "run_curvature_experiments", {"n_jobs": 8}),
             "efficiency": ("efficiency", "run_benchmark", {}),
             "adaptive": ("calibration", "run_adaptive", {"n_jobs": 8}),
+            "gaze_residual": ("gaze_residual", "run", {"n_jobs": 8}),
             "joint_curvature": ("calibration", "run", {"n_jobs": 12, "max_recordings": MAX_RECORDINGS}),
         }
         if RUN not in modes:

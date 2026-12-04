@@ -1,4 +1,4 @@
-"""How much gaze-position error is left after CLEAR, and does a simple correction remove it?
+"""Explore residual gaze association after CLEAR and an optional correction.
 
     python -m src.experiments.gaze_residual /data out/gaze_residual --n-jobs 8
 
@@ -17,7 +17,8 @@ from src.experiments.gaze_residual.correction import evaluate
 from src.pupillometry.clear import clean_pupil
 from src.pupillometry.config import CLEAR_METHOD
 
-METRICS = [("gaze_r2", "lower"), ("roughness", "lower"), ("lr_r", "higher")]
+METRICS = [("gaze_r2", "lower"), ("gaze_r2_raw", "lower"),
+           ("roughness", "context"), ("lr_r", "context")]
 
 
 def one_recording(path):
@@ -28,7 +29,7 @@ def one_recording(path):
         if not {"gaze_x", "gaze_y"} <= set(samples):
             raise ValueError("no gaze channels")
         cleaned = clean_pupil(samples, CLEAR_METHOD)
-        rate = float(rec.info["effective_rate_hz"])
+        rate = float(rec.info["reconstructed_rate_hz"])
         rows = evaluate(cleaned, rate)
         for row in rows:
             name = f"pupildiameter_{row['eye']}"
@@ -42,28 +43,34 @@ def one_recording(path):
 
 
 def summarise(df):
-    lines = [f"GAZE ERROR AFTER CLEAR - {df.participant.nunique()} participants, "
+    """Pair defined outcomes, average recording-eyes within participant, then summarize."""
+    lines = [f"GAZE ASSOCIATION AFTER CLEAR - {df.participant.nunique()} participants, "
              f"{df.recording.nunique()} recordings, {len(df)} recording-eyes",
-             "Held out: correction fitted on the first half of each recording, scored on the second half.",
-             ""]
+             "Exploratory: fit the correction on the first half, score original "
+             "and corrected native-grid values on the second half.",
+             "Participant is the aggregation unit. R-squared describes "
+             "association, not artifact accuracy.", ""]
     rows = []
-    for name, better in METRICS:
-        a, b = df[f"{name}_clear"], df[f"{name}_corrected"]
-        ok = a.notna() & b.notna()
-        wins = (b[ok] < a[ok]) if better == "lower" else (b[ok] > a[ok])
-        rows.append(dict(metric=name, better=better, clear_median=a[ok].median(),
-                         corrected_median=b[ok].median(), corrected_wins=int(wins.sum()),
-                         n=int(ok.sum())))
-        lines.append(f"{name:10s} CLEAR {a[ok].median():.4f}   CLEAR+gaze {b[ok].median():.4f}   "
-                     f"better for {int(wins.sum())}/{int(ok.sum())} ({better} is better)")
-    removed = df.removed_variance_pct.dropna()
-    lines += ["",
-              f"gaze effect still in CLEAR output: median R2 {df.gaze_r2_clear.median():.3f} "
-              f"[{df.gaze_r2_clear.quantile(.25):.3f}-{df.gaze_r2_clear.quantile(.75):.3f}]",
-              f"correction removes median {removed.median():.1f}% of drift-free pupil variance "
-              f"[{removed.quantile(.25):.1f}-{removed.quantile(.75):.1f}]",
-              f"CLEAR retained {df.clear_retained_pct.median():.2f}% of observed samples "
-              "(correction removes no samples)"]
+    for name, direction in METRICS:
+        columns = [f"{name}_clear", f"{name}_corrected"]
+        pairs = df[["participant", *columns]].replace([np.inf, -np.inf], np.nan)
+        pairs = pairs.dropna(subset=columns).groupby("participant")[columns].mean()
+        a, b = (pairs[c] for c in columns)
+        wins = int((b < a).sum()) if direction == "lower" else None
+        rows.append(dict(metric=name, direction=direction,
+                         clear_median=a.median(), corrected_median=b.median(),
+                         median_paired_change=(b - a).median(),
+                         corrected_wins=wins, n_participants=len(pairs)))
+        lines.append(f"{name:14s} CLEAR {a.median():.4f}  CLEAR+gaze {b.median():.4f} "
+                     f"({len(pairs)} paired participants)")
+    extras = df.groupby("participant")[["variance_reduction_pct", "clear_retained_pct"]].mean()
+    change = extras.variance_reduction_pct.dropna()
+    lines += ["", f"Actual raw variance reduction: participant median {change.median():.1f}% "
+              f"[{change.quantile(.25):.1f}, {change.quantile(.75):.1f}]",
+              f"CLEAR retained {extras.clear_retained_pct.median():.2f}% of observed samples; "
+              "the correction does not change the finite-sample mask.",
+              "Variance reduction, roughness and binocular correlation do not identify "
+              "physiological preservation."]
     return pd.DataFrame(rows), "\n".join(lines)
 
 
@@ -87,7 +94,10 @@ def run(data_dir, out_dir, *, layer="CURATED", task="emotion-video", max_recordi
     (out_dir / "summary.txt").write_text(text + "\n")
     (out_dir / "run_metadata.json").write_text(json.dumps(dict(
         layer=layer, task=task, recordings=len(paths), evaluated=int(df.recording.nunique()),
-        errors=len(errors), method=CLEAR_METHOD), indent=2))
+        errors=len(errors), method=CLEAR_METHOD,
+        correction_protocol="native-grid-split-linear-detrend-v2",
+        aggregation="mean of paired recording-eyes within participant; median across participants",
+        conditional_on_full_recording_clear=True), indent=2))
     for line in text.splitlines():
         print(line, flush=True)
     print(f"[gaze_residual] errors: {len(errors)}", flush=True)

@@ -1,0 +1,25 @@
+\textbf{Completed experiment and provenance.} The linked HABS workflow completed at clean revision \texttt{1e69ca9}. Archived outputs include count tables, participant-bootstrap intervals, paired contrasts and metadata; paired estimates and Holm adjustments were independently checked. Reproduction commands are documented in the repository.
+\clearpage
+\subsection{Corrected four-stencil results}\label{sec:extension_stencils}
+All stencils share the observed-sample budget and four-stencil eligible support within each recording-eye. Infeasible recording-eyes are excluded consistently across conditions; jump and probe outcomes use their respective defined participant sets.
+\input{extension_stencil_table}
+\begin{figure}[H]\centering
+\includegraphics[width=.94\textwidth]{extension_matched.pdf}
+\caption{Left: pairwise jump-coverage gain of five points over each competing ranker, with 95\% pointwise BCa intervals. Right: corrected four-stencil common-support coverage at matched retention. Different pairwise supports are not pooled.}\label{fig:extension_matched}
+\end{figure}
+Five points lead the corrected grid. Larger stencils reduce measured collateral loss within the fixed four-neighbor probe region; this does not bound losses at offsets three or four.
+\clearpage
+\subsection{All-ranker and pairwise comparisons}\label{sec:extension_rankers}
+The all-ranker panel uses a restricted common intersection, whereas pairwise panels use their own common supports. It is therefore a controlled ranking comparison, not a native-method comparison over all available scores. Kret-inspired severity is a ranking adaptation; ties use a common deterministic order.
+\input{extension_baselines_table}
+Five points lead jump coverage and residual-jump rate across the matched budgets. Some alternative rankers preserve more neighboring samples but detect fewer injected spikes. Raw and mask-only controls are untuned and do not use a ranking budget.
+
+\textbf{Inference.} Holm adjustment is applied within metric and comparison family. Table/figure intervals are pointwise; complete-case simultaneous bands are archived separately. Participant-paired contrasts account for repeated recordings, not external generalization. Incremental, absolute and native-quantile outcomes use different denominators, so no single metric summarizes all three pillars.
+\clearpage
+\subsection{Native quantile sensitivity}\label{sec:extension_quantiles}
+\input{extension_quantiles_table}
+\begin{figure}[H]\centering
+\includegraphics[width=.95\textwidth]{extension_quantile.pdf}
+\caption{Native quantile sweep for three and five points. Left: observed-sample retention versus suspicious-jump coverage. Right: absolute spike-center and smooth-pulse sample rejection. All comparisons use the corrected common mask and production fallback policy.}\label{fig:extension_quantile}
+\end{figure}
+The sweep shows the expected retention--coverage trade-off around the selected $q=0.977$ operating point and does not change the production rule. No fallback occurred. Probe denominators differ from the primary joint experiment: incremental outcomes condition on the original mask, while absolute spike and pulse rejection use injected sites/samples.

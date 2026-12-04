@@ -1,0 +1,116 @@
+\clearpage
+\onecolumn
+\section{Additional experimental evidence}\label{sec:additional_evidence}
+This supplement reports historical threshold analyses, corrected-mask preservation and morphology-dependent robustness. Historical- and corrected-mask results remain separate; percentages are participant-level means unless stated otherwise.
+
+\subsection{Historical threshold sensitivity and adaptation}
+Table~\ref{tab:thresholdfull} summarizes historical three-point threshold sensitivity with participant-level BCa intervals. Lower cutoffs trade retention for greater suspicious-jump coverage; no universal cutoff is implied.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{rrrrrr}\toprule
+Cutoff (mm) & Retention (\%) & 95\% BCa CI & Jump coverage (\%) & 95\% BCa CI & Residual/min\\\midrule
+0.050 & 60.84 & [59.59, 61.97] & 97.98 & [97.83, 98.12] & 9.72\\
+0.100 & 84.79 & [83.64, 85.73] & 91.82 & [91.30, 92.34] & 23.55\\
+0.150 & 92.12 & [91.32, 92.72] & 77.37 & [76.07, 78.70] & 56.92\\
+0.200 & 95.12 & [94.56, 95.51] & 58.87 & [57.13, 60.72] & 100.24\\
+0.293 & 97.70 & [97.41, 97.89] & 33.07 & [31.29, 35.07] & 162.50\\
+0.400 & 98.95 & [98.81, 99.04] & 16.22 & [14.84, 17.98] & 201.78\\
+0.600 & 99.72 & [99.67, 99.74] & 4.08 & [3.43, 5.21] & 225.80\\
+0.800 & 99.90 & [99.86, 99.91] & 1.12 & [0.88, 1.64] & 229.31\\
+\bottomrule\end{tabular}
+\caption{Historical fixed three-point threshold sensitivity. Participant-balanced ratios; not recording-eye means or corrected-mask CLEAR results.}\label{tab:thresholdfull}
+\end{table}
+
+Table~\ref{tab:thresholdgeneral} compares fixed, development-global and participant-specific unsupervised thresholds on a retrospective held-out split. Participant-specific calibration uses the target participant's unlabeled scores; it is not identical to CLEAR's recording-eye adaptation or an external validation.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lrrrrr}\toprule
+Strategy & Retention (\%) & 95\% BCa CI & Jump coverage (\%) & 95\% BCa CI & Residual/min\\\midrule
+Fixed 0.293 mm & 97.63 & [97.12, 97.92] & 34.20 & [31.47, 37.89] & 161.71\\
+Development-global & 96.76 & [96.06, 97.16] & 44.43 & [41.47, 48.10] & 137.61\\
+Participant-specific & 97.67 & [97.62, 97.68] & 42.76 & [39.58, 46.29] & 152.63\\
+\bottomrule\end{tabular}
+\caption{Historical threshold generalization on 105 participants. The fixed and global policies use the three-point score.}\label{tab:thresholdgeneral}
+\end{table}
+
+Participant-specific adaptation improves historical coverage at similar observed retention, while the global cutoff trades retention for coverage. These retrospective results motivated adaptation but did not select the final Q5 policy on independent data.
+
+\clearpage
+\subsection{Corrected-mask baseline preservation}
+The shared intervention adds a smooth binocular pulse; Table~\ref{tab:baselinepulse} reports incremental rejection conditional on initially retained pulse samples. No added rejection in this probe guarantees preservation of all physiological responses.
+\begin{table}[H]\centering\small
+\begin{tabular}{lrr}
+\toprule Method & Incremental pulse rejection (\%) & Peak retention (\%)\\\midrule
+Raw & 0.0000 & 100.0000\\
+Mask only & 0.0000 & 100.0000\\
+Fixed 3 & 0.0000 & 100.0000\\
+Binocular disagreement & 0.0000 & 100.0000\\
+LOESS & 0.1154 & 99.7641\\
+Size z-score & 0.1436 & 99.6698\\
+Speed MAD & 0.3118 & 99.6947\\
+Kret-inspired & 0.3378 & 99.6525\\
+Moving average & 0.3386 & 99.6864\\
+\bottomrule\end{tabular}
+\caption{Corrected nine-method preservation panel. The final Q5 configuration is evaluated separately on the joint held-out panel.}\label{tab:baselinepulse}
+\end{table}
+
+\subsection{Historical sampling-rate scaling and cohort size}
+Table~\ref{tab:scaledcutoff} reports the historical three-point sampling-rate experiment. Valid runs are downsampled before synthetic steps are injected; the comparison scales the fixed cutoff by the squared sampling-interval ratio. The $O(h^2)$ argument applies to smooth components, not steps.
+\begin{table}[H]\centering\small
+\begin{tabular}{rrrrrr}\toprule
+Rate (Hz) & People & Fixed detection (\%) & 95\% BCa CI & Scaled detection (\%) & 95\% BCa CI\\\midrule
+50 & 350 & 99.805 & [99.513, 99.929] & 0.029 & [0.000, 0.143]\\
+75 & 350 & 99.949 & [99.843, 99.988] & 2.771 & [1.578, 4.684]\\
+100 & 344 & 99.905 & [99.774, 99.966] & 3.465 & [2.204, 5.228]\\
+125 & 342 & 99.804 & [99.572, 99.915] & 19.899 & [17.425, 22.925]\\
+150 & 332 & 99.769 & [99.467, 99.890] & 92.985 & [91.795, 94.070]\\
+\bottomrule\end{tabular}
+\caption{Historical sampling-rate experiment, participant means and pointwise BCa intervals. These are not the corrected joint Q3/Q5 results.}\label{tab:scaledcutoff}
+\end{table}
+
+Table~\ref{tab:cohortscale} reports finite-cohort subsampling variability. Its empirical interval widths describe sensitivity to subsampling, not uncertainty for an external population; the full finite cohort has zero width by construction.
+\begin{table}[H]\centering\small
+\begin{tabular}{rrrr}\toprule
+Participants & Mean coverage (\%) & Coverage interval width (pp) & Retention interval width (pp)\\\midrule
+25 & 32.90 & 13.34 & 1.62\\
+50 & 33.12 & 10.00 & 1.22\\
+100 & 32.95 & 5.69 & 0.71\\
+150 & 32.98 & 4.58 & 0.55\\
+200 & 33.02 & 3.74 & 0.38\\
+250 & 33.11 & 2.15 & 0.27\\
+300 & 33.06 & 1.71 & 0.21\\
+350 & 33.07 & 0.00 & 0.00\\
+\bottomrule\end{tabular}
+\caption{Historical finite-cohort scaling, from the cohort-scaling CSV. Widths are empirical subsampling percentiles, not BCa intervals.}\label{tab:cohortscale}
+\end{table}
+
+\clearpage
+\subsection{Corrected-mask amplitude and duration dependence}
+The corrected robustness grid tests impulses, steps, ramps and single-cycle oscillations. Table~\ref{tab:morphamp} summarizes Q3/Q5 event detection by amplitude; these descriptive averages are not additional bootstrap contrasts.
+\begin{table}[H]\centering\small
+\begin{tabular}{lrrrrrr}\toprule
+& \multicolumn{2}{c}{0.1 mm} & \multicolumn{2}{c}{0.293 mm} & \multicolumn{2}{c}{1.0 mm}\\
+Shape & Q3 & CLEAR & Q3 & CLEAR & Q3 & CLEAR\\\midrule
+Impulse & 3.74 & 3.83 & 49.87 & 52.20 & 99.96 & 99.99\\
+Step & 1.88 & 2.38 & 20.53 & 21.76 & 95.58 & 97.32\\
+Ramp & 1.11 & 1.37 & 15.86 & 18.57 & 95.32 & 97.61\\
+Oscillation & 1.75 & 3.01 & 15.15 & 22.31 & 40.25 & 51.63\\
+\bottomrule\end{tabular}
+\caption{Incremental event detection (\%) by amplitude, corrected held-out robustness. Source: the joint amplitude-duration participant CSV.}\label{tab:morphamp}
+\end{table}
+\begin{table}[H]\centering\small
+\begin{tabular}{rrrrrrr}\toprule
+& \multicolumn{2}{c}{Step} & \multicolumn{2}{c}{Ramp} & \multicolumn{2}{c}{Oscillation}\\
+Duration (ms) & Event & Samples & Event & Samples & Event & Samples\\\midrule
+25 & 56.11 & 19.70 & 70.79 & 18.92 & 93.82 & 41.41\\
+50 & 55.31 & 9.44 & 55.31 & 6.81 & 67.49 & 25.88\\
+100 & 55.04 & 4.80 & 49.90 & 2.84 & 16.54 & 1.87\\
+250 & 54.85 & 1.92 & 46.94 & 1.03 & 2.72 & 0.06\\
+500 & 55.49 & 0.97 & 47.32 & 0.50 & 1.03 & 0.01\\
+\bottomrule\end{tabular}
+\caption{CLEAR at 0.5 mm: event detection and incremental affected-sample rejection (\%), averaged over participant-sign conditions. Affected-sample rejection is not event recall.}\label{tab:morphduration}
+\end{table}
+Detection depends on disturbance shape and duration: a step may be flagged at its boundary while most of its plateau remains, and smooth oscillations become less detectable as they lengthen. The common mask is frozen and the quantile is re-estimated after perturbation. These experiments isolate curvature; they do not establish end-to-end detection of natural artifacts.
+
+\input{extensions}
+\twocolumn

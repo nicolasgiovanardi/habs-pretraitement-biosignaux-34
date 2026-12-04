@@ -1,4 +1,4 @@
-"""Gaze-position error left after CLEAR and a simple held-out correction."""
+"""Residual gaze association after CLEAR and an optional correction."""
 from .correction import evaluate
 from .runner import run
 

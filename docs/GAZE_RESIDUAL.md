@@ -1,42 +1,67 @@
-# Gaze error left after CLEAR
+# Residual gaze association after CLEAR
 
-The report lists as a limitation that a slowly changing measurement error caused
-by gaze position may escape CLEAR (Hayes & Petrov, 2016). CLEAR only rejects
-samples, so any gaze effect on accepted values stays in its output. This
-experiment measures how much, and tests one simple optional correction.
+This optional experiment addresses the limitation discussed in the report:
+gaze-dependent measurement distortions may remain in CLEAR's retained samples
+(Hayes & Petrov, 2016). It does not modify CLEAR, its selected configuration,
+or its rejection mask.
 
-## Method
+## Protocol
 
-Per recording and eye, on CLEAR output (emotion-video, CURATED):
+For each recording-eye in CURATED emotion-video recordings, use the original
+reconstructed time grid and CLEAR output.
 
-1. Decimate to 50 Hz and remove slow drift with a 5 s running median.
-2. Fit `pupil ~ u + u^2 + v + v^2` on the **first half** of the recording,
-   where `u, v` are gaze x/y centred and scaled on that half (U-shape, because
-   the pupil looks smaller when the eye turns either way).
-3. On the **second half**, subtract the fitted gaze term. No samples are added
-   or removed; CLEAR-rejected samples stay missing.
+1. Split each recording into temporal halves. Center and scale gaze x/y using
+   only the first half; use the features u, u², v, v².
+2. Within the training half, remove slow drift from both the pupil and features
+   with the same centered five-second rolling mean on common finite support.
+   The linear filter permits a consistent additive regression; unlike the
+   previous centered median over the whole recording, it never crosses the
+   train/test boundary. Fit OLS with an intercept, excluding undefined and
+   rank-deficient fits.
+3. Apply the fitted gaze term (centered on the training features) to original
+   retained test-half diameters at native rate. Missing gaze leaves the pupil
+   unchanged; previously rejected values remain missing.
+4. Compute paired descriptive metrics on the second half. Any detrending
+   for evaluation is performed independently within the test half.
 
-## Numbers (second half only)
+The split validates only the optional correction conditional on the
+full-recording CLEAR mask; it is not an independent validation of CLEAR.
+The regression assumes the fitted gaze association transfers across halves.
 
-| Column | Meaning |
-|---|---|
-| `gaze_r2_clear` | share of drift-free pupil variance gaze still explains after CLEAR |
-| `gaze_r2_corrected` | the same after the correction (lower = less gaze error left) |
-| `removed_variance_pct` | how much variance the correction takes out; a large value would risk removing physiology |
-| `roughness_*` | median absolute sample-to-sample change; checks the correction adds no noise |
-| `lr_r_*` | left-right correlation; context only, because gaze affects both eyes alike |
-| `clear_retained_pct` | CLEAR retention for the same recording-eye |
+## Outputs and interpretation
+
+- `gaze_r2_*`: descriptive test-half association after independent
+  detrending of the pupil and gaze covariates.
+- `gaze_r2_raw_*`: corresponding association for original-resolution
+  undetrended pupil values.
+- `variance_reduction_pct`: 100 × (1 − Var(corrected)/Var(CLEAR)) on
+  identical finite raw test samples. Negative values indicate increased
+  variance. This is not the variance of the predicted component.
+- `roughness_*` and `lr_r_*`: native-grid median absolute adjacent
+  difference and left-right correlation; context, not accuracy endpoints.
+- `clear_retained_pct`: CLEAR retention, unchanged by correction.
+- `corrected_samples`, `analysis_rate_hz`: correction support and grid audit.
+
+The runner saves per-recording-eye rows and participant-balanced summaries:
+pair finite outcomes, average recording-eyes within participant, then take
+medians across participants. Each participant contributes once per metric.
+Wins for lower gaze association are participant-level; no direction of
+improvement is assumed for roughness or binocular correlation.
 
 ## Run
 
-    python -m src.experiments.gaze_residual /data out/gaze_residual --n-jobs 8
+```sh
+python -m src.experiments.gaze_residual /data out/gaze_residual --n-jobs 8
+```
 
-On HABS set `RUN = "gaze_residual"` in `process.py`. Add `--layer PREPROCESSED`
-or `--max-recordings 5` locally.
+On HABS, explicitly select `RUN = "gaze_residual"` in `process.py`.
+The default workflow remains `calibrated_robustness`.
 
 ## Limits
 
-Gaze and physiology can co-vary (e.g. looking at a bright part of the screen),
-so a removed component is not proven to be pure measurement error. The
-correction is therefore reported as an optional step after CLEAR, not part of it.
-Time-of-recording halves avoid any dependence on the misaligned video timestamps.
+Gaze and genuine physiology can co-vary, and lower R² is not evidence of
+greater measurement accuracy. Fitting in one temporal block and evaluating
+in another does not identify artifact causation or guarantee preservation
+of physiology. The optional correction modifies retained values, whereas
+CLEAR preserves them. Neither a calibrated correction nor a cohort result
+is claimed from this code alone.

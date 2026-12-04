@@ -1,0 +1,21 @@
+% Generated from the verified extension aggregate CSVs.
+\begin{table}[H]\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrr}\toprule
+Rule & $q$ & $\tilde\tau$ (mm) & Ret. (\%) & Jump (\%) & Jumps/min & Spike (\%) & Neighbor (\%) & Pulse (\%) & Windows (\%)\\\midrule
+Q3 & 0.900 & 0.158 & 89.99 & 90.69 & 28.14 & 100.00 & 44.81 & 2.950 & 91.43\\
+Q3 & 0.950 & 0.224 & 94.99 & 76.81 & 67.89 & 99.22 & 39.92 & 0.767 & 97.56\\
+Q3 & 0.970 & 0.270 & 96.99 & 58.70 & 115.06 & 97.32 & 34.92 & 0.238 & 99.03\\
+Q3 & 0.977 & 0.300 & 97.69 & 48.24 & 140.15 & 96.15 & 31.88 & 0.123 & 99.43\\
+Q3 & 0.990 & 0.395 & 98.99 & 21.98 & 196.52 & 87.90 & 22.36 & 0.015 & 99.92\\
+Q3 & 0.995 & 0.474 & 99.49 & 10.59 & 217.46 & 77.52 & 15.02 & 0.003 & 99.98\\
+Q5 & 0.900 & 0.151 & 89.99 & 94.70 & 16.61 & 100.00 & 63.20 & 2.787 & 91.23\\
+Q5 & 0.950 & 0.212 & 94.99 & 81.11 & 57.23 & 99.35 & 44.39 & 0.680 & 97.62\\
+Q5 & 0.970 & 0.263 & 96.99 & 61.70 & 108.24 & 98.36 & 29.57 & 0.212 & 99.17\\
+Q5 & 0.977 & 0.294 & 97.69 & 50.63 & 134.82 & 97.20 & 23.09 & 0.113 & 99.52\\
+Q5 & 0.990 & 0.384 & 98.99 & 23.13 & 194.41 & 88.45 & 7.76 & 0.015 & 99.95\\
+Q5 & 0.995 & 0.462 & 99.49 & 11.06 & 216.95 & 78.40 & 2.44 & 0.003 & 99.98\\
+\bottomrule
+\end{tabular}
+\caption{Native quantile sweep. $\tilde\tau$ is the median recording-eye cutoff; all other columns are participant-balanced. Spike and pulse report absolute rejection among injected sites/samples, while neighbor loss is incremental among initially accepted adjacent samples. No fallbacks occurred. No new quantile is selected on this retrospective test set.}\label{tab:extension_quantiles}
+\end{table}

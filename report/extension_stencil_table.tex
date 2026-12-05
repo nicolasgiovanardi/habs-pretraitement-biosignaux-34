@@ -2,14 +2,14 @@
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrrrrrr}\toprule
-Stencil & \multicolumn{3}{c}{Jump coverage (\%)} & \multicolumn{3}{c}{Incremental neighbor loss (\%)}\\\midrule
+Stencil & \multicolumn{3}{c}{Jump coverage (\%)} & \multicolumn{3}{c}{Incremental neighboring-sample rejection (\%)}\\\midrule
 Three points & 58.61 & 42.84 & 21.83 & 34.90 & 30.09 & 22.28\\
 \method & \textbf{61.61} & \textbf{44.94} & \textbf{22.99} & 29.42 & 19.68 & 7.60\\
 Seven points & 59.51 & 42.54 & 21.26 & 11.18 & 5.43 & 1.19\\
 Nine points & 56.95 & 40.04 & 19.66 & 4.44 & 1.80 & 0.35\\
 \bottomrule
 \end{tabular}
-\caption{Corrected four-stencil common-support results at 97, 98 and 99\% retention (left to right within each metric). Bold indicates the greatest jump coverage; lower neighbor loss is better. The neighbor region is always the four samples at offsets $\pm1,\pm2$ around each injected spike. Jump outcomes use 105 participants; defined probe outcomes use 103.}\label{tab:extension_stencil}
+\caption{Comparison of four neighborhood sizes on common eligible centers using the corrected mask at 97, 98 and 99\% retention (left to right within each metric). Bold indicates the greatest jump coverage. Lower neighboring-sample rejection is better. The neighbor region is always the four samples at offsets $\pm1,\pm2$ around each injected spike. Jump outcomes use 105 participants. The synthetic perturbation experiments include 103 participants with defined outcomes.}\label{tab:extension_stencil}
 \end{table}
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{4pt}
@@ -20,5 +20,5 @@ Seven points & $2.11\;[1.83,2.39]$ & $2.40\;[2.20,2.61]$ & $1.73\;[1.55,1.95]$\\
 Nine points & $4.66\;[4.17,5.17]$ & $4.90\;[4.55,5.30]$ & $3.32\;[2.98,3.74]$\\
 \bottomrule
 \end{tabular}
-\caption{Five-point minus competitor jump coverage (percentage points), with 95\% pointwise BCa intervals. All nine contrasts have Holm-adjusted $p<10^{-10}$ in the matched metric family; 105 paired participants.}\label{tab:extension_stencil_contrasts}
+\caption{Five-point minus competitor jump coverage (percentage points), with 95\% pointwise BCa intervals. All nine contrasts have Holm-adjusted $p<10^{-10}$ in the matched metric family across 105 paired participants.}\label{tab:extension_stencil_contrasts}
 \end{table}

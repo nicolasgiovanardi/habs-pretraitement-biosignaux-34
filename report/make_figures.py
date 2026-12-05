@@ -38,7 +38,7 @@ b=read(B+'blink_synthetic_summary.csv'); sel=['missing_range','blink_events_only
 fig,ax=plt.subplots(figsize=(3.25,2.05),layout='constrained'); y=np.arange(4);w=.32
 for k,scenario,col in [(-1,'complete',C3),(1,'partial',C5)]:
     r=b[(b.scenario==scenario)&(b.metric=='event_recall')].set_index('method').loc[sel];ax.barh(y+k*w/2,100*r.estimate,height=w,color=col,edgecolor='0.25',linewidth=.5,hatch='///' if k==1 else '',label=scenario.capitalize())
-ax.set_yticks(y,blabel);ax.invert_yaxis();ax.set(xlabel='Event recall (%)',xlim=(0,105));ax.legend(loc='lower right',frameon=False);ax.grid(axis='x',alpha=.18);save(fig,'blink_recall')
+ax.set_yticks(y,blabel);ax.invert_yaxis();ax.set(xlabel='Event recall (%)',xlim=(0,105));ax.legend(loc='lower center',bbox_to_anchor=(.5,1.02),ncol=2,frameon=False,fontsize=9);ax.grid(axis='x',alpha=.18);save(fig,'blink_recall')
 # Figure 4: runtime per recording.
 r=timing('efficiency-full-cohort/runtime_summary.csv'); labels2={'raw':'Raw','mask_only':'Mask only','mask_speed_mad':'Speed MAD','mask_size_zscore':'Size z','mask_curvature':'Fixed 3','mask_curvature5':'Fixed 5','mask_curvature_quantile':'Q 3','mask_curvature5_quantile':'CLEAR','mask_curvature_mad':'MAD 3','mask_curvature5_mad':'MAD 5','mask_binocular_disagreement':'Binocular','mask_loess':'LOESS','mask_kret_filter':'Kret-inspired','mask_moving_average':'Moving avg.'}
 r=r.sort_values('median_recording_wall_ms');fig,ax=plt.subplots(figsize=(3.25,2.70),layout='constrained');ax.barh(np.arange(len(r)),r.median_recording_wall_ms,color=[C5 if a=='mask_curvature5_quantile' else BG for a in r.method]);ax.set_yticks(np.arange(len(r)),[labels2[a] for a in r.method]);ax.invert_yaxis();ax.set_xlabel('Median wall time (ms)');ax.grid(axis='x',alpha=.2);save(fig,'runtime')

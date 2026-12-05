@@ -1,60 +1,56 @@
 \begingroup
 \setlength{\intextsep}{6pt plus 2pt minus 1pt}
 \section{Exploratory data analysis}\label{sec:eda}
-We examined eye-stream timing, signal quality, geometric dependence and artifact instructions. The timing and raw-quality analyses use the corrected study. The geometric and instruction analyses use the historical mask. Detailed protocols, tables and spatial diagnostics appear in Appendix~\ref{sec:eda_full}.
+We analyze timing and signal quality using the corrected mask. The analyses of eye geometry and artifact instructions use the original mask (Appendix~\ref{sec:eda_full}).
 
 \subsection{Sampling and timing}
-The 16 oculometry channels provide binocular pupil diameters (mm), shared gaze coordinates (pixels), eye centers (mm) and unitless optical axes. Of 1,408 requested recordings, 18 lack eye data. We processed 1,390 recordings from 354 participants: 220 artifact, 588 emotion-video and 582 resting-state recordings (Table~\ref{tab:eda_cohort}).
+Of 1,408 requested recordings, 18 lack eye data. The 1,390 processed recordings cover 354 participants and three tasks (Table~\ref{tab:eda_cohort}). The 16 channels include pupil diameter, gaze, eye centers and optical axes.
 
-\textbf{Sampling rates.} Effective rates range from 76.58 to 199.82 Hz (median 190.70 Hz), not a universal nominal 200 Hz. After removing padding and onset filler, we reconstruct the export grid between onset $t_0$ and endpoint $T$:
+Rates vary from 76.58 to 199.82 Hz (median 190.70). After removing padding and onset filler, we reconstruct the sampling grid as follows:
 \[
  t_i=t_0+\frac{i-1}{n-1}(T-t_0).
 \]
-The discrepancy against the record-map rate $f_e$ is $D=|(T-t_0)-(n-1)/f_e|$. Median $D$ is 3.61 ms, but its 95th percentile is 2.47 s and maximum 6.96 s. Twelve recordings have more than 1\% rate disagreement. These are export-grid discrepancies, not actual sample jitter or eye--video alignment errors.
-\begin{figure}[!t]\centering
+The difference between the exported duration and the duration implied by the record-map sampling rate $f_e$ is $D=|(T-t_0)-(n-1)/f_e|$, with median 3.61 ms, P95 2.47 s and maximum 6.96 s. Twelve recordings differ in rate by over 1\%. This discrepancy reflects inconsistencies in the export metadata and cannot establish hardware jitter or eye--video synchronization error.
+\begin{figure}[H]\centering
 \includegraphics[width=\linewidth,height=2.35in,keepaspectratio]{eda_timing.pdf}
-\caption{Effective rates and empirical cumulative distribution of export-grid endpoint disagreement (1,390 recordings). The latter is not an eye--video synchronization error.}\label{fig:eda_timing}
+\caption{Effective rates and empirical cumulative distribution of export-grid endpoint disagreement (1,390 recordings). The endpoint discrepancy cannot establish eye--video synchronization error.}\label{fig:eda_timing}
 \end{figure}
-\textbf{Design choice.} Use reconstructed intervals for preprocessing and exclude stimulus-locked claims. The full audit is in Appendix~\ref{sec:eda_timing}.
-\newpage
-\subsection{Signal quality}
-\textbf{Sample availability.} All 305,375,294 pupil values across 2,780 loaded recording-eyes are finite. All complete 2-s windows meet the 80\% availability criterion. Finite export values do not establish continuous successful tracking.
+We use the reconstructed timestamps only for preprocessing because their alignment with stimulus onset is uncertain (Appendix~\ref{sec:eda_timing}).
+\subsection{Signal quality}\label{sec:eda_quality_main}
+All 305,375,294 loaded pupil values (2,780 recording-eyes) are finite, and all complete 2-s windows meet the 80\% availability criterion. Finite values can still be distorted, particularly during partial blinks~\cite{nystrom2024blink}.
 
-For successive finite samples we measure speed $v_i=|x_i-x_{i-1}|/(t_i-t_{i-1})$. We count contiguous episodes above $\med(v)+6\MAD(v)$, using unscaled MAD and adjacent-finite exposure. This is a discontinuity proxy, not labeled artifact truth.
-\begin{figure}[!t]\centering
+Adapting the speed-MAD approach of Kret and Sjak-Shie~\cite{kret2019}, use edge speeds $v_i=|x_i-x_{i-1}|/(t_i-t_{i-1})$ for finite adjacent samples. We count contiguous episodes in which the speed exceeds $\med(v)+6\MAD(v)$ (unscaled MAD) per minute of recording time with finite adjacent measurements.
+\begin{figure}[H]\centering
 \includegraphics[width=\linewidth,height=2.20in,keepaspectratio]{eda_quality.pdf}
-\caption{Raw signal roughness by task. Points are medians across recording-eyes, with segments spanning the middle 50\%. Top: within-eye median (gray circles) and 95th percentile (teal squares) of speed. Bottom: suspicious episodes per minute. These are descriptive summaries, not independent sample-level tests.}\label{fig:eda_quality}
+\caption{Raw signal roughness by task. Points are medians across recording-eyes, with segments spanning the middle 50\%. Top: within-eye median (gray circles) and 95th percentile (teal squares) of speed. Bottom: suspicious episodes per minute. The summaries describe the observed distributions without treating samples as independent.}\label{fig:eda_quality}
 \end{figure}
-There are 6,189,556 suspicious episodes, and 2,772 eyes contain at least one. Median recording-eye rate is 246.24/min (IQR 171.31--350.86). The participant-balanced mean is 230.59/min. Task medians vary: 201.48/min for video, 285.63 for artifact, and 299.77 for rest. The corrected initial mask removes only 34,979 observed values in 87 eyes (99.9885\% pooled retention). This does not establish complete blink detection.
+Of 2,780 eyes, 2,772 contain suspicious episodes (6,189,556 total). Median rate is 246.24/min (IQR 171.31--350.86). Participant mean is 230.59/min. The corrected initial mask removes 34,979 samples across 87 recording-eyes (99.9885\% pooled retention). Neither statistic measures the proportion of actual blinks detected.
 
-\textbf{Design choice.} Rest is not a verified clean reference. Heterogeneous roughness motivates local scoring and recording-specific thresholds, with preservation reported alongside rejection. See Appendix~\ref{sec:eda_quality}, Table~\ref{tab:eda_quality} for the full summaries.
-\clearpage
-\subsection{Geometric dependence}
-\textbf{Geometric associations.} Relative optical-axis deflection and eye-center displacement are defined with respect to within-recording medians, not calibrated physical motion. Gaze eccentricity is distance from median gaze in pixels. Spearman correlations on baseline-retained samples (2,772 recording-eyes per feature) show the largest median absolute association for center displacement ($|\rho|$ median 0.267). Signed correlations vary substantially (Table~\ref{tab:eda_corr}).
+Resting-state recordings have not been independently verified to be artifact-free. The variation in signal roughness across recordings motivates the use of thresholds estimated separately for each eye and recording (Appendix~\ref{sec:eda_quality}, Table~\ref{tab:eda_quality}).
+\subsection{Geometric dependence}\label{sec:eda_geometry_main}
+Gaze-dependent foreshortening can distort measured pupil size~\cite{hayes2016}. The geometric variables measure deviations from each recording's median and have no calibration to physical motion. Among Spearman correlations, eye-center displacement has the largest median magnitude ($|\rho|=0.267$, Table~\ref{tab:eda_corr}, 2,772 recording-eyes per feature).
 
-\textbf{Blocked regression.} We compare two ridge models. The first uses quadratic time; the second adds gaze, quadratic gaze terms, axis deflection and center displacement. Both use identical complete cases, five contiguous held-out folds, a two-second training purge and training-only feature scaling. For the percentage MSE reduction,
+We compare ridge regressions of quadratic time alone and time plus gaze/geometry. Both use common finite rows, five contiguous test folds, a 2-s training exclusion zone and training-only scaling. Relative MSE reduction is
 \[
  G=100\frac{\mathrm{MSE}_{\mathrm{time}}-\mathrm{MSE}_{\mathrm{geom}}}{\mathrm{MSE}_{\mathrm{time}}},
 \]
-2,403 of 2,772 defined recording-eyes improve (86.69\%), with median $G=30.97\%$ (IQR 9.07--57.65\%). Eight undefined results are excluded. Geometry can also worsen predictions (5th percentile $-18.91\%$).
-\begin{figure}[!t]\centering
+Adding geometric variables reduces held-out MSE in 2,403 of the 2,772 recording-eyes for which the relative MSE reduction is defined (86.69\%). Median $G=30.97\%$ (IQR 9.07--57.65\%, P5 $-18.91\%$). We exclude eight recording-eyes for which the relative MSE reduction is undefined.
+\begin{figure}[H]\centering
 \includegraphics[width=\linewidth,height=1.65in,keepaspectratio]{eda_geometry_regression.pdf}
-\caption{Blocked out-of-sample MSE reduction. Point: median and interval: IQR across defined recording-eyes. The label in parentheses gives the fraction with $G>0$ in each panel. Historical mask.}\label{fig:eda_gain}
+\caption{Blocked out-of-sample MSE reduction. Point: median and interval: IQR across defined recording-eyes. The label in parentheses gives the fraction with $G>0$ in each panel. Original blink mask.}\label{fig:eda_gain}
 \end{figure}
-\textbf{Spatial selectivity.} Relative $16\times16$ gaze maps show pupil variation across gaze bins. Historical fixed three-point rejection rises from 1.65\% in the lowest eccentricity octile to 3.78\% in the highest (LOESS: 6.74\% to 12.03\%). These are historical, pooled diagnostic results, not CLEAR's spatial performance.
+Gaze maps obtained using the original mask show that measured pupil diameter varies with gaze position. Fixed three-point rejection rises from 1.65\% to 3.78\% between the lowest and highest eccentricity octiles (LOESS: 6.74--12.03\%). These pooled results use the original blink mask and do not evaluate CLEAR's spatial performance.
 
-\textbf{Design choice.} Geometry and physiology can co-vary, so we do not subtract fitted geometric effects. See Appendix~\ref{sec:eda_geometry} for definitions, correlations, task-level regressions and spatial plots (Figs.~\ref{fig:eda_corr}, \ref{fig:eda_map}, \ref{fig:eda_gaze_rejection}).
-\newpage
+Because geometric variables may correlate with genuine physiological responses~\cite{mathotphys2018,mathot2023methods}, CLEAR does not subtract their estimated effects from pupil diameter (Appendix~\ref{sec:eda_geometry} and Figs.~\ref{fig:eda_corr}, \ref{fig:eda_map}, \ref{fig:eda_gaze_rejection}).
 \subsection{Artifact-focused exploration}
-The historical geometry run summarized 2,092 instruction windows from 220 artifact-task recordings: quiet rest, eye closure and blinking, eye movements, head rotation and tilt, jaw clenching and swallowing. The metadata define behavioral instructions, not exact artifact onsets. We compare participant-level medians of relative axis deflection, raw binocular disagreement $|x_L-x_R|$ and baseline-retained pupil diameter.
-\begin{figure}[!t]\centering
+The earlier experiment covers 2,092 instruction windows in 220 recordings. We compare participant-level medians of relative axis deflection, binocular disagreement $|x_L-x_R|$ and baseline-retained diameter. The instruction intervals do not provide annotations of actual artifact onsets.
+\begin{figure}[H]\centering
 \includegraphics[width=\linewidth,height=2.35in,keepaspectratio]{eda_instructions.pdf}
-\caption{Artifact instructions: relative axis deflection (mean of per-eye window medians) and raw absolute interocular difference. Points: participant medians and intervals: IQR. Eyes-closed instruction has 112 people, all other rows 220. Historical mask, not event-aligned physiological or artifact truth.}\label{fig:eda_events}
+\caption{Artifact instructions: relative axis deflection (mean of per-eye window medians) and raw absolute interocular difference. Points: participant medians and intervals: IQR. Eyes-closed instruction has 112 people, all other rows 220. The analysis uses the original blink mask and instruction intervals without verified physiological or artifact annotations.}\label{fig:eda_events}
 \end{figure}
-Head rotation and vertical eye movements have larger median relative axis deflections (12.38 and 12.18 degrees) than quiet rest (7.92 degrees). Eyes-closed windows show greater median raw interocular disagreement (0.219 mm versus 0.193 mm at rest). These comparisons do not establish causal effects.
+Head rotation and vertical eye movements show greater axis deflection than quiet rest, while closed eyes show greater binocular disagreement (Table~\ref{tab:eda_events}).
 
-The historical mask flags samples in only 26 of 2,092 windows, including one blink-instruction window. This cannot be interpreted as blink recall: the instructions do not label actual blink occurrences, and the historical mask has the implementation limitation described in Sec.~\ref{sec:journey}.
+The original blink mask flags 26 of 2,092 windows, including one blink-instruction window. Overlap with instruction intervals does not measure recall for actual blinks (Sec.~\ref{sec:journey}).
 
-\textbf{Design choice.} The instruction experiment provides context but not ground-truth artifact labels. We therefore assess rejection using common-retention comparisons and controlled synthetic perturbations. See Appendix~\ref{sec:eda_artifact} and Table~\ref{tab:eda_events} for all nine instruction summaries, aggregation details and limitations.
-\clearpage
+Because these instructions do not identify actual artifacts, we rely on matched-retention comparisons and synthetic perturbation tests (Appendix~\ref{sec:eda_artifact}).
 \endgroup

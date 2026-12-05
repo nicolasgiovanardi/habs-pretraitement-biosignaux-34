@@ -1,10 +1,10 @@
 \clearpage
 \onecolumn
 \section{Additional experimental evidence}\label{sec:additional_evidence}
-This supplement reports historical threshold analyses, corrected-mask preservation and morphology-dependent robustness. Historical- and corrected-mask results remain separate; percentages are participant-level means unless stated otherwise.
+Results obtained with the original and corrected masks are reported separately. Percentages are participant means unless noted.
 
 \subsection{Historical threshold sensitivity and adaptation}
-Table~\ref{tab:thresholdfull} summarizes historical three-point threshold sensitivity with participant-level BCa intervals. Lower cutoffs trade retention for greater suspicious-jump coverage; no universal cutoff is implied.
+Lower cutoffs cover more jumps but retain less data (Table~\ref{tab:thresholdfull}).
 
 \begin{table}[H]\centering\small
 \begin{tabular}{rrrrrr}\toprule
@@ -18,10 +18,10 @@ Cutoff (mm) & Retention (\%) & 95\% BCa CI & Jump coverage (\%) & 95\% BCa CI & 
 0.600 & 99.72 & [99.67, 99.74] & 4.08 & [3.43, 5.21] & 225.80\\
 0.800 & 99.90 & [99.86, 99.91] & 1.12 & [0.88, 1.64] & 229.31\\
 \bottomrule\end{tabular}
-\caption{Historical fixed three-point threshold sensitivity. Participant-balanced ratios; not recording-eye means or corrected-mask CLEAR results.}\label{tab:thresholdfull}
+\caption{Historical fixed three-point threshold sensitivity. Ratios are computed within participants before averaging. This experiment uses the original blink mask.}\label{tab:thresholdfull}
 \end{table}
 
-Table~\ref{tab:thresholdgeneral} compares fixed, development-global and participant-specific unsupervised thresholds on a retrospective held-out split. Participant-specific calibration uses the target participant's unlabeled scores; it is not identical to CLEAR's recording-eye adaptation or an external validation.
+On a retrospective split, participant-specific calibration uses the target participant's unlabeled scores, unlike CLEAR's recording-eye threshold (Table~\ref{tab:thresholdgeneral}).
 
 \begin{table}[H]\centering\small
 \begin{tabular}{lrrrrr}\toprule
@@ -33,11 +33,10 @@ Participant-specific & 97.67 & [97.62, 97.68] & 42.76 & [39.58, 46.29] & 152.63\
 \caption{Historical threshold generalization on 105 participants. The fixed and global policies use the three-point score.}\label{tab:thresholdgeneral}
 \end{table}
 
-Participant-specific adaptation improves historical coverage at similar observed retention, while the global cutoff trades retention for coverage. These retrospective results motivated adaptation but did not select the final Q5 policy on independent data.
+These earlier results motivate adaptive thresholding but do not independently validate the selection of Q5.
 
-\clearpage
 \subsection{Corrected-mask baseline preservation}
-The shared intervention adds a smooth binocular pulse; Table~\ref{tab:baselinepulse} reports incremental rejection conditional on initially retained pulse samples. No added rejection in this probe guarantees preservation of all physiological responses.
+A shared smooth binocular pulse tests new rejection among previously retained samples (Table~\ref{tab:baselinepulse}). Preserving the injected pulse does not establish that other physiological responses are preserved.
 \begin{table}[H]\centering\small
 \begin{tabular}{lrr}
 \toprule Method & Incremental pulse rejection (\%) & Peak retention (\%)\\\midrule
@@ -54,8 +53,9 @@ Moving average & 0.3386 & 99.6864\\
 \caption{Corrected nine-method preservation panel. The final Q5 configuration is evaluated separately on the joint held-out panel.}\label{tab:baselinepulse}
 \end{table}
 
+\clearpage
 \subsection{Historical sampling-rate scaling and cohort size}
-Table~\ref{tab:scaledcutoff} reports the historical three-point sampling-rate experiment. Valid runs are downsampled before synthetic steps are injected; the comparison scales the fixed cutoff by the squared sampling-interval ratio. The $O(h^2)$ argument applies to smooth components, not steps.
+We downsample contiguous valid segments, inject steps and scale the fixed cutoff by the squared interval ratio (Table~\ref{tab:scaledcutoff}). The $O(h^2)$ bound assumes a smooth signal and therefore does not apply to step discontinuities.
 \begin{table}[H]\centering\small
 \begin{tabular}{rrrrrr}\toprule
 Rate (Hz) & People & Fixed detection (\%) & 95\% BCa CI & Scaled detection (\%) & 95\% BCa CI\\\midrule
@@ -65,10 +65,10 @@ Rate (Hz) & People & Fixed detection (\%) & 95\% BCa CI & Scaled detection (\%) 
 125 & 342 & 99.804 & [99.572, 99.915] & 19.899 & [17.425, 22.925]\\
 150 & 332 & 99.769 & [99.467, 99.890] & 92.985 & [91.795, 94.070]\\
 \bottomrule\end{tabular}
-\caption{Historical sampling-rate experiment, participant means and pointwise BCa intervals. These are not the corrected joint Q3/Q5 results.}\label{tab:scaledcutoff}
+\caption{Historical sampling-rate experiment, participant means and pointwise BCa intervals. The corrected joint Q3/Q5 experiment is reported separately.}\label{tab:scaledcutoff}
 \end{table}
 
-Table~\ref{tab:cohortscale} reports finite-cohort subsampling variability. Its empirical interval widths describe sensitivity to subsampling, not uncertainty for an external population; the full finite cohort has zero width by construction.
+Table~\ref{tab:cohortscale} describes variation under subsampling of the observed cohort without estimating population uncertainty. At the full cohort size, every subsample contains the same participants, so the interval has zero width.
 \begin{table}[H]\centering\small
 \begin{tabular}{rrrr}\toprule
 Participants & Mean coverage (\%) & Coverage interval width (pp) & Retention interval width (pp)\\\midrule
@@ -81,12 +81,11 @@ Participants & Mean coverage (\%) & Coverage interval width (pp) & Retention int
 300 & 33.06 & 1.71 & 0.21\\
 350 & 33.07 & 0.00 & 0.00\\
 \bottomrule\end{tabular}
-\caption{Historical finite-cohort scaling, from the cohort-scaling CSV. Widths are empirical subsampling percentiles, not BCa intervals.}\label{tab:cohortscale}
+\caption{Historical finite-cohort scaling, from the cohort-scaling CSV. Widths summarize empirical subsampling percentile intervals.}\label{tab:cohortscale}
 \end{table}
 
-\clearpage
 \subsection{Corrected-mask amplitude and duration dependence}
-The corrected robustness grid tests impulses, steps, ramps and single-cycle oscillations. Table~\ref{tab:morphamp} summarizes Q3/Q5 event detection by amplitude; these descriptive averages are not additional bootstrap contrasts.
+Table~\ref{tab:morphamp} summarizes descriptive event-detection rates by amplitude without paired bootstrap contrasts.
 \begin{table}[H]\centering\small
 \begin{tabular}{lrrrrrr}\toprule
 & \multicolumn{2}{c}{0.1 mm} & \multicolumn{2}{c}{0.293 mm} & \multicolumn{2}{c}{1.0 mm}\\
@@ -108,9 +107,9 @@ Duration (ms) & Event & Samples & Event & Samples & Event & Samples\\\midrule
 250 & 54.85 & 1.92 & 46.94 & 1.03 & 2.72 & 0.06\\
 500 & 55.49 & 0.97 & 47.32 & 0.50 & 1.03 & 0.01\\
 \bottomrule\end{tabular}
-\caption{CLEAR at 0.5 mm: event detection and incremental affected-sample rejection (\%), averaged over participant-sign conditions. Affected-sample rejection is not event recall.}\label{tab:morphduration}
+\caption{CLEAR at 0.5 mm: event detection and incremental affected-sample rejection (\%), averaged over participant-sign conditions. Affected-sample rejection measures the proportion of disturbed samples removed, whereas event recall measures detected disturbances.}\label{tab:morphduration}
 \end{table}
-Detection depends on disturbance shape and duration: a step may be flagged at its boundary while most of its plateau remains, and smooth oscillations become less detectable as they lengthen. The common mask is frozen and the quantile is re-estimated after perturbation. These experiments isolate curvature; they do not establish end-to-end detection of natural artifacts.
+For longer disturbances, the method may detect transitions while leaving the interior samples unflagged. The Stage 1 mask remains fixed, and the numerical quantile threshold is recomputed after injection. Fixing the Stage 1 mask allows us to evaluate the response of the curvature-based rejection stage to the injected disturbances.
 
 \input{extensions}
 \twocolumn

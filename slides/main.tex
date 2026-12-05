@@ -4,7 +4,7 @@
 \graphicspath{{figures/}{../report/figures/}}
 \setbeamertemplate{navigation symbols}{}
 \pdfstringdefDisableCommands{\def\translate#1{#1}}
-\setbeamertemplate{footline}{\hfill\scriptsize\insertframenumber/20\hspace{1em}\vspace{.5em}}
+\setbeamertemplate{footline}{\hfill\scriptsize\insertframenumber/\inserttotalframenumber\hspace{1em}\vspace{.5em}}
 \setbeamersize{text margin left=8mm,text margin right=8mm}
 \newcommand{\method}{CLEAR}
 \newcommand{\MAD}{\operatorname{MAD}}
@@ -31,7 +31,7 @@
 \date{November 2026}
 
 \begin{document}
-% Main presentation: exactly 20 frames, including the title.
+% Main presentation: 32 frames, including the title.
 \begin{frame}
  \titlepage
 \end{frame}
@@ -45,11 +45,11 @@
  \]
  \begin{itemize}
   \item Physiological pupil response $s$
-  \item Measurement disturbance $a_i$
+  \item Measurement artifact $a_i$
   \item Measurement noise $\varepsilon_i$
  \end{itemize}
  \column{.47\textwidth}
- \textbf{Three evaluation pillars}
+ \textbf{Evaluation criteria}
  \begin{enumerate}
   \item Artifact reduction
   \item Signal preservation
@@ -58,15 +58,15 @@
  \end{columns}
  \vspace{1em}
  \begin{block}{Our approach}
- Judge each observation against its local trend. Keep the original value if accepted.
+ Reject observations that deviate from their local trend; retain all other values unchanged.
  \end{block}
  \small No reliable sample-level artifact labels are available.
 \end{frame}
 
-\begin{frame}{HABS: what can we reliably evaluate?}
+\begin{frame}{Dataset and evaluation scope}
  \begin{columns}[T,onlytextwidth]
  \column{.47\textwidth}
- \textbf{Retrospective nonpilot cohort}
+ \textbf{Retrospective cohort excluding pilot recordings}
  \begin{itemize}
   \item 350 participants, 1,378 recordings
   \item 245 development participants
@@ -75,40 +75,179 @@
  \medskip
  \textbf{Scope}
  \begin{itemize}
-  \item One dataset; no external validation
+  \item One dataset, no external validation
   \item Eye--video alignment unavailable
-  \item No emotion decoding or stimulus-locked latency claims
+  \item No analysis of emotion decoding or stimulus-locked response latency
  \end{itemize}
  \column{.51\textwidth}
  \centering
  \plot[.48\textheight]{eda_geometry_regression.pdf}
- \par\small Historical blocked regression: geometry improves prediction for 86.7\% of evaluable eyes (median mean squared error reduction 31\%).
+ \par\small In an earlier blocked regression analysis, gaze geometry improved prediction for 86.7\% of evaluable eyes, with a median MSE reduction of 31\%.
  \end{columns}
- \takeaway{Reconstruct timing; geometry is diagnostic. Gaze correction is separate.}
+ \takeaway{Reconstruct sample times from metadata and evaluate gaze correction separately.}
 \end{frame}
 
-\begin{frame}{Exploratory analysis: finite data are not necessarily clean}
+\begin{frame}{Exploratory analysis: artifacts in finite pupil measurements}
  \begin{columns}[T,onlytextwidth]
  \column{.55\textwidth}
  \centering\plot[.70\textheight]{eda_quality.pdf}
  \column{.41\textwidth}
  {\Large\bfseries 246 jumps/min}\par
- Median raw recording-eye discontinuity rate.\par\medskip
+ Median discontinuity rate per eye and recording.\par\medskip
  {\Large\bfseries 100\% finite}\par
- Loaded pupil values, after removing export padding and filler.\par\medskip
+ Pupil measurements after excluding export padding and filler values.\par\medskip
  \begin{itemize}
  \item Effective rates vary from 77 to 200 Hz.
- \item Rest is not a verified clean reference.
+ \item Rest recordings cannot be assumed to be artifact-free.
  \end{itemize}
  \end{columns}
- \takeaway{Use local, recording-specific scores rather than assuming a clean task.}
+ \takeaway{Compute local residuals and adaptive thresholds separately for each eye and recording.}
  \par\small Corrected initial study: 354 participants, 1,390 recordings.
 \end{frame}
 
-\begin{frame}{CLEAR: a two-stage rejection-only pipeline}
+\begin{frame}{Exploratory analysis: limitations of instruction-based labels}
+ \begin{columns}[T,onlytextwidth]
+ \column{.55\textwidth}
+ \centering\plot[.65\textheight]{eda_instructions.pdf}
+ \par\small Earlier analysis of 2,092 instruction windows across 220 recordings.
+ \column{.41\textwidth}
+ \textbf{What we found}
+ \begin{itemize}
+  \item Head rotation and vertical eye movements change the optical axis.
+  \item Pupil measurements differ more between eyes during eye closure.
+  \item The original mask flags only 26 instruction windows.
+ \end{itemize}
+ \end{columns}
+ \takeaway{Because instructions do not identify artifact onset, we use matched-retention comparisons and synthetic artifacts.}
+\end{frame}
+
+\begin{frame}{Timestamp reconstruction}
+ \begin{columns}[T,onlytextwidth]
+ \column{.48\textwidth}
+ \textbf{Synchronization limits}
+ \begin{itemize}
+  \item Eye--video synchronization issues were reported.
+  \item Hardware timestamps from the eye tracker could not be recovered.
+ \end{itemize}
+ \medskip
+ \textbf{Sample-time reconstruction}
+ \begin{itemize}
+  \item Reconstruct pupil sampling times from export metadata.
+  \item Use reconstructed sample times for artifact rejection, independently of stimulus timing.
+ \end{itemize}
+ \column{.49\textwidth}
+ \centering\plot[.62\textheight]{eda_timing.pdf}
+ \par\small Effective sampling rates vary from 77 to 200 Hz.
+ \end{columns}
+ \takeaway{Artifact rejection does not require eye--video synchronization.}
+\end{frame}
+
+\begin{frame}{Gaze-dependent measurement error}
+ \begin{block}{Gaze dependence}
+ Apparent pupil size can change with gaze even when the true diameter does not.
+ \end{block}
+ \begin{columns}[T,onlytextwidth]
+ \column{.48\textwidth}
+ \textbf{What we found}
+ \begin{itemize}
+  \item Geometry improves prediction in most eye-specific recordings.
+  \item Genuine pupil responses may also correlate with gaze.
+ \end{itemize}
+ \column{.48\textwidth}
+ \textbf{Diagnostic analysis}
+ \begin{itemize}
+  \item Use gaze geometry for diagnostic analysis only.
+  \item Test a separate optional gaze correction.
+ \end{itemize}
+ \end{columns}
+ \takeaway{Correlation with gaze does not necessarily indicate measurement error.}
+\end{frame}
+
+\begin{frame}{Evaluation without artifact annotations}
+ \begin{block}{Evaluation limits}
+ Without sample-level labels, rejecting more observations can make a signal look cleaner without improving physiological accuracy.
+ \end{block}
+ \medskip
+ \textbf{Evaluation criteria}
+ \begin{itemize}
+  \item \textbf{Reduction:} suspicious jumps before and after cleaning.
+  \item \textbf{Preservation:} rejection of injected artifacts and retention of smooth pupil responses.
+  \item \textbf{Availability:} retained samples and usable windows.
+ \end{itemize}
+ \takeaway{Compare methods at equal retention and evaluate detection using synthetic artifacts with known locations.}
+\end{frame}
+
+\begin{frame}{Neighborhood size selection}
+ \begin{columns}[T,onlytextwidth]
+ \column{.47\textwidth}
+ \textbf{Neighborhood effects}
+ \begin{itemize}
+  \item Smaller neighborhoods produce larger residuals at samples adjacent to an isolated spike.
+  \item Larger neighborhoods are more sensitive to signal curvature and missing samples.
+ \end{itemize}
+ \medskip
+ \textbf{Controlled comparison}
+ Compare 3-, 5-, 7- and 9-point neighborhoods using the same eligible samples and retention levels.
+ \column{.50\textwidth}
+ \centering\plot[.62\textheight]{impulse_intuition.pdf}
+ \par\small A five-point stencil halves the residual magnitude induced at each affected neighbor, compared with a three-point stencil.
+ \end{columns}
+\end{frame}
+
+\begin{frame}{Rejection threshold selection}
+ \begin{block}{Fixed-threshold limitations}
+ A fixed threshold may reject too many samples in noisy recordings and too few in recordings with low noise.
+ \end{block}
+ \medskip
+ \textbf{Threshold estimation}
+ \begin{itemize}
+  \item Compare fixed cutoffs, median absolute deviation (MAD), and empirical quantiles.
+  \item Estimate adaptive cutoffs separately for each eye-specific recording.
+  \item Use a fixed threshold when too few valid residuals are available.
+ \end{itemize}
+ \takeaway{The threshold is estimated separately for each eye and recording using a fixed quantile level.}
+\end{frame}
+
+\begin{frame}{Correction of the blink-mask timing error}
+ \begin{block}{Timing error}
+ The original blink detection routine compares a gap duration with a sample count.
+ \end{block}
+ \medskip
+ \begin{columns}[T,onlytextwidth]
+ \column{.47\textwidth}
+ \centering
+ {\Large\bfseries 5,000 samples}\\
+ At 200 Hz: 25 seconds
+ \column{.47\textwidth}
+ \centering
+ {\Large\bfseries 5 ms}\\
+ Intended merge interval
+ \end{columns}
+ \medskip
+ \textbf{Blink-mask correction}
+ \begin{itemize}
+  \item Use elapsed time to merge blink events and compute the quantile from strictly positive differences.
+  \item Repeat the comparisons with the corrected common mask.
+ \end{itemize}
+\end{frame}
+
+\begin{frame}{Reproducibility}
+ \begin{block}{Independent reproduction}
+ The preprocessing pipeline can be reproduced independently of the evaluation experiments.
+ \end{block}
+ \medskip
+ \textbf{Reproduction materials}
+ \begin{itemize}
+  \item A notebook reproducing both preprocessing stages.
+  \item Explicit settings for both stages, including rejection thresholds and fallback conditions.
+  \item Separate evaluation experiments and documented aggregate results.
+ \end{itemize}
+\end{frame}
+
+\begin{frame}{CLEAR: two-stage artifact rejection}
  \centering
  \plot[.83\textheight]{approach_overview.png}
- \par\small Schematic: mask invalid and blink-related samples, then reject large local residuals.
+ \par\small Mask invalid and blink-related samples, then reject samples with large local residuals.
 \end{frame}
 
 \begin{frame}{Stage 1: invalid measurements and blinks}
@@ -116,12 +255,12 @@
  \column{.55\textwidth}
  \begin{itemize}
   \item Mask nonfinite values and diameters outside $[1,9]$ mm.
-  \item Flag abrupt adjacent differences:
+  \item Flag large differences between consecutive samples:
   \[
     d_i>5Q_{0.95}(D)
   \]
   \item $D$: finite, strictly positive differences.
-  \item Keep invalid samples masked regardless of event filtering.
+  \item Invalid samples remain masked regardless of the blink event filtering criteria.
  \end{itemize}
  \column{.42\textwidth}
  \centering
@@ -141,7 +280,7 @@
 \end{frame}
 
 \begin{frame}{Stage 2: adaptive five-point residual rejection}
- For an intact neighborhood, fit a local line to four neighbors, excluding the center.
+ Fit a local linear model to the four neighboring samples, excluding the central sample.
  \begin{block}{Uniform sampling}
  \[
  \boxed{C_i=\left|x_i-\frac{x_{i-2}+x_{i-1}+x_{i+1}+x_{i+2}}{4}\right|}
@@ -149,7 +288,7 @@
  \end{block}
  \begin{columns}[T,onlytextwidth]
  \column{.51\textwidth}
- \textbf{Recording-eye threshold}
+ \textbf{Threshold per eye and recording}
  \[
  \tau=Q_{0.977}(\{C_i:\ C_i\text{ finite}\})
  \]
@@ -157,18 +296,24 @@
  \column{.45\textwidth}
  \textbf{Eligibility and fallback}
  \begin{itemize}
-  \item All five samples must survive Stage 1.
-  \item Fallback: 0.293 mm for fewer than 40 scores or a degenerate cutoff.
+  \item All five samples must remain valid after Stage 1.
+  \item Use 0.293 mm if fewer than 40 finite residuals are available, or if $\tau$ is nonfinite or $\tau\le10^{-12}$ mm.
  \end{itemize}
  \end{columns}
- \takeaway{No smoothing. No interpolation. No learned parameters.}
+ \takeaway{No smoothing, interpolation or model training.}
 \end{frame}
 
-\begin{frame}{Local residuals: what changes with stencil width?}
+\begin{frame}{Before and after CLEAR}
+ \centering\plot[.73\textheight]{clear_example.pdf}
+ \par\small Synthetic 5-second pupil signal sampled at 200 Hz and processed using CLEAR. The cleaned trace shows gaps where observations were rejected.
+ \takeaway{Retained measurements are unchanged.}
+\end{frame}
+
+\begin{frame}{Effect of stencil width on local residuals}
  \begin{columns}[T,onlytextwidth]
  \column{.46\textwidth}
  \centering\plot[.60\textheight]{impulse_intuition.pdf}
- \par\small A unit impulse produces leakage of $1/2$ per affected neighbor with three points, versus $1/4$ with five.
+ \par\small A unit impulse induces residuals of magnitude $1/2$ at affected neighbors with a three-point stencil and $1/4$ with a five-point stencil.
  \column{.51\textwidth}
  For a uniform grid, $k=2r+1$:
  \[
@@ -177,43 +322,43 @@
  \textbf{Affine signals:} $L_r(a+bt)=0$.
  \medskip
  \begin{itemize}
- \item More neighbors reduce independent noise variance: $\sigma^2(1+1/(2r))$.
- \item Wider support increases smooth-signal bias.
- \item Missing neighbors reduce eligibility.
+ \item Under independent noise of equal variance, increasing the number of neighbors reduces residual variance: $\sigma^2(1+1/(2r))$.
+ \item Wider stencils increase the worst-case bias due to signal curvature.
+ \item Missing samples reduce the number of eligible neighborhoods.
  \end{itemize}
  \end{columns}
- \takeaway{Five points balance competing effects; more points are not always better.}
+ \takeaway{Wider neighborhoods reduce impulse leakage but increase curvature bias.}
 \end{frame}
 
-\begin{frame}{Why five points? A conditional theoretical advantage}
+\begin{frame}{Conditions under which five points are optimal}
  Assume uniform spacing $h$, intact stencils, $|s''|\le M$ and $|\varepsilon_i|\le\eta$.
  \[
  b_r=\frac{Mh^2(r+1)(2r+1)}{12},
  \qquad B_r=b_r+2\eta.
  \]
- The sufficient separation interval for an impulse of amplitude $A$ is nonempty iff
+ For an impulse of amplitude $A$, a threshold satisfying the sufficient separation conditions exists if and only if
  \[
  \exists\tau:\quad B_r+\frac{A}{2r}\le\tau<A-B_r
  \quad\Longleftrightarrow\quad
  A>T_k=\frac{2B_r}{1-1/(2r)}
  \]
- \begin{block}{Four-stencil lower envelope}
- Among $k\in\{3,5,7,9\}$, five points uniquely minimize $T_k$ when
+ \begin{block}{Comparison of four stencil widths}
+ Under these assumptions, five points minimize the sufficient localization bound $T_k$ among $k\in\{3,5,7,9\}$ when
  \[
  \boxed{\frac4{17}<\frac{Mh^2}{\eta}<2},\qquad \eta>0.
  \]
  \end{block}
- \small A sufficient localization bound, not a necessary amplitude or an estimated HABS regime.
+ \small This bound is sufficient but not necessary for exact localization. The corresponding parameter regime has not been estimated on HABS.
 \end{frame}
 
-\begin{frame}{Synthetic verification of the localization bound}
+\begin{frame}{Numerical verification of the localization bound}
  \centering\plot[.72\textheight]{extension_phase.pdf}
  \par\medskip
- \textbf{All 98,048 certified evaluations localized the impulse exactly.}
- \par\small Quadratic signals, bounded noise, four stencil sizes. Dashed curves: sufficient bound; success below them is possible.
+ \textbf{The impulse was correctly localized in all 98,048 trials satisfying the sufficient bound.}
+ \par\small Quadratic signals, bounded noise, four stencil sizes. Dashed curves indicate sufficient bounds. Correct localization may also occur below these bounds.
 \end{frame}
 
-\begin{frame}{Evaluation: compare at the same retention}
+\begin{frame}{Evaluation at matched retention}
  \begin{columns}[T,onlytextwidth]
  \column{.48\textwidth}
  \textbf{Artifact reduction}
@@ -224,7 +369,7 @@
  \textbf{Preservation}
  \begin{itemize}
   \item Injected spike detection
-  \item Neighbor and smooth-pulse loss
+  \item Rejection of neighboring samples and smooth injected pulses
  \end{itemize}
  \textbf{Availability}
  \begin{itemize}
@@ -237,16 +382,16 @@
  m=V-\operatorname{round}(pO)
  \]
  \begin{itemize}
-  \item $O$: original finite samples; $V$: mask survivors
-  \item Rank on shared eligible centers
+  \item $O$: number of original finite samples; $V$: number remaining after Stage 1
+  \item Rank samples that are eligible under all compared methods.
   \item Same rejection count $m$ at $p=97,98,99\%$
-  \item 4,000 participant bootstrap draws; Holm-adjusted tests
+  \item 4,000 bootstrap resamples at the participant level and Holm-adjusted tests
  \end{itemize}
  \end{columns}
- \takeaway{Jump metrics are proxies, not natural-artifact ground truth.}
+ \takeaway{Jump-based metrics are indirect measures of artifact rejection, not validated artifact labels.}
 \end{frame}
 
-\begin{frame}{Five points lead all corrected retention budgets}
+\begin{frame}{Five points achieve the highest jump coverage at all three retention levels}
  \centering
  \begin{tabular}{lrrr}
  \toprule
@@ -261,44 +406,63 @@
  \begin{block}{At 98\% retention}
  Five versus three: $+2.10$ percentage points (95\% bias-corrected accelerated CI: $[1.79,2.41]$).
  \end{block}
- \small Corrected mask; 105 participants, 786 feasible recording-eyes; 99.97\% common eligibility.
- \par Seven and nine points have lower measured collateral neighbor loss.
+ \small Corrected mask: 105 participants, 786 eye-specific recordings meeting the evaluation criteria, 99.97\% common eligibility.
+ \par Seven- and nine-point stencils reject fewer samples adjacent to injected spikes.
 \end{frame}
 
 \begin{frame}{The selected quantile configuration}
  \begin{columns}[T,onlytextwidth]
  \column{.52\textwidth}
  \centering\plot[.65\textheight]{joint_tradeoff.pdf}
- \par\small Six native configurations, same corrected mask.
+ \par\small Six configurations evaluated using the same corrected mask.
  \column{.45\textwidth}
  \textbf{CLEAR (Q5) versus Q3}
  \medskip
+ {\setlength{\tabcolsep}{4pt}
  \begin{tabular}{lrr}
  \toprule
  & Q3 & CLEAR\\\midrule
  Retention (\%) & 97.69 & 97.69\\
  Jump coverage (\%) & 48.24 & 50.63\\
  Spike detection (\%) & 96.15 & 97.08\\
- Neighbor loss (\%) & 32.42 & 22.45\\
+ Neighbor rejection (\%) & 32.42 & 22.45\\
  \bottomrule
- \end{tabular}
+ \end{tabular}}
  \medskip
- \begin{block}{Paired evidence}
+ \begin{block}{Paired comparison}
  $+2.38$ pp coverage\\
- $\approx31\%$ less neighbor loss\\
- Essentially identical retention
+ $\approx31\%$ lower rejection rate among neighboring samples\\
+ Equal retention to two decimal places
  \end{block}
  \end{columns}
- \small Incremental injected-probe outcomes (103 defined participants); 105 for retention and coverage.
+ \small Synthetic artifact analysis: 103 participants; retention and jump coverage: 105 participants.
 \end{frame}
 
-\begin{frame}{Matched-retention comparison against seven rankers}
+\begin{frame}{Retention and synthetic signal preservation}
+ \begin{columns}[T,onlytextwidth]
+ \column{.48\textwidth}
+ {\LARGE\color{structure.fg}\textbf{99.52\%}}\par
+ Usable 2-second windows\par\bigskip
+ {\LARGE\color{structure.fg}\textbf{0.000808\%}}\par
+ Additional rejection of samples within injected smooth pulses
+ \column{.48\textwidth}
+ {\LARGE\color{structure.fg}\textbf{31\%}}\par
+ Less rejection around injected spikes than Q3\par\bigskip
+ {\LARGE\color{structure.fg}\textbf{0}}\par
+ Retained measurements modified
+ \end{columns}
+ \bigskip
+ \takeaway{CLEAR rejects suspicious samples without modifying retained measurements.}
+ \par\small Corrected held-out comparison. Pulse preservation and neighbor rejection are evaluated using synthetic signals rather than physiological ground truth.
+\end{frame}
+
+\begin{frame}{Comparison with seven alternative scoring methods at matched retention}
  \begin{columns}[T,onlytextwidth]
  \column{.53\textwidth}
  \centering
  \begin{tabular}{lr}
  \toprule
- Ranker & Jump coverage (\%)\\\midrule
+ Scoring method & Jump coverage (\%)\\\midrule
  \textbf{CLEAR score} & \textbf{43.97}\\
  Three-point & 42.02\\
  Speed-MAD & 39.26\\
@@ -308,32 +472,32 @@
  Moving average & 27.72\\
  Size z-score & 24.94\\\bottomrule
  \end{tabular}
- \par\small All-ranker common support, 98\% retention.
+ \par\small Samples eligible under all scoring methods, 98\% retention.
  \column{.43\textwidth}
  \begin{itemize}
-  \item CLEAR leads all three budgets.
-  \item All 21 pairwise coverage gains survive Holm correction.
-  \item Common all-ranker support is only 26\% of observed samples.
-  \item Ranked adaptations, not full reconstruction pipelines.
+  \item CLEAR achieves the highest jump coverage at all three retention levels.
+  \item All 21 pairwise improvements in jump coverage remain statistically significant after Holm correction.
+  \item Only 26\% of observed samples are eligible under all scoring methods.
+  \item The comparison uses adapted rejection scores rather than complete preprocessing pipelines.
  \end{itemize}
  \end{columns}
- \takeaway{Compare ranking quality under controlled budgets, not unmatched deletion.}
+ \takeaway{All methods reject the same number of samples at each retention level.}
 \end{frame}
 
-\begin{frame}{Quantile sensitivity: choose a retention--coverage trade-off}
- \centering\plot[.65\textheight]{extension_quantile.pdf}
+\begin{frame}{Sensitivity to the rejection quantile}
+ \centering\plot[.65\textheight]{extension_quantile_slides.pdf}
  \par\medskip
- \textbf{Production $q=0.977$:} 97.69\% retention; 50.63\% jump coverage.
- \par\small Six native quantiles, 105 held-out participants; spike and pulse rejection on the right are absolute. No new quantile selected on the test split.
+ \textbf{Selected quantile: $q=0.977$:} 97.69\% retention and 50.63\% jump coverage.
+ \par\small Six quantile settings, 105 held-out participants. Spike and pulse rejection on the right are absolute. The quantile was not retuned on the held-out data.
 \end{frame}
 
-\begin{frame}{Quantile recovery depends on contamination prevalence}
+\begin{frame}{Effect of artifact prevalence on recovery}
  \begin{columns}[T,onlytextwidth]
  \column{.57\textwidth}
  \centering\plot[.64\textheight]{prevalence_recall_slides.pdf}
- \par\small Q5, 0.5-mm signed spikes; 64 shared replicates per condition. Equally spaced prevalence conditions.
+ \par\small Q5, 0.5-mm signed spikes, 64 replicates per condition, shared across comparisons. Prevalence levels are displayed at equally spaced horizontal positions.
  \column{.39\textwidth}
- \textbf{Recovery theorem}\\
+ \textbf{Recall bound under a fixed rejection budget}\\
  For $S>0$ contaminated eligible centers and $m$ rejections,
  \[
  \mathrm{Recall}\le \min(1,m/S).
@@ -345,12 +509,12 @@
  Exact recovery iff $m=S$.
  \medskip
  \begin{block}{At 10\% prevalence}
- A 2.3\% rejection budget caps recall at 23\%, even with perfect ranking.
+ Rejecting 2.3\% of eligible samples caps recall at 23\%, even with perfect ranking.
  \end{block}
  \end{columns}
 \end{frame}
 
-\begin{frame}{Blink masking: complete loss versus partial dips}
+\begin{frame}{Blink masking: complete signal loss versus partial blinks}
  \begin{columns}[T,onlytextwidth]
  \column{.58\textwidth}
  \centering\plot[.70\textheight]{blink_recall_slides.pdf}
@@ -360,25 +524,25 @@
  {\Large\bfseries 3.09\%}\par
  Partial-blink event recall.\par\medskip
  \begin{itemize}
- \item Much of complete-loss recovery comes from invalid-value masking.
- \item The template comparator resembles the simulator.
+ \item Most detected complete-loss events are identified by invalid-value masking.
+ \item The comparison template is similar to the simulated blink waveform.
  \end{itemize}
  \end{columns}
- \takeaway{We retain a conservative mask, not a validated partial-blink detector.}
- \par\small Synthetic benchmark; no human blink labels.
+ \takeaway{Stage 1 provides conservative masking but is not validated for partial-blink detection.}
+ \par\small Synthetic benchmark without human blink labels.
 \end{frame}
 
 \begin{frame}{Robustness: sampling rate, missingness and artifact shape}
  \centering\plot[.58\textheight]{robustness.pdf}
  \begin{itemize}
  \item At 50 Hz, Q5 step detection: 89.7\% (Q3: 94.1\%).
- \item At 20\% random dropout, Q5 eligibility: 41\% (Q3: 64\%).
- \item Slowly varying distortions and plateaus may escape the residual.
+ \item With 20\% randomly missing samples, Q5 eligibility: 41\% (Q3: 64\%).
+ \item Local residuals may fail to detect slowly varying distortions and plateaus.
  \end{itemize}
- \small Controlled held-out perturbations; common mask frozen. Stable retention does not establish detection robustness.
+ \small Controlled perturbations of held-out recordings using the same initial mask. Stable retention does not imply stable artifact detection performance.
 \end{frame}
 
-\begin{frame}{Efficient processing on the full nonpilot cohort}
+\begin{frame}{Runtime evaluation}
  \begin{columns}[T,onlytextwidth]
  \column{.48\textwidth}
  \centering\plot[.74\textheight]{runtime.pdf}
@@ -386,10 +550,51 @@
  {\Large\bfseries 11 ms}\par
  median runtime per recording\par\medskip
  {\Large\bfseries $3.84\times$ / $7.39\times$}\par
- paired geometric speedups over LOESS / Kret-inspired rejection\par\medskip
+ Geometric mean speedups relative to LOESS and Kret-inspired rejection\par\medskip
  \textbf{Trade-off}\par
- Q5 is 33.5\% slower than Q3 in paired runtime.\par\medskip
- \small 1,378 recordings; single-thread-limited, excluding loading and visualization. Fixed-width scoring is $O(n)$; sorting-based quantiles have an $O(n\log n)$ upper bound.
+ In paired comparisons, Q5 takes 33.5\% longer to run than Q3.\par\medskip
+ \small 1,378 recordings, using one thread, excluding data loading and visualization. Fixed-width scoring is $O(n)$. Quantile computation by sorting takes $O(n\log n)$ time.
+ \end{columns}
+\end{frame}
+
+\begin{frame}{Optional gaze correction after CLEAR}
+ \textbf{Independent of CLEAR artifact rejection}
+ \begin{itemize}
+  \item Remove slow drift and fit quadratic gaze terms on the first half of each eye-specific recording.
+  \item Subtract the estimated gaze contribution from the detrended signal in the second half.
+ \end{itemize}
+ \medskip
+ \begin{center}
+ \begin{tabular}{lrr}
+ \toprule
+ Participant-balanced medians & CLEAR & + gaze\\\midrule
+ Gaze $R^2$ & 0.0461 & 0.0160\\
+ Roughness (mm) & 0.0432 & 0.0432\\
+ Binocular correlation & 0.7749 & 0.7810\\\bottomrule
+ \end{tabular}
+ \end{center}
+ \small Original video run: 354 participants, 588 recordings. The centered drift filter uses samples from both sides of the temporal split. Results under the revised protocol are not yet available.
+ \takeaway{Gaze-related $R^2$ decreases from 0.0461 to 0.0160, but physiological accuracy remains unverified.}
+\end{frame}
+
+\begin{frame}{Limitations and future work}
+ \begin{columns}[T,onlytextwidth]
+ \column{.48\textwidth}
+ \textbf{What we learned}
+ \begin{itemize}
+  \item Finite-valued measurements are not necessarily artifact-free.
+  \item Verify timestamp reconstruction and blink-mask implementation.
+  \item Compare at equal retention.
+  \item Evaluate both artifact rejection and signal preservation.
+ \end{itemize}
+ \column{.48\textwidth}
+ \textbf{Next steps}
+ \begin{itemize}
+  \item Recover reliable eye--video synchronization.
+  \item Obtain artifact annotations.
+  \item Validate on other datasets.
+  \item Study physiological selection bias.
+ \end{itemize}
  \end{columns}
 \end{frame}
 
@@ -398,29 +603,25 @@
  \column{.31\textwidth}
  \centering
  {\LARGE\color{structure.fg}\textbf{97.7\%}}\\[.4em]
- observed-sample retention
+ Sample retention
  \column{.31\textwidth}
  \centering
  {\LARGE\color{structure.fg}\textbf{31\%}}\\[.4em]
- less collateral loss than Q3
+ Lower neighbor rejection than Q3
  \column{.31\textwidth}
  \centering
  {\LARGE\color{structure.fg}\textbf{11 ms}}\\[.4em]
- median per recording
+ Median runtime per recording
  \end{columns}
  \bigskip
- \begin{block}{What CLEAR establishes}
- A simple, training-free mask that preserves every accepted value and improves suspicious-jump coverage at matched retention on HABS.
+ \begin{block}{Main findings}
+ CLEAR rejects artifacts using adaptive local residual thresholds without smoothing or interpolation.
+ \par\medskip
+ On HABS, CLEAR achieves higher suspicious-jump coverage than the compared methods at matched retention.
  \end{block}
- \begin{block}{Exploratory post-CLEAR gaze correction (separate from CLEAR)}
- \small \href{https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/46099291550}{Original video run}: 354 participants, 588 recordings; detrended recording-eye medians.\\
- Gaze $R^2$: $0.0393\to0.0130$;\quad roughness: $0.0423\to0.0429$ mm;\\
- binocular correlation: $0.7719\to0.7863$.\\
- Descriptive gaze association, not a physiological accuracy measure.
+ \begin{block}{Limitations}
+ Detection accuracy for real artifacts, physiological selection bias and generalization to other datasets remain unverified.
  \end{block}
- \begin{itemize}
-  \item Natural-artifact accuracy, physiological selection bias and external validity remain unresolved.
- \end{itemize}
  \centering\textbf{Thank you.}
 \end{frame}
 

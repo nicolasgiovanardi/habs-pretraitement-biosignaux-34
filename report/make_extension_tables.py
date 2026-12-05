@@ -43,14 +43,14 @@ def stencil(s,c):
         if m=="curvature5":jumps=[r"\textbf{"+v+"}" for v in jumps]
         rows.append([LABELS[m],*jumps,*[f"{v.neighbor_loss_pct:.2f}" for v in values]])
     text=tab(rows,["Stencil",r"\multicolumn{3}{c}{Jump coverage (\%)}",
-                   r"\multicolumn{3}{c}{Incremental neighbor loss (\%)}"],
+                   r"\multicolumn{3}{c}{Incremental neighboring-sample rejection (\%)}"],
              "lrrrrrr",
-             r"Corrected four-stencil common-support results at 97, 98 and 99\% retention (left to right within each metric). Bold indicates the greatest jump coverage; lower neighbor loss is better. The neighbor region is always the four samples at offsets $\pm1,\pm2$ around each injected spike. Jump outcomes use 105 participants; defined probe outcomes use 103.",
+             'Comparison of four neighborhood sizes on common eligible centers using the corrected mask at 97, 98 and 99\\% retention (left to right within each metric). Bold indicates the greatest jump coverage. Lower neighboring-sample rejection is better. The neighbor region is always the four samples at offsets $\\pm1,\\pm2$ around each injected spike. Jump outcomes use 105 participants. The synthetic perturbation experiments include 103 participants with defined outcomes.',
              "tab:extension_stencil")
     rows=[[LABELS[m],*[gain(c,"stencil","all",m,t) for t in TARGETS]]
           for m in STENCILS if m!="curvature5"]
     return text+tab(rows,["Competitor",r"97\%",r"98\%",r"99\%"],"lccc",
-                   r"Five-point minus competitor jump coverage (percentage points), with 95\% pointwise BCa intervals. All nine contrasts have Holm-adjusted $p<10^{-10}$ in the matched metric family; 105 paired participants.",
+                   'Five-point minus competitor jump coverage (percentage points), with 95\\% pointwise BCa intervals. All nine contrasts have Holm-adjusted $p<10^{-10}$ in the matched metric family across 105 paired participants.',
                    "tab:extension_stencil_contrasts")
 
 
@@ -63,15 +63,15 @@ def baselines(s,c):
                      f"{v.residual_jumps_min:.2f}",f"{v.spike_detection_pct:.2f}",
                      f"{v.neighbor_loss_pct:.2f}",f"{v.pulse_loss_pct:.4f}",
                      f"{v.usable_windows_pct:.2f}"])
-    text=tab(rows,["Ranker",r"\multicolumn{3}{c}{Jump coverage (\%)}",
+    text=tab(rows,["Scoring method",r"\multicolumn{3}{c}{Jump coverage (\%)}",
                    r"Jumps/min",r"Spike (\%)",r"Neighbor (\%)",r"Pulse (\%)",r"Windows (\%)"],
              "lrrrrrrrr",
-             r"All-ranker common support. The three coverage columns are at 97, 98 and 99\% retention; all remaining columns are at 98\%. Spike, neighbor and pulse outcomes measure incremental rejection on common initially accepted probe samples. Coverage and windows use 105 participants; probes use 103. Raw and mask-only are untuned controls, not forced-budget rankers.",
+             'Samples eligible under all scoring methods. The three coverage columns are at 97, 98 and 99\\% retention. All remaining columns are at 98\\%. Spike, neighbor and pulse outcomes measure incremental rejection on common initially accepted probe samples. Coverage and windows use 105 participants. The synthetic perturbation experiments include 103 participants with defined outcomes. Raw and mask-only serve as untuned controls and are excluded from comparisons requiring a fixed rejection count.',
              "tab:extension_baselines")
     rows=[[LABELS[m],*[gain(c,"pairwise",m,m,t) for t in TARGETS]]
           for m in RANKERS if m!="curvature5"]
     return text+tab(rows,["Competitor",r"97\%",r"98\%",r"99\%"],"lccc",
-                   r"Pairwise common-support jump-coverage gain of five points over each ranker (percentage points; 95\% pointwise BCa intervals). All 21 comparisons use 105 paired participants, and all remain significant after Holm correction. Each row has its own common eligible support; gains are not an unpaired ranking across rows.",
+                   'Pairwise common-support jump-coverage gain of five points over each scoring method (percentage points, 95\\% pointwise BCa intervals). All 21 comparisons use 105 paired participants, and all remain significant after Holm correction. Each row has its own common eligible support. Because the comparisons use different sets of eligible samples, the estimated gains cannot be used to rank the competing methods directly.',
                    "tab:extension_pairwise")
 
 
@@ -88,7 +88,7 @@ def quantiles(q, thresholds):
     return tab(rows,["Rule","$q$",r"$\tilde\tau$ (mm)",r"Ret. (\%)",r"Jump (\%)",
                     "Jumps/min",r"Spike (\%)",r"Neighbor (\%)",r"Pulse (\%)",r"Windows (\%)"],
                "lrrrrrrrrr",
-               r"Native quantile sweep. $\tilde\tau$ is the median recording-eye cutoff; all other columns are participant-balanced. Spike and pulse report absolute rejection among injected sites/samples, while neighbor loss is incremental among initially accepted adjacent samples. No fallbacks occurred. No new quantile is selected on this retrospective test set.",
+               'Quantile threshold sensitivity analysis. $\\tilde\\tau$ is the median of thresholds estimated separately for each eye and recording. All other columns are participant-balanced. Spike and pulse report absolute rejection among injected sites/samples, while neighboring-sample rejection is incremental among initially accepted adjacent samples. No fallbacks occurred. This sensitivity analysis does not retune the previously selected operating quantile on the retrospective holdout set.',
                "tab:extension_quantiles")
 
 

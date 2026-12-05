@@ -2,7 +2,7 @@
 
 > **Repository asset status:** The LaTeX sources and figure assets are included. Figure 1 uses the supplied `figures/approach_overview.png`. The earlier vector schematic `figures/pipeline.pdf` is retained as an archival alternative asset. The compiled PDF is generated locally.
 
-`main.tex` is the main manuscript (eleven main-content pages in the supplied build), `appendix.tex` contains the technical supplement, with the concise EDA in `eda.tex` and detailed protocols, tables and spatial diagnostics in `eda_appendix.tex`, additional experimental tables in `additional_evidence.tex`, and `figures/` contains twenty-three vector PDF figures and the original supplied CLEAR approach overview PNG (retained as a source asset). `references.bib` contains the ten journal references. `main.tex` has a self-contained `thebibliography` to permit compilation without BibTeX.
+`main.tex` is the main manuscript (ten main-content pages in the current build), `appendix.tex` contains the technical supplement, with the concise EDA in `eda.tex` and detailed protocols, tables and spatial diagnostics in `eda_appendix.tex`, additional experimental tables in `additional_evidence.tex`, and `figures/` contains twenty-three vector PDF figures and the original supplied CLEAR approach overview PNG (retained as a source asset). `references.bib` contains 12 journal references and three explicitly labeled software/event documentation sources. `main.tex` has a self-contained `thebibliography` to permit compilation without BibTeX.
 
 ## Compile
 
@@ -29,7 +29,7 @@ The second archive supplies `efficiency-full-cohort/runtime_summary.csv`, the te
     python make_extension_figures.py /path/to/extensions --cohort
     python make_extension_tables.py /path/to/extensions
 
-These commands regenerate the extension figures and the tables used in Section 8 and Appendix I from the completed corrected-mask extension CSVs. The completed workflow is [HABS run 45837567562](https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/45837567562), clean source revision `1e69ca9`, 26 November 2026. The cohort consists of 105 retrospective held-out participants, 394 recordings and 788 recording-eyes; 786 recording-eyes attain every matched-retention budget. Use `--cohort` only with verified real-cohort outputs. The pilot does not support population inference.
+These commands regenerate the extension figures and the tables used in Section 8 and Appendix H from the completed corrected-mask extension CSVs. The completed workflow is [HABS run 45837567562](https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/45837567562), clean source revision `1e69ca9`, 26 November 2026. The cohort consists of 105 retrospective held-out participants, 394 recordings and 788 recording-eyes; 786 recording-eyes attain every matched-retention budget. Use `--cohort` only with verified real-cohort outputs. The pilot does not support population inference.
 
 ## Reproduce exploratory analysis
 
@@ -42,11 +42,13 @@ The script regenerates seven aggregate EDA plots using the historical geometry o
 - CLEAR, the five-point adaptive quantile configuration (q=0.977, Q5 in the experimental plots), is the selected method in the paper, supported by both the historical and completed corrected-mask 3/5/7/9-point matched-retention grids and retrospective corrected-mask joint results. This does not claim an independently held-out external evaluation or a new quantile calibration.
 - Author line uses HABS Hackathon -- Team 34. Individual names/affiliations and the official dataset citation were not supplied, so none were invented.
 - reproduce_method.ipynb is the compact stage-wise reproduction notebook. It uses the starting-notebook loader and documents the selected corrected-mask Q5 configuration.
-- The source compiles using pdfLaTeX and the official CVPR author-kit style. The main text occupies pages 1--11; Section 8 summarizes the completed extension. References and appendices begin on page 12 (32 total pages). Appendix A gives the selected configuration; B consolidates theoretical justification and controlled synthetic checks; C--G contain protocols, robustness, efficiency, inference and historical ablations; H contains extended EDA including the exploratory post-CLEAR gaze analysis (H.6); I contains additional experimental evidence and corrected-mask extension results.
+- The source compiles using pdfLaTeX and the official CVPR author-kit style. The main text occupies pages 1--10; Section 8 summarizes the completed extension. References and appendices begin on page 11 (28 total pages). Appendix A gives the selected configuration; B consolidates theoretical justification and controlled synthetic checks; C--F contain protocols, robustness, efficiency and historical ablations; G contains extended EDA including the exploratory post-CLEAR gaze analysis (G.6); H contains additional experimental evidence and corrected-mask extension results.
+
+The partial full-run manifest is incomplete. Corrected quality inference uses the joint-specific results, not the historical curvature/adaptive uncertainty inputs. The original synchronization notice is not publicly archived in the available materials. The dataset notes and supplied record maps document the inputs. A peer-reviewed dataset publication could not be verified.
 
 ## Citation audit
 
-The abstract defines CLEAR and reports rounded quantitative results; the introduction and related-work subsection cite the external background. Published sources cover physiology, blink artifacts, gaze distortion, the preprocessing baselines, and BCa, Holm and equivalence inference. The upstream blink routine and NumPy quantile convention are linked as software documentation, not as research papers. HABS official bibliographic details remain unverified. The organizers' synchronization notice is identified as project communication. All original experimental findings and mathematical derivations remain attributed to this project.
+The abstract defines CLEAR and reports rounded quantitative results; the introduction and related-work subsection cite the external background. Published sources cover physiology, blink artifacts, gaze distortion, the preprocessing baselines, and BCa and Holm inference. The upstream blink routine and NumPy quantile convention are linked as software documentation, not as research papers. HABS official bibliographic details remain unverified. The organizers' synchronization notice is identified as project communication. All original experimental findings and mathematical derivations remain attributed to this project.
 
 ## Contribution disclosure
 

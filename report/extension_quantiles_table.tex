@@ -17,5 +17,5 @@ Q5 & 0.990 & 0.384 & 98.99 & 23.13 & 194.41 & 88.45 & 7.76 & 0.015 & 99.95\\
 Q5 & 0.995 & 0.462 & 99.49 & 11.06 & 216.95 & 78.40 & 2.44 & 0.003 & 99.98\\
 \bottomrule
 \end{tabular}
-\caption{Native quantile sweep. $\tilde\tau$ is the median recording-eye cutoff; all other columns are participant-balanced. Spike and pulse report absolute rejection among injected sites/samples, while neighbor loss is incremental among initially accepted adjacent samples. No fallbacks occurred. No new quantile is selected on this retrospective test set.}\label{tab:extension_quantiles}
+\caption{Quantile threshold sensitivity analysis. $\tilde\tau$ is the median of thresholds estimated separately for each eye and recording. All other columns are participant-balanced. Spike and pulse report absolute rejection among injected sites/samples, while neighboring-sample rejection is incremental among initially accepted adjacent samples. No fallbacks occurred. This sensitivity analysis does not retune the previously selected operating quantile on the retrospective holdout set.}\label{tab:extension_quantiles}
 \end{table}

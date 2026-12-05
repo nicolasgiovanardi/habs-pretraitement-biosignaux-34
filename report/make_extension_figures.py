@@ -113,7 +113,7 @@ def cohort(data,out):
         axs[0].plot(g.retention_pct,g.coverage_pct,label=f"Q{k}",color=COLORS[k],marker=MARKERS[k])
         axs[1].plot(g["quantile"],g.spike_absolute_pct,label=f"Q{k} spike",color=COLORS[k],marker=MARKERS[k])
         axs[1].plot(g["quantile"],g.pulse_absolute_pct,label=f"Q{k} pulse",color=COLORS[k],marker=MARKERS[k],linestyle="--")
-    axs[0].set(xlabel="Retention (%)",ylabel="Jump coverage (%)",title="Native quantile trade-off")
+    axs[0].set(xlabel="Retention (%)",ylabel="Jump coverage (%)",title="Retention versus jump coverage")
     axs[1].set(xlabel="Quantile",ylabel="Absolute rejection (%)",title="Injected spike and pulse")
     axs[0].legend(frameon=False);axs[1].legend(frameon=False,fontsize=8)
     fig.savefig(out/"extension_quantile.pdf",bbox_inches="tight");plt.close(fig)

@@ -33,7 +33,7 @@ prevalence=pd.read_csv(root.parent/"out/clear-extension-full-1e69ca9/prevalence_
 f=prevalence.loc[(prevalence.points==5)&(prevalence.amplitude_mm==.5)&(prevalence.prevalence>0)]
 fig,ax=plt.subplots(figsize=(4.5,2.65),layout="constrained")
 for pattern,color,marker,style,label in [
-    ("isolated","#757575","o","-","Isolated (= ceiling)"),
+    ("isolated","#757575","o","-","Isolated spikes\n(recall upper bound)"),
     ("clustered","#006b77","s","--","Clustered")]:
     g=f.loc[f.pattern==pattern].sort_values("prevalence")
     x=np.arange(len(g))
@@ -44,4 +44,23 @@ ax.set(xlabel="Injected sample prevalence (%)",ylabel="Recall (%)",ylim=(0,105))
 ax.grid(axis="y",alpha=.22)
 ax.legend(loc="lower left",frameon=False)
 fig.savefig(root/"figures/prevalence_recall_slides.pdf",bbox_inches="tight",pad_inches=.05)
+plt.close(fig)
+
+# Keep presentation wording separate from the manuscript's figure assets.
+quantiles=pd.read_csv(root.parent/"out/clear-extension-full-1e69ca9/quantile_summary.csv")
+fig,axes=plt.subplots(1,2,figsize=(7.2,2.9),layout="constrained")
+for points,color,marker in [(3,"#60666c","o"),(5,"#087e83","s")]:
+    group=quantiles.loc[quantiles.method==f"curvature{points}"].sort_values("quantile")
+    axes[0].plot(group.retention_pct,group.coverage_pct,label=f"Q{points}",
+                 color=color,marker=marker)
+    axes[1].plot(group["quantile"],group.spike_absolute_pct,label=f"Q{points} spike",
+                 color=color,marker=marker)
+    axes[1].plot(group["quantile"],group.pulse_absolute_pct,label=f"Q{points} pulse",
+                 color=color,marker=marker,linestyle="--")
+axes[0].set(xlabel="Retention (%)",ylabel="Jump coverage (%)",
+            title="Retention versus jump coverage")
+axes[1].set(xlabel="Quantile",ylabel="Absolute rejection (%)",title="Injected spike and pulse")
+axes[0].legend(frameon=False,fontsize=9)
+axes[1].legend(frameon=False,fontsize=8)
+fig.savefig(root/"figures/extension_quantile_slides.pdf",bbox_inches="tight")
 plt.close(fig)

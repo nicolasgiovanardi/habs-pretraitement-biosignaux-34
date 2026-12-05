@@ -1,7 +1,7 @@
-\section{Extended validation at matched budgets}\label{sec:matched_extension}
-The completed corrected-mask extension reuses the 105 retrospective held-out participants (394 recordings, 788 recording-eyes). It compares seven competing rankers and all four stencil sizes, together with a native quantile sweep. Appendix~\ref{sec:extension_cohort} specifies the protocol and aggregate results; the theoretical and synthetic analyses are in Appendix~\ref{sec:proofs}.
+\section{Additional evaluation at matched retention levels}\label{sec:matched_extension}
+We compare eight scores, four neighborhood sizes and six quantiles on the same 105 held-out participants (394 recordings, 788 recording-eyes). Appendix~\ref{sec:extension_cohort} gives full results. Appendix~\ref{sec:proofs} gives theory and simulations.
 
-\subsection{Does five-point selection survive the correction?}
+\subsection{Neighborhood size with the corrected mask}
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{5pt}
 \begin{tabular}{lrrr}\toprule
@@ -11,15 +11,15 @@ Stencil & 97\% & 98\% & 99\%\\\midrule
 7 points & 59.51 & 42.54 & 21.26\\
 9 points & 56.95 & 40.04 & 19.66\\\bottomrule
 \end{tabular}
-\caption{Corrected-mask four-stencil jump coverage (\%) at matched observed-sample retention. Participant means; 105 participants, 786 feasible recording-eyes at each budget.}\label{tab:corrected_grid_main}
+\caption{Jump coverage for four neighborhood sizes using the corrected mask (\%) at matched observed-sample retention. Means across 105 participants, with 786 recording-eyes meeting the retention criterion at each level.}\label{tab:corrected_grid_main}
 \end{table}
-Five points lead each budget and have the lowest residual jump rate. At 98\%, the paired coverage gain over three points is 2.10 pp (95\% BCa CI 1.79--2.41); all nine stencil coverage contrasts survive Holm correction. However, seven and nine points reject fewer nearby samples after spike injection. At 98\%, incremental neighbor loss is 30.09, 19.68, 5.43 and 1.80\% for three, five, seven and nine points, respectively. The five-point choice is supported for jump coverage at these budgets, not for every preservation metric.
+The five-point residual achieves the highest jump coverage and the lowest residual jump rate at each retention level. At 98\% retention, it improves jump coverage by 2.10 percentage points over the three-point residual (95\% BCa CI 1.79--2.41). All nine pairwise comparisons of jump coverage involving the five-point method remain statistically significant after Holm correction. The seven- and nine-point methods reject fewer samples adjacent to injected spikes (30.09, 19.68, 5.43 and 1.80\% for 3, 5, 7 and 9 points at 98\%).
 
-\subsection{Comparison with other rankers}
+\subsection{Comparison with other scoring methods}
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{5pt}
 \begin{tabular}{lrr}\toprule
-Ranker & Coverage (\%) & Jumps/min\\\midrule
+Scoring method & Coverage (\%) & Jumps/min\\\midrule
 \method{} score & \textbf{43.97} & \textbf{150.05}\\
 Three points & 42.02 & 154.09\\
 Speed-MAD & 39.26 & 162.21\\
@@ -29,12 +29,12 @@ Binocular & 28.99 & 179.75\\
 Moving average & 27.72 & 183.99\\
 Size z-score & 24.94 & 187.38\\\bottomrule
 \end{tabular}
-\caption{All eight rankers on their shared eligible support at 98\% retention. These are ranked adaptations, not their native preprocessing configurations.}\label{tab:all_rankers_main}
+\caption{All eight scoring methods on their shared eligible support at 98\% retention. The comparison uses adapted rejection scores rather than the original preprocessing configurations.}\label{tab:all_rankers_main}
 \end{table}
-\textbf{Fair comparison and its limits.} Each matched condition removes exactly the same number of observed samples. The budgets are feasible on 786 of 788 recording-eyes across all panels. The all-ranker support contains only 25.95\% of observed samples, mainly due to binocular attribution, whereas the four-stencil support contains 99.97\%. \newpage
-Pairwise comparisons address this restricted support: eligibility is nearly complete except against binocular disagreement. Five points improve jump coverage at every budget against each of the seven rankers (21 paired contrasts, all Holm-adjusted $p<10^{-10}$). The Kret-inspired ranker uses a finite grid of threshold scales rather than the original pipeline. Some competitors preserve spike neighbors better; the results do not establish universal superiority.
+Each condition rejects the same number of observations. The target retention levels are attainable for 786 of the 788 recording-eyes. Shared eligibility is 25.95\% across eight scores (mainly due to binocular scoring) and 99.97\% across four neighborhood sizes.
+Pairwise eligibility is nearly complete except against binocular scoring. CLEAR achieves higher jump coverage in all 21 pairwise comparisons (Holm-adjusted $p<10^{-10}$). The Kret-inspired score ranks rejection severity across a threshold grid. Some competing methods reject fewer samples adjacent to injected spikes.
 
-\subsection{Why retain the production quantile?}
+\subsection{Quantile sensitivity}
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{rrrr}\toprule
@@ -46,9 +46,9 @@ $q$ & Ret. (\%) & Jump (\%) & Spike (\%)\\\midrule
 0.990 & 98.99 & 23.13 & 88.45\\
 0.995 & 99.49 & 11.06 & 78.40\\\bottomrule
 \end{tabular}
-\caption{Native five-point quantile sweep. Spike is absolute rejection at injected centers, rather than incremental detection; no threshold fallbacks occurred.}\label{tab:quantile_main}
+\caption{Five-point quantile threshold sensitivity analysis. Spike denotes the absolute proportion of injected centers rejected. No threshold fallbacks occurred.}\label{tab:quantile_main}
 \end{table}
-The sweep exposes the operating trade-off: lowering $q$ removes more jumps but costs availability. At $q=0.977$, usable windows reach 99.52\% and absolute rejection of smooth-pulse samples is 0.113\%. No claim of unique optimality or new held-out calibration is made. The probe sites differ from those in Table~\ref{tab:joint}, so probe metrics are not pooled across experiments.
+Lower quantiles cover more jumps but retain less data. At $q=0.977$, 99.52\% of windows are usable and 0.113\% of smooth-pulse samples are rejected. The selected operating quantile remains $q=0.977$. For each quantile setting, the numerical threshold $\tau$ is recomputed separately on the original and perturbed signals. The injection sites differ from those used in Table~\ref{tab:joint}.
 
 \subsection{Quantile recovery and contamination}
-Theorem~\ref{thm:quantile_recovery} establishes a sufficient condition for strict score separation of isolated impulses. With $S$ contaminated eligible centers and $m$ rejections, recall cannot exceed $\min(1,m/S)$ when $S>0$, even with perfect ranking. Exact recovery under strict separation requires $m=S$. On the bounded-noise phase grid, all 98,048 certified stencil-condition replicate evaluations achieve exact localization. In the synthetic prevalence experiment, Q5 detects all 0.5-mm separated spikes at 2.3\% contamination; at 10\% the recall ceiling is 23\%. Clustered spikes can violate separation. These results explain why a stable rejection budget cannot guarantee detection accuracy, particularly when artifact prevalence changes. They are controlled synthetic checks, not estimates of natural-artifact recall.
+Theorem~\ref{thm:quantile_recovery} gives strict score separation conditions. Recall is bounded by $\min(1,m/S)$ for $S>0$ contaminated eligible centers and $m$ rejections. With strict separation, exact recovery requires $m=S$. In all 98,048 synthetic trials satisfying the sufficient conditions, the method correctly localized the injected impulse. Q5 detects all isolated 0.5-mm spikes at 2.3\% prevalence, while at 10\%, recall is capped at 23\%. Closely spaced impulses may violate the score separation condition. These simulations do not establish recall for naturally occurring artifacts.

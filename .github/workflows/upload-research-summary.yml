@@ -51,14 +51,14 @@ jobs:
             --container-name "$HABS_KEY" --name "$BLOB_NAME" \
             --auth-mode login --query exists -o tsv)"
           if [[ "$exists" == "true" ]]; then
-            echo "::error::The destination blob already exists. Refusing to overwrite it."
-            exit 1
+            echo "Destination already exists. Verifying its contents without overwriting."
+          else
+            az storage blob upload --account-name "$HABS_STORAGE" \
+              --container-name "$HABS_KEY" --name "$BLOB_NAME" \
+              --file "$file" --auth-mode login --overwrite false \
+              --content-type "application/pdf" --metadata "sha256=$local_sha" \
+              --output none
           fi
-          az storage blob upload --account-name "$HABS_STORAGE" \
-            --container-name "$HABS_KEY" --name "$BLOB_NAME" \
-            --file "$file" --auth-mode login --overwrite false \
-            --content-type "application/pdf" --metadata "sha256=$local_sha" \
-            --output none
           az storage blob download --account-name "$HABS_STORAGE" \
             --container-name "$HABS_KEY" --name "$BLOB_NAME" \
             --file "$RUNNER_TEMP/remote-verify.pdf" \

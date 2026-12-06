@@ -68,6 +68,57 @@ Use python -m MODULE --help for each command. The historical nine-method panel, 
 
 The root process.py is the HABS entry point. Its current default runs joint calibration and robustness. The full mode runs all HABS experiments. The manual submission workflow also supports the ten-shard full-cohort timing panel. Ordinary pushes do not submit HABS jobs.
 
+## Main experiment results in Azure
+
+HABS stores submitted experiment outputs in Azure Blob Storage. These are separate from the locally downloaded and combined files in the repository's `out/` directory.
+
+- Storage account: `sthabshackweu`
+- Blob endpoint: `https://sthabshackweu.blob.core.windows.net`
+- Team container: `eaa43267-d570-40eb-b451-62b2d4b09009`
+- Blob path for a job: `<team-container>/out/<job-id>/<file>`
+- Full path template: `https://sthabshackweu.blob.core.windows.net/eaa43267-d570-40eb-b451-62b2d4b09009/out/<full-job-id>/`
+
+In Azure Portal or Azure Storage Explorer, open the `sthabshackweu` storage account, select Containers, open the team container above, then browse to `out/<job-id>/`.
+
+### Main result jobs
+
+The IDs in the tables below show only the timestamp suffix for readability. The full HABS job ID is `eaa43267-d570-40eb-b451-62b2d4b09009--<suffix>`. Use the full ID with the HABS CLI and in the Azure path.
+
+| Result | Job ID suffix | Important output |
+|---|---|---|
+| Nine-method study, geometry and validation using the earlier blink mask | `20261124T143921-d80d96` | `study/`, `validation/`, `geometry/` |
+| Corrected-mask partial study and validation | `20261124T231220-880df0` | `study/`, `validation/`, `geometry/` |
+| Corrected five-point joint calibration and robustness | `20261125T111417-3e88ac` | `joint_curvature/`, `joint_robustness/` |
+| Final held-out research extensions | `20261126T141828-d3dd34` | `extensions/matched_summary.csv`, `extensions/quantile_summary.csv`, `extensions/prevalence_summary.csv`, `extensions/phase_diagram.csv` |
+| Sharanya's separate gaze-residual analysis | `20261128T024221-f3c875` | `gaze_residual.csv`, `summary.csv`, `summary.txt` |
+
+### Full-cohort computational results
+
+The 350-participant, 1,378-recording efficiency benchmark was submitted as ten HABS jobs. Each job contains its own `runtime_summary.csv`, `runtime_recordings.csv`, `runtime_participant_speedups.csv` and scaling outputs.
+
+- `20261125T120620-4a6950`
+- `20261125T120727-62f002`
+- `20261125T120818-e4be76`
+- `20261125T120945-7877b0`
+- `20261125T121023-3955f2`
+- `20261125T121116-fdafe5`
+- `20261125T121222-7791b9`
+- `20261125T121319-57d590`
+- `20261125T121421-69afe8`
+- `20261125T121520-251631`
+
+The merged full-cohort tables and uncertainty analysis were assembled locally in `out/efficiency-full-cohort/` and `out/habs-full-cohort-compute-and-uncertainty.zip`. That ZIP is a local combined archive, not a single Azure job output.
+
+### Finding and downloading results
+
+Use the HABS CLI with the team's existing access configuration:
+
+    habs status --limit 50
+    habs ls eaa43267-d570-40eb-b451-62b2d4b09009--20261126T141828-d3dd34
+    habs get eaa43267-d570-40eb-b451-62b2d4b09009--20261126T141828-d3dd34 --out out
+
+The last command downloads a job into `out/<job-id>/`, subject to the HABS download-size limit. For larger outputs, browse the same job folder in Azure Storage Explorer and download only the files needed. Do not put SAS tokens or storage credentials in this README.
+
 ## Source layout
 
     reproduce_method.ipynb       Selected CLEAR method

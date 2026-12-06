@@ -16,7 +16,7 @@ env:
   HABS_KEY: "eaa43267-d570-40eb-b451-62b2d4b09009"
   HABS_TENANT_ID: "6fc0e479-449c-4700-b89c-7c4848058e30"
   HABS_STORAGE: "sthabshackweu"
-  BLOB_NAME: "submissions/main.pdf"
+  BLOB_NAME: "submissions/CLEAR_Research_Summary.pdf"
 
 jobs:
   upload:
@@ -65,6 +65,22 @@ jobs:
             --auth-mode login --overwrite --output none
           remote_sha="$(sha256sum "$RUNNER_TEMP/remote-verify.pdf" | cut -d' ' -f1)"
           [[ "$remote_sha" == "$local_sha" ]]
+          legacy_exists="$(az storage blob exists --account-name "$HABS_STORAGE" \\
+            --container-name "$HABS_KEY" --name "submissions/main.pdf" \\
+            --auth-mode login --query exists -o tsv)"
+          if [[ "$legacy_exists" == "true" ]]; then
+            legacy_sha="$(az storage blob show --account-name "$HABS_STORAGE" \\
+              --container-name "$HABS_KEY" --name "submissions/main.pdf" \\
+              --auth-mode login --query metadata.sha256 -o tsv)"
+            if [[ "$legacy_sha" == "$local_sha" ]]; then
+              az storage blob delete --account-name "$HABS_STORAGE" \\
+                --container-name "$HABS_KEY" --name "submissions/main.pdf" \\
+                --auth-mode login --delete-snapshots include --output none
+              echo "Removed the temporary misnamed copy after verifying the named summary."
+            else
+              echo "::warning::Kept submissions/main.pdf because its SHA-256 did not match this upload."
+            fi
+          fi
           size="$(stat -c '%s' "$RUNNER_TEMP/remote-verify.pdf")"
           echo "Uploaded and SHA-256 verified: $BLOB_NAME ($size bytes)"
           {

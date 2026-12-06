@@ -36,7 +36,7 @@
 \maketitle
 
 \begin{abstract}
-Reliable pupillometry requires distinguishing genuine physiological changes from measurement artifacts without unnecessarily discarding observations. We introduce Curvature-based Local Estimation for Artifact Rejection (CLEAR), a training-free preprocessing method that exploits the local regularity of pupil diameter signals. CLEAR combines blink masking with a five-point residual that quantifies deviations from a local linear trend. An adaptive quantile threshold, estimated separately for each eye and recording, identifies suspicious measurements while leaving retained values unchanged. On a retrospective holdout set of 105 participants, CLEAR retains 97.69\% of observed samples and achieves 50.63\% suspicious-jump coverage. Compared with the three-point quantile method, CLEAR improves jump coverage and reduces the rejection of samples adjacent to injected spikes by 31\% at nearly identical retention. Across 1,378 recordings, CLEAR achieves a median processing time of 11.37 ms, with geometric mean speedups of up to 7.39$\times$ over the tested smoothing-based methods. These results demonstrate the effectiveness of adaptive local residuals for efficient artifact rejection under the evaluated conditions, although detection accuracy for naturally occurring artifacts remains to be established.
+Reliable pupillometry requires distinguishing genuine physiological changes from measurement artifacts without discarding useful observations. We introduce Curvature-based Local Estimation for Artifact Rejection (CLEAR), a training-free preprocessing method that exploits the local regularity of pupil diameter signals. CLEAR combines blink masking with a five-point residual that quantifies deviations from a local linear trend. An adaptive quantile threshold, estimated separately for each eye and recording, identifies suspicious measurements while leaving retained values unchanged. On a retrospectively selected test set of 105 participants, CLEAR retains 97.69\% of observed samples and achieves 50.63\% suspicious-jump coverage. Compared with the three-point quantile method, CLEAR improves jump coverage and reduces the rejection of samples adjacent to injected spikes by 31\% at nearly identical retention. Across 1,378 recordings, CLEAR achieves a median processing time of 11.37 ms, with geometric mean speedups of up to 7.39$\times$ over the tested smoothing-based methods. These results demonstrate the effectiveness of adaptive local residuals for efficient artifact rejection under the evaluated conditions, although detection accuracy for naturally occurring artifacts remains to be established.
 \end{abstract}
 \section{Introduction}
 \subsection{Physiological motivation}
@@ -56,8 +56,8 @@ We evaluate artifact rejection, signal preservation and data availability using 
 \setlength{\parsep}{0pt}
 \setlength{\topsep}{2pt}
 \item \textbf{Method.} Elapsed-time blink masking and adaptive five-point residual rejection.
-\item \textbf{Theory.} Bounds on bias, noise and spike localization, a theoretical comparison of four neighborhood sizes, and a quantile-recovery theorem (Appendix~\ref{sec:proofs}).
-\item \textbf{Evaluation.} On a retrospective holdout set of 105 participants, the five-point residual achieves the highest jump coverage among eight scoring methods and four neighborhood sizes at matched retention (97--99\%, Sec.~\ref{sec:matched_extension}). We also assess preservation, robustness and runtime.
+\item \textbf{Theory.} Bounds on bias, noise and exact spike identification, a theoretical comparison of four neighborhood sizes, and a quantile-recovery theorem (Appendix~\ref{sec:proofs}).
+\item \textbf{Evaluation.} On a retrospectively selected test set of 105 participants, the five-point residual achieves the highest jump coverage among eight scoring methods and four neighborhood sizes at matched retention (97--99\%, Sec.~\ref{sec:matched_extension}). We also assess preservation, robustness and runtime.
 \end{enumerate}
 Figure~\ref{fig:pipeline} summarizes the two stages. CLEAR leaves retained measurements unchanged.
 \section{Methodological challenges}
@@ -108,11 +108,11 @@ We provide a reproducibility notebook and specify all preprocessing parameters.
 \section{Method: CLEAR}
 The configuration is in Appendix~\ref{sec:config}.
 \subsection{Input and problem formulation}
-For one eye, let $(t_i,x_i)_{i=1}^n$ denote strictly increasing times (s) and diameters (mm). For finite samples, $x_i=s(t_i)+a_i+\varepsilon_i$ represents the sum of an underlying smooth signal, an additive artifact and measurement noise. These components are not individually observed.
+For one eye in a recording, let $(t_i,x_i)_{i=1}^n$ denote strictly increasing times (s) and diameters (mm). For finite samples, $x_i=s(t_i)+a_i+\varepsilon_i$ represents the sum of an underlying smooth signal, an additive artifact and measurement noise. These components are not individually observed.
 
 \method{} returns a binary mask $M$: $y_i=x_i$ if $M_i=0$, and not-a-number (NaN) otherwise. We process the two eyes independently. We compute the binocular average only when both cleaned pupil diameters are finite.
 \subsection{Stage 1: invalid measurements and blinks}\label{sec:stage1}
-\textbf{Range check.} Typical pupil diameters span roughly 2--8 mm~\cite{mathotphys2018,mathot2023methods}. We use a wider operational interval, $[1,9]$ mm, and mask nonfinite or out-of-range values with $I$. We set $z_i=x_i$ when $I_i=0$ and use NaN otherwise. \textbf{Blink candidates.} Let $d_i=|z_i-z_{i-1}|$, $D$ be the finite positive differences, $Q_q$ the linearly interpolated empirical quantile (Sec.~\ref{sec:adaptive_threshold}) and $\mathbb{1}$ the indicator. We flag missing values and the later endpoint of abrupt differences:
+\textbf{Range check.} Typical pupil diameters span roughly 2--8 mm~\cite{mathotphys2018,mathot2023methods}. We accept a wider diameter interval, $[1,9]$ mm, and mask nonfinite or out-of-range values with $I$. We set $z_i=x_i$ when $I_i=0$ and use NaN otherwise. \textbf{Blink candidates.} Let $d_i=|z_i-z_{i-1}|$, $D$ be the finite positive differences, $Q_q$ the linearly interpolated empirical quantile (Sec.~\ref{sec:adaptive_threshold}) and $\mathbb{1}$ the indicator. We flag missing values and the later endpoint of abrupt differences:
 \begin{equation}\label{eq:blink}
  B_i=\mathbb{1}\{z_i\text{ nonfinite}\}\lor
  \mathbb{1}\{d_i>5Q_{0.95}(D)\}.
@@ -151,7 +151,7 @@ For $r=1$, this is linear interpolation between the two neighbors.
 \end{equation}
 Throughout this paper, curvature denotes the local residual in millimeters, not a time-normalized second derivative or geometric curvature. It is zero on affine signals.
 \subsection{Adaptive threshold and final mask}\label{sec:adaptive_threshold}
-For each recording-eye let $\mathcal C_k$ be the finite eligible scores. We use the Hyndman--Fan type 7 quantile~\cite{hyndman1996quantiles}, implemented by NumPy's linear estimator~\cite{numpy24quantile}. We compare cutoffs:
+For each eye in each recording, let $\mathcal C_k$ be the finite eligible scores. We use the Hyndman--Fan type 7 quantile~\cite{hyndman1996quantiles}, implemented by NumPy's linear estimator~\cite{numpy24quantile}. We compare cutoffs:
 \begin{align*}
  \tau_{\rm fixed}&=0.293\ \mathrm{mm},\\
  \tau_{\rm MAD}&=\med(\mathcal C_k)+\lambda_k\MAD(\mathcal C_k),\\
@@ -193,8 +193,8 @@ Under independent noise, four neighbors reduce residual variance by 16.7\% relat
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{3.3pt}
 \begin{tabular}{rrrrr}\toprule
-Points & Bias bound & Noise var. & Spike & Eligibility\\
-$k$ & $/(Mh^2)$ & $/\sigma^2$ & leakage$/A$ & at $p=.2$\\\midrule
+Points & Bias bound & Noise var. & Neighbor & Eligibility\\
+$k$ & $/(Mh^2)$ & $/\sigma^2$ & effect$/A$ & at $p=.2$\\\midrule
 3 & 0.50 & 1.500 & 1/2 & 64.00\%\\
 5 & 1.25 & 1.250 & 1/4 & 40.96\%\\
 7 & 2.33 & 1.167 & 1/6 & 26.21\%\\
@@ -206,7 +206,7 @@ $k$ & $/(Mh^2)$ & $/\sigma^2$ & leakage$/A$ & at $p=.2$\\\midrule
 An additive impulse of amplitude $A$ contributes $A$ to the signed residual at its center and $-A/(2r)$ to the signed residual at each affected neighboring center. The five-point operator halves the magnitude of the impulse contribution to each affected neighboring residual relative to the three-point operator (Fig.~\ref{fig:impulse}).
 \begin{figure}[H]\centering
 \includegraphics[width=\linewidth,height=2.05in,keepaspectratio]{impulse_intuition.pdf}
-\caption{Exact idealized signed-residual response to one unit impulse on a flat, noiseless, uniformly sampled signal. The spike center remains at one, while each affected neighbor has half the leakage at five points. The figure illustrates the operator analytically on a synthetic signal.}\label{fig:impulse}
+\caption{Exact idealized signed-residual response to one unit impulse on a flat, noiseless, uniformly sampled signal. The spike-center residual remains one, while each affected neighbor has half the residual magnitude with five points compared with three. The figure illustrates the operator analytically on a synthetic signal.}\label{fig:impulse}
 \end{figure}
 Let $|\varepsilon_i|\le\eta$ and $B_r=b_r+2\eta$. Equation~\eqref{eq:localization} gives a sufficient condition to reject only the spike (Theorem~\ref{thm:bounded_separation}):
 \begin{equation}
@@ -222,7 +222,7 @@ Among 3, 5, 7 and 9 points, the five-point operator uniquely minimizes the bound
 \subsection{Missing data}
 With independent dropout probability $p$, eligibility given an observed center is $(1-p)^{2r}$ (Table~\ref{tab:theory}). Actual blinks can create contiguous gaps, while partial blinks may leave finite values~\cite{hershman2018,nystrom2024blink}.
 
-Wider neighborhoods reduce noise and spike leakage but increase smooth-signal bias and reduce the number of eligible centers near gaps. Appendix~\ref{sec:proofs} covers irregular grids and sub-Gaussian noise.
+Larger neighborhoods reduce noise variance and a spike's effect on neighboring scores but increase smooth-signal bias and reduce the number of eligible centers near gaps. Appendix~\ref{sec:proofs} covers irregular grids and sub-Gaussian noise.
 
 
 \section{Experimental design and neighborhood selection}
@@ -265,7 +265,7 @@ The five-point residual achieves the highest jump coverage at all three target r
 The corrected-mask comparison is in Sec.~\ref{sec:matched_extension}.
 
 \subsection{Adaptive thresholds}
-In the experiments using the original mask, adaptive thresholding increases jump coverage by 8.56 percentage points at comparable retention (Appendix~\ref{sec:additional_evidence}). We compare fixed, MAD and quantile policies ($q=0.977$, $\lambda_3=8$). Development calibration selects $\lambda_5=8$ by maximizing spike detection among nine multipliers with retention $\ge97\%$ and pulse loss $\le0.1\%$. The Q5 configuration was selected retrospectively after earlier examination of HABS. The subsequent sensitivity analysis evaluates fixed quantile settings without retuning the operating point on the holdout participants.
+In the experiments using the original mask, adaptive thresholding increases jump coverage by 8.56 percentage points at comparable retention (Appendix~\ref{sec:additional_evidence}). We compare fixed, MAD and quantile policies ($q=0.977$, $\lambda_3=8$). Development calibration selects $\lambda_5=8$ by maximizing spike detection among nine multipliers with retention $\ge97\%$ and pulse loss $\le0.1\%$. The Q5 configuration was selected retrospectively after earlier examination of HABS. The subsequent sensitivity analysis evaluates fixed quantile settings without further tuning on the test participants.
 
 
 \section{Main results: CLEAR}
@@ -287,7 +287,7 @@ Q 3 & 97.688 & 48.245 & 96.150 & 32.422\\
 \end{table}
 \begin{figure}[H]
 \centering\includegraphics[width=\linewidth,height=1.85in,keepaspectratio]{joint_tradeoff.pdf}
-\caption{Joint comparison of retention and suspicious-jump coverage. Lines connect three- and five-point stencils under the same policy. \method{} (Q5) achieves the highest coverage in this six-candidate comparison.}\label{fig:joint}
+\caption{Joint comparison of retention and suspicious-jump coverage. Lines connect three- and five-point neighborhoods under the same policy. \method{} (Q5) achieves the highest coverage in this six-candidate comparison.}\label{fig:joint}
 \end{figure}
 CLEAR achieves the highest jump coverage among the six configurations in Table~\ref{tab:joint} and Fig.~\ref{fig:joint}. With CLEAR, 99.52\% of windows satisfy the availability criterion. The median cutoff is 0.2942 mm, with no fallbacks.
 
@@ -332,7 +332,7 @@ Rates are 100, 200 and 400 Hz, durations 30--600 ms, and noise SDs 0, 0.01 and 0
 We match predicted and injected intervals one-to-one using an intersection-over-union (IoU) threshold of $\ge0.5$, maximizing match count then total IoU. We report event precision, recall and F1, sample F1 and false rejection. Boundary errors use matched events.
 \begin{figure}[H]
 \centering\includegraphics[width=\linewidth,height=1.9in,keepaspectratio]{blink_recall.pdf}
-\caption{Synthetic event recall for complete and partial blink-like disturbances. The current mask is the union of invalid samples, accepted events and padding. The template comparator resembles the synthetic generator and is not deployed.}\label{fig:blink}
+\caption{Synthetic event recall for complete and partial blink-like disturbances. The current mask is the union of invalid samples, accepted events and padding. The template-based comparison method resembles the synthetic generator and is not deployed.}\label{fig:blink}
 \end{figure}
 Stage 1 achieves 93.65\% event recall and F1 on complete-loss blinks (Fig.~\ref{fig:blink}, sample F1 77.04\%, non-event loss 0.717\%). The event-detection component alone achieves 63.49\% recall. Missing-value masking and padding explain much of the gain.
 
@@ -345,24 +345,24 @@ Using the same holdout recordings, we fix the Stage 1 mask, downsample contiguou
 At 50 and 75 Hz, CLEAR detects 89.67\% and 94.77\% of step events vs.\ 94.10\% and 99.49\% for Q3. CLEAR achieves slightly higher step-detection rates at 125 and 150 Hz (99.78\%, 99.13\%).
 
 We recompute the numerical quantile threshold after resampling, keeping the quantile level fixed. In the earlier experiment, $h^2$ cutoff scaling reduces 50-Hz step detection from 99.80\% to 0.03\% (Appendix~\ref{sec:additional_evidence}): the threshold scaling derived for smooth signals is unsuitable for step discontinuities.
-\subsection{Noise, missingness and morphology}
+\subsection{Noise, missing samples and artifact shapes}
 We add Gaussian noise (up to 0.1 baseline SD), random dropout (up to 20\%) and contiguous gaps (up to 0.5 s). We use three replicates per recording and summarize results at the participant level, keeping the Stage 1 mask fixed (Appendix~\ref{sec:robustplots}).
 
 Both quantile policies retain about 97.7\% under noise, which does not establish detection robustness.
 \balance
 
-At 20\% dropout, eligibility falls to 64.00\% (Q3) and 40.96\% (CLEAR). This matches the independent-dropout prediction. Higher retention under missingness may result from a reduction in the number of samples eligible for rejection.
+At 20\% dropout, eligibility falls to 64.00\% (Q3) and 40.96\% (CLEAR). This matches the independent-dropout prediction. Higher retention when samples are missing may result from a reduction in the number of samples eligible for rejection.
 
 We inject signed impulses, steps, ramps and single-cycle oscillations at shared sites (0.05--1 mm, 25--500 ms for extended artifacts), then recompute the numerical thresholds. Detection rates decrease as the duration of the injected oscillations increases. Step boundaries may be flagged while the plateau remains (Appendix~\ref{sec:additional_evidence}).
 
 
 \section{Computational cost}
-We benchmark 14 configurations on 1,378 recordings from 350 nonpilot participants (15 missing-eye-data skips). Ten AMD EPYC 9V84 shards use five repetitions, one warm-up and single-thread-limited processing (96,460 trials). We measure memory allocation separately from runtime.
+We benchmark 14 configurations on 1,378 recordings from 350 participants excluding pilots (15 skipped recordings with missing eye data). Ten AMD EPYC 9V84 shards use five repetitions, one warm-up and single-thread-limited processing (96,460 trials). We measure memory allocation separately from runtime.
 
 Methods share a host per recording. Figure~\ref{fig:runtime} excludes loading and plotting. The archive identifies the corrected mask but lacks Git revisions (Appendix~\ref{sec:efficiency_details}).
 \begin{figure}[H]
 \centering\includegraphics[width=\linewidth,height=2.4in,keepaspectratio]{runtime.pdf}
-\caption{Median wall time per recording, including the shared mask for preprocessing methods. \method{} (teal) takes 11.37 ms across the full nonpilot cohort. Raw is a no-rejection output control.}\label{fig:runtime}
+\caption{Median wall time per recording, including the shared mask for preprocessing methods. \method{} (teal) takes 11.37 ms across all participants after excluding pilots. Raw is a no-rejection output control.}\label{fig:runtime}
 \end{figure}
 CLEAR has a median processing time of 11.37 ms (P95 72.84 ms, 7.86 million eye-samples/s). Geometric mean speedups from paired participant comparisons over LOESS and Kret-inspired rejection are 3.84$\times$ (95\% BCa CI 3.80--3.88) and 7.39$\times$ (7.30--7.46), with CLEAR faster than both for all 350 participants. CLEAR takes 33.5\% longer than Q3 (speedup 0.749, CI 0.748--0.751).
 
@@ -377,7 +377,7 @@ CLEAR improves jump coverage over Q3 at nearly equal retention and rejects fewer
 
 Five points lead both neighborhood grids and the matched-retention comparisons in jump coverage (Sec.~\ref{sec:matched_extension}).
 
-Optional post-CLEAR gaze regression lowers median detrended gaze $R^2$ from 0.0393 to 0.0130 (recording-eye medians, Appendix~\ref{sec:gaze_residual}). Weaker gaze dependence does not establish greater accuracy.
+Optional post-CLEAR gaze regression lowers median gaze $R^2$ after slow drift removal from 0.0393 to 0.0130 (medians across eye recordings, Appendix~\ref{sec:gaze_residual}). Weaker gaze dependence does not establish greater accuracy.
 
 \subsection{Limitations}
 Natural-artifact accuracy remains unknown. Pupil-only detection can miss partial blinks~\cite{nystrom2024blink}, and our synthetic recall is low (Fig.~\ref{fig:blink}).

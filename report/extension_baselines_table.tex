@@ -13,7 +13,7 @@ Kret-ranked & 45.80 & 32.86 & 16.80 & 172.24 & 74.71 & 26.92 & 0.0024 & 99.77\\
 Moving average & 38.98 & 27.72 & 14.69 & 183.99 & 69.88 & 0.11 & 0.0170 & 99.89\\
 \bottomrule
 \end{tabular}
-\caption{Samples eligible under all scoring methods. The three coverage columns are at 97, 98 and 99\% retention. All remaining columns are at 98\%. Spike, neighbor and pulse outcomes measure incremental rejection on common initially accepted probe samples. Coverage and windows use 105 participants. The synthetic perturbation experiments include 103 participants with defined outcomes. Raw and mask-only serve as untuned controls and are excluded from comparisons requiring a fixed rejection count.}\label{tab:extension_baselines}
+\caption{Samples all scoring methods can score. The three coverage columns are at 97, 98 and 99\% retention. All remaining columns are at 98\%. Spike, neighbor and pulse outcomes measure incremental rejection on common initially accepted probe samples. Coverage and windows use 105 participants. The synthetic perturbation experiments include 103 participants with defined outcomes. Raw and mask-only serve as untuned controls and are excluded from comparisons requiring a fixed rejection count.}\label{tab:extension_baselines}
 \end{table}
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{4pt}
@@ -28,5 +28,5 @@ Kret-ranked & $23.75\;[22.26,25.23]$ & $19.12\;[17.24,21.10]$ & $9.88\;[8.20,11.
 Moving average & $32.98\;[30.81,35.16]$ & $24.44\;[22.00,27.05]$ & $11.61\;[9.75,13.83]$\\
 \bottomrule
 \end{tabular}
-\caption{Pairwise common-support jump-coverage gain of five points over each scoring method (percentage points, 95\% pointwise BCa intervals). All 21 comparisons use 105 paired participants, and all remain significant after Holm correction. Each row has its own common eligible support. Because the comparisons use different sets of eligible samples, the estimated gains cannot be used to rank the competing methods directly.}\label{tab:extension_pairwise}
+\caption{Five-point jump-coverage gains over each method on shared samples (percentage points, 95\% pointwise BCa intervals). All 21 comparisons use 105 paired participants, and all remain significant after Holm correction. Each row uses the samples that both methods can score. Because the comparisons use different sets of eligible samples, the estimated gains cannot be used to rank the competing methods directly.}\label{tab:extension_pairwise}
 \end{table}

@@ -4,3 +4,31 @@ out/
 __pycache__/
 *.pyc
 sample/*
+
+# Local LaTeX build files (keep source, figures and compiled PDFs).
+/report/main.aux
+/report/main.fdb_latexmk
+/report/main.fls
+/report/main.log
+/report/main.nav
+/report/main.out
+/report/main.snm
+/report/main.toc
+/report/main.synctex.gz
+/report/main.bbl
+/report/main.blg
+/slides/main.aux
+/slides/main.fdb_latexmk
+/slides/main.fls
+/slides/main.log
+/slides/main.nav
+/slides/main.out
+/slides/main.snm
+/slides/main.toc
+/slides/main.synctex.gz
+/slides/main.bbl
+/slides/main.blg
+
+# Local tooling caches.
+.pytest_cache/
+.ruff_cache/

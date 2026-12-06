@@ -1,17 +1,17 @@
 \section{Additional evaluation at matched retention levels}\label{sec:matched_extension}
-We compare eight scores, four neighborhood sizes and six quantiles on the same 105 held-out participants (394 recordings, 788 recording-eyes). Appendix~\ref{sec:extension_cohort} gives full results. Appendix~\ref{sec:proofs} gives theory and simulations.
+We compare eight scores, four neighborhood sizes and six quantiles on the same 105 held-out participants (394 recordings, 788 eye recordings). Appendix~\ref{sec:extension_cohort} gives full results. Appendix~\ref{sec:proofs} gives theory and simulations.
 
 \subsection{Neighborhood size with the corrected mask}
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{5pt}
 \begin{tabular}{lrrr}\toprule
-Stencil & 97\% & 98\% & 99\%\\\midrule
+Points & 97\% & 98\% & 99\%\\\midrule
 3 points & 58.61 & 42.84 & 21.83\\
 5 points & \textbf{61.61} & \textbf{44.94} & \textbf{22.99}\\
 7 points & 59.51 & 42.54 & 21.26\\
 9 points & 56.95 & 40.04 & 19.66\\\bottomrule
 \end{tabular}
-\caption{Jump coverage for four neighborhood sizes using the corrected mask (\%) at matched observed-sample retention. Means across 105 participants, with 786 recording-eyes meeting the retention criterion at each level.}\label{tab:corrected_grid_main}
+\caption{Jump coverage for four neighborhood sizes using the corrected mask (\%) at matched observed-sample retention. Means across 105 participants, with 786 eye recordings meeting the retention criterion at each level.}\label{tab:corrected_grid_main}
 \end{table}
 The five-point residual achieves the highest jump coverage and the lowest residual jump rate at each retention level. At 98\% retention, it improves jump coverage by 2.10 percentage points over the three-point residual (95\% BCa CI 1.79--2.41). All nine pairwise comparisons of jump coverage involving the five-point method remain statistically significant after Holm correction. The seven- and nine-point methods reject fewer samples adjacent to injected spikes (30.09, 19.68, 5.43 and 1.80\% for 3, 5, 7 and 9 points at 98\%).
 
@@ -29,10 +29,10 @@ Binocular & 28.99 & 179.75\\
 Moving average & 27.72 & 183.99\\
 Size z-score & 24.94 & 187.38\\\bottomrule
 \end{tabular}
-\caption{All eight scoring methods on their shared eligible support at 98\% retention. The comparison uses adapted rejection scores rather than the original preprocessing configurations.}\label{tab:all_rankers_main}
+\caption{All eight scoring methods on samples that all methods can score at 98\% retention. The comparison uses adapted rejection scores, not the original preprocessing configurations.}\label{tab:all_rankers_main}
 \end{table}
-Each condition rejects the same number of observations. The target retention levels are attainable for 786 of the 788 recording-eyes. Shared eligibility is 25.95\% across eight scores (mainly due to binocular scoring) and 99.97\% across four neighborhood sizes.
-Pairwise eligibility is nearly complete except against binocular scoring. CLEAR achieves higher jump coverage in all 21 pairwise comparisons (Holm-adjusted $p<10^{-10}$). The Kret-inspired score ranks rejection severity across a threshold grid. Some competing methods reject fewer samples adjacent to injected spikes.
+Each condition rejects the same number of observations. The target retention levels are attainable for 786 of the 788 eye recordings. The fraction of observed samples that all compared methods can score is 25.95\% across eight scores (mainly due to binocular scoring) and 99.97\% across four neighborhood sizes.
+Nearly all samples can be scored in each pairwise comparison except against binocular scoring. CLEAR achieves higher jump coverage in all 21 pairwise comparisons (Holm-adjusted $p<10^{-10}$). The Kret-inspired score ranks rejection severity across a threshold grid. Some competing methods reject fewer samples adjacent to injected spikes.
 
 \subsection{Quantile sensitivity}
 \begin{table}[H]\centering\small
@@ -48,7 +48,7 @@ $q$ & Ret. (\%) & Jump (\%) & Spike (\%)\\\midrule
 \end{tabular}
 \caption{Five-point quantile threshold sensitivity analysis. Spike denotes the absolute proportion of injected centers rejected. No threshold fallbacks occurred.}\label{tab:quantile_main}
 \end{table}
-Lower quantiles cover more jumps but retain less data. At $q=0.977$, 99.52\% of windows are usable and 0.113\% of smooth-pulse samples are rejected. The selected operating quantile remains $q=0.977$. For each quantile setting, the numerical threshold $\tau$ is recomputed separately on the original and perturbed signals. The injection sites differ from those used in Table~\ref{tab:joint}.
+Lower quantiles cover more jumps but retain less data. At $q=0.977$, 99.52\% of windows are usable and 0.113\% of smooth-pulse samples are rejected. The selected quantile remains $q=0.977$. For each quantile setting, the numerical threshold $\tau$ is recomputed separately on the original and perturbed signals. The injection sites differ from those used in Table~\ref{tab:joint}.
 
 \subsection{Quantile recovery and contamination}
-Theorem~\ref{thm:quantile_recovery} gives strict score separation conditions. Recall is bounded by $\min(1,m/S)$ for $S>0$ contaminated eligible centers and $m$ rejections. With strict separation, exact recovery requires $m=S$. In all 98,048 synthetic trials satisfying the sufficient conditions, the method correctly localized the injected impulse. Q5 detects all isolated 0.5-mm spikes at 2.3\% prevalence, while at 10\%, recall is capped at 23\%. Closely spaced impulses may violate the score separation condition. These simulations do not establish recall for naturally occurring artifacts.
+Theorem~\ref{thm:quantile_recovery} gives strict score separation conditions. Recall is bounded by $\min(1,m/S)$ for $S>0$ contaminated eligible centers and $m$ rejections. With strict separation, exact recovery requires $m=S$. In all 98,048 synthetic trials satisfying the sufficient conditions, the method rejected only the injected impulse. Q5 detects all isolated 0.5-mm spikes when 2.3\% of samples contain injected artifacts, while at a 10\% artifact proportion, recall is capped at 23\%. Closely spaced impulses may violate the score separation condition. These simulations do not establish recall for naturally occurring artifacts.

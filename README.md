@@ -2,7 +2,19 @@
 
 HABS Hackathon, Team 34.
 
-CLEAR removes invalid and locally inconsistent pupil measurements without training, smoothing or interpolation. The [reproduction notebook](reproduce_method.ipynb) implements the selected method independently of the research code. The [report](report/README.md) contains the mathematical analysis, exploratory data analysis and experiments.
+CLEAR removes invalid and locally inconsistent pupil measurements without training, smoothing or interpolation. The [reproduction notebook](reproduce_method.ipynb) implements the selected method independently of the research code. The research report contains the mathematical analysis, exploratory data analysis and experiments.
+
+## Report and presentation
+
+- [Research report (PDF)](report/main.pdf)
+- [Presentation (PDF)](slides/main.pdf)
+- [Dataset manuscript (PDF)](docs/Dataset_Paper.pdf)
+
+## Use of AI
+
+The original idea behind CLEAR, its core methodology and the research procedure were developed by our team. We used AI primarily to assist with implementing and running experiments, with additional support for code testing, figures and report drafting.
+
+AI helped us conduct a substantial number of experiments within the limited time of the hackathon. This allowed us to compare methods more thoroughly, test our assumptions and draw better-supported conclusions from the experimental results. Our team remains responsible for the scientific decisions and interpretation of the results.
 
 ## Selected configuration
 
@@ -13,7 +25,7 @@ CLEAR removes invalid and locally inconsistent pupil measurements without traini
 | Blink duration | 50–500 ms |
 | Merge gap | 5 ms |
 | Mask margin | 20 ms |
-| Local stencil | 5 points |
+| Local neighborhood | 5 points |
 | Adaptive threshold | 0.977 quantile |
 | Minimum eligible scores | 40 |
 | Fixed fallback | 0.293 mm |
@@ -29,10 +41,6 @@ Use Python 3.12 and install the pinned dependencies:
     python -m pip install -r requirements.txt
 
 Run the notebook from the repository root. It accepts a HABS BDF with its record map, or a CSV containing time_s, pupildiameter_left and pupildiameter_right (seconds and millimeters). The two bundled P001 recordings are pilot examples, not independent validation data.
-
-To run the regression suite:
-
-    python -m unittest discover -s tests -v
 
 ## Research experiments
 
@@ -81,43 +89,47 @@ The root process.py is the HABS entry point. Its current default runs joint cali
         geometry/                Eye geometry and exploratory diagnostics
         efficiency/              Runtime, scaling and cohort aggregation
         validation/              Matched-retention and artifact injection studies
+        extensions/              Corrected baseline, quantile and synthetic theory experiments
         full.py                  Complete suite
       evaluation/
         metrics/                 Quality and preservation measures
         uncertainty/             Bootstrap, paired inference and result tables
         reporting.py             Short Markdown summaries
-    tests/
-      pupillometry/              Core algorithm and baseline tests
-      evaluation/                Metric and statistical inference tests
-      experiments/               Experiment tests, including curvature/
-    docs/                        Experimental protocols
-    report/                      Manuscript and reproducible figures
+    docs/
+      Dataset_Paper.pdf          Dataset manuscript
+    report/
+      main.pdf                   Research report
+      main.tex                   LaTeX manuscript
+      figures/                   Report figures
+    slides/
+      main.pdf                   Presentation PDF (15 slides)
+      main.tex                   Beamer source
+      make_example.py            Reproduce the synthetic example
 
-Python modules are limited to 200 lines (checked by the regression suite).
+Python modules are kept short, with a target of 200 lines.
 Larger experiments separate scientific probes, participant summaries and run orchestration.
-Each experiment package exposes its command and used public functions through
-__main__.py and __init__.py. Internal helpers live in their defining modules. The two legacy aggregation commands remain available.
-Within packages, runner.py orchestrates the experiment and focused modules implement
-its scientific probes and summaries. Former flat helper modules now live in their
-respective packages.
+Each experiment package exposes its run commands through __main__.py and
+__init__.py. Internal helpers live in their defining modules. The two legacy
+aggregation commands remain available.
 
 The package entry point is clean_pupil(frame) in src/pupillometry/clear.py.
 It defaults to the selected five-point quantile method. Comparison scripts
 explicitly choose other methods. No pymovements installation is required. The experiments use NumPy,
-SciPy, Pandas, scikit-learn and Statsmodels rather than a separate
+SciPy, pandas, scikit-learn, statsmodels and joblib rather than a separate
 experiment framework. Historical time-window LOESS and BCa/band protocols
 are preserved to reproduce the published comparisons.
 
-## Protocols
+## Build the report and presentation
+
+From the repository root, with LaTeX and latexmk installed:
+
+    latexmk -cd -pdf -interaction=nonstopmode -halt-on-error report/main.tex
+    latexmk -cd -pdf -interaction=nonstopmode -halt-on-error slides/main.tex
+
+The existing figure files are sufficient to compile both documents. No raw HABS data are required for compilation.
+
+## Documentation
 
 - [Dataset and timebase](DATASET.md)
-- [CLEAR, mask correction and comparison methods](docs/METHOD.md)
-- [Three-pillar evaluation and matched retention](docs/EVALUATION.md)
-- [Curvature calibration, ablation and robustness](docs/CURVATURE_EXPERIMENTS.md)
-- [Geometry and exploratory analysis](docs/PUPIL_GEOMETRY.md)
-- [Synthetic blink benchmark](docs/BLINK_SYNTHETIC.md)
-- [Computational efficiency](docs/EFFICIENCY.md)
-- [Statistical uncertainty](docs/UNCERTAINTY.md)
-- [Full experiment suite](docs/FULL_EXPERIMENTS.md)
 
 The HABS eye timestamps are reconstructed from export metadata, not recovered hardware timestamps. The historical and corrected blink-mask panels have different provenance. Raw-speed episodes are artifact proxies, and controlled injections are not natural artifact labels. No emotion decoding, stimulus-locked physiological analysis or external validation is claimed. Do not redistribute participant-level data or traces outside the dataset agreement.

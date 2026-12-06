@@ -126,7 +126,7 @@ def run_curvature_experiments(data_dir, out_dir, *, participants=None,
     (out/"curvature_experiment_metadata.json").write_text(json.dumps(metadata, indent=2))
     write_summary(out/"curvature_experiments.md", "Curvature ablation and scaling experiments",
                   f"Participants: {metadata['participants']}; recordings: {metadata['recordings']}; global cutoff: {global_threshold:.4f} mm. "
-                  "See CSVs, curvature_experiment_metadata.json and docs/CURVATURE_EXPERIMENTS.md. "
+                  "See CSVs, curvature_experiment_metadata.json and report/main.pdf. "
                   "Raw jumps and synthetic probes are not natural artifact labels.")
     return metadata
 

@@ -62,7 +62,7 @@ for points,color in [(3,C3),(5,C5)]:
 q=read(R+'noise_missingness_participants.csv');q=q[(q.perturbation=='random_missingness')&(q.policy=='quantile')].groupby(['points','level'],as_index=False).score_eligible_pct.mean()
 for points,color in [(3,C3),(5,C5)]:
     d=q[q.points==points];axs[1].plot(100*d.level,d.score_eligible_pct,marker='o' if points==3 else 's',linestyle='--' if points==3 else '-',color=color,label=f'{points} points')
-axs[0].set(xlabel='Target sampling rate (Hz)',ylabel='Step detection (%)',title='(a) Resampling');axs[1].set(xlabel='Random missing samples (%)',ylabel='Eligible centers (%)',title='(b) Missingness');
+axs[0].set(xlabel='Target sampling rate (Hz)',ylabel='Step detection (%)',title='(a) Resampling');axs[1].set(xlabel='Random missing samples (%)',ylabel='Scorable samples (%)',title='(b) Missing samples');
 for a in axs:a.grid(alpha=.2);a.legend(frameon=False)
 save(fig,'robustness')
 # Amplitude-duration heatmaps for positive steps and ramps.

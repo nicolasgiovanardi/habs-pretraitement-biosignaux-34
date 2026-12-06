@@ -8,7 +8,7 @@ Blink difference quantile & 0.95\\
 Blink duration (endpoint span) & 50--500 ms\\
 Merge gap & 5 ms\\
 Mask margin & 20 ms\\
-Stencil size & 5\\
+Neighborhood size & 5\\
 Curvature threshold & $Q_{0.977}$\\
 Minimum eligible scores & 40\\
 Fallback cutoff & 0.293 mm\\
@@ -18,7 +18,7 @@ Fallback cutoff & 0.293 mm\\
 
 \section{Theoretical justification}\label{sec:proofs}\label{sec:extension}
 \subsection{Affine invariance and smooth-signal bound}
-\begin{proposition}\label{prop:affine_bias}Let $s\in C^2$ over $[t_i-rh,t_i+rh]$, $|s''|\le M$, and let $L_r$ be the signed residual on the uniform grid. Then $L_r$ annihilates affine functions and satisfies Eq.~\eqref{eq:bias}.
+\begin{proposition}\label{prop:affine_bias}Let $s\in C^2$ over $[t_i-rh,t_i+rh]$, $|s''|\le M$, and let $L_r$ be the signed residual on the uniform grid. Then $L_r$ gives zero residual for affine functions and satisfies Eq.~\eqref{eq:bias}.
 \end{proposition}
 \begin{proof} The neighbor weights sum to one and have zero first moment. Taylor's theorem gives the bias bound. A quadratic attains it. For $s\in C^4$, symmetry cancels odd terms and gives the second-order expansion.\end{proof}
 \subsection{Irregular sampling}
@@ -33,27 +33,27 @@ For the four-neighbor OLS intercept, the weights in Eq.~\eqref{eq:intercept} sat
  w_j=\frac{S_{uu}-S_u u_j}{mS_{uu}-S_u^2},\qquad
  \sum_j w_j=1,\quad\sum_j w_j u_j=0.
 \end{equation*}
-Thus $L$ annihilates affine signals. The bounds are $|Ls_i|\le(M/2)\sum_j|w_j|u_j^2$ and $|L\varepsilon_i|\le\eta(1+\sum_j|w_j|)$. Independent equal-variance noise gives $\sigma^2(1+\sum_jw_j^2)$. Irregular weights can be negative, and poor spacing can worsen conditioning.
+Thus $L$ gives zero residual for affine signals. The bounds are $|Ls_i|\le(M/2)\sum_j|w_j|u_j^2$ and $|L\varepsilon_i|\le\eta(1+\sum_j|w_j|)$. Independent equal-variance noise gives $\sigma^2(1+\sum_jw_j^2)$. Irregular weights can be negative, and poor spacing can worsen conditioning.
 \subsection{Separation under bounded noise}\label{sec:bounded_separation}
-\begin{theorem}\label{thm:bounded_separation}For a uniform stencil, assume $|s''|\le M$ and $|\varepsilon_i|\le\eta$ on every relevant neighborhood. Write $B_r=b_r+2\eta$. At a clean center with zero artifact contribution to the score, $C_i\le B_r$. At a center with $|L_ra_i|\ge A$, $C_i\ge A-B_r$. A fixed threshold $\tau$ separates these two classes whenever $B_r\le\tau<A-B_r$. Such a threshold exists if $A>2B_r$.
+\begin{theorem}\label{thm:bounded_separation}For an equally spaced neighborhood, assume $|s''|\le M$ and $|\varepsilon_i|\le\eta$ on every relevant neighborhood. Write $B_r=b_r+2\eta$. At a clean center with zero artifact contribution to the score, $C_i\le B_r$. At a center with $|L_ra_i|\ge A$, $C_i\ge A-B_r$. A fixed threshold $\tau$ separates these two classes whenever $B_r\le\tau<A-B_r$. Such a threshold exists if $A>2B_r$.
 \end{theorem}
 \begin{proof} The noise coefficients have $\ell_1$ norm 2. The triangle inequality bounds $|L_r(s+\varepsilon)_i|\le B_r$, and the reverse triangle inequality gives $|L_rx_i|\ge|L_ra_i|-B_r$. The stated interval is nonempty precisely when $A>2B_r$.
 \end{proof}
 A center is considered clean for this result only when the artifact contribution to its residual is zero. An uncorrupted center value alone is insufficient. For isolated impulses, the neighboring scores give Eqs.~\eqref{eq:localization} and~\eqref{eq:five_regime}. We have not verified whether these sufficient conditions hold for HABS recordings. The operator cannot detect affine artifacts within neighborhoods that do not intersect their boundaries.
-\subsection{Generalized stencil comparison}
-With $\kappa=Mh^2$ and $\eta>0$, Eq.~\eqref{eq:localization} guarantees isolated-spike localization for $A>T_k$, where
+\subsection{Comparison of neighborhood sizes}
+With $\kappa=Mh^2$ and $\eta>0$, Eq.~\eqref{eq:localization} guarantees rejection of only the isolated spike for $A>T_k$, where
 \[
  T_{2r+1}=\frac{2}{1-1/(2r)}\left[\frac{\kappa(r+1)(2r+1)}{12}+2\eta\right].
 \]
 This expression bounds the impulse amplitude sufficient for separation without identifying an optimal threshold.
-\begin{proposition}[Four-stencil lower envelope]\label{prop:stencil_envelope}
+\begin{proposition}[Lower envelope across four neighborhood sizes]\label{prop:stencil_envelope}
 Among $k\in\{3,5,7,9\}$, five points uniquely minimize $T_k$ if and only if
 \[
  \frac4{17}<\frac{Mh^2}{\eta}<2.
 \]
 \end{proposition}
 \noindent\textit{Proof sketch.} Substitute $r=1,2,3,4$ into the bound from Sec.~\ref{sec:bounded_separation}. The four affine functions of $\kappa/\eta$ have lower-envelope breakpoints $1/13$, $4/17$ and $2$.
-The result minimizes the sufficient amplitude bound for spike localization without accounting for sample eligibility, computational cost or empirical quantile performance. The HABS curvature-to-noise ratio is unknown.
+The result minimizes the sufficient amplitude bound for rejecting only the spike without accounting for sample eligibility, computational cost or empirical quantile performance. The HABS curvature-to-noise ratio is unknown.
 
 \subsection{Stochastic error and dependent residuals}
 \begin{proposition}\label{prop:subgaussian}Suppose the noise variables are independent and each is centered, $\sigma$-sub-Gaussian: $\mathbb E e^{u\varepsilon_i}\le e^{u^2\sigma^2/2}$ for all real $u$. Then $L_r\varepsilon_i$ is sub-Gaussian with proxy $v_r=\sigma^2(1+1/(2r))$ and
@@ -72,11 +72,11 @@ These marginal probability bounds do not determine the empirical quantile thresh
 \subsection{Independent dropout}
 Conditional on observing the center, independent dropout leaves all neighbors with probability $(1-p)^{2r}$. A contiguous valid run of length $\ell$ has $\max(\ell-2r,0)$ eligible centers.
 \onecolumn
-\subsection{Quantile rejection budget and recovery}\label{sec:quantile_budget}
+\subsection{Quantile rejection count and recovery}\label{sec:quantile_budget}
 Let $c_{(1)}\le\cdots\le c_{(N)}$ be the sorted finite scores. The Hyndman--Fan type 7 convention~\cite{hyndman1996quantiles,numpy24quantile} uses $h=1+(N-1)q$, $j=\lfloor h\rfloor$ and $\gamma=h-j$, with $Q_q=(1-\gamma)c_{(j)}+\gamma c_{(j+1)}$ for $0\le q<1$, $N\ge2$, and $Q_1=c_{(N)}$. With distinct scores and no fallback, strict rejection above $Q_q$ gives $N-1-\lfloor q(N-1)\rfloor$ rejections. Ties may reduce this count.
 
 \begin{theorem}[Recovery under strict score separation]\label{thm:quantile_recovery}
-Assume uniform sampling, intact eligible stencils, $|s''|\le M$ and $|\varepsilon_i|\le\eta$. Let $\mathcal A$ be the $S$ eligible centers with nonzero isolated additive impulses, separated by more than $2r$ samples, with absolute amplitudes between $A_{\min}$ and $A_{\max}$. Assume there are no other additive artifacts. If
+Assume uniform sampling, intact eligible neighborhoods, $|s''|\le M$ and $|\varepsilon_i|\le\eta$. Let $\mathcal A$ be the $S$ eligible centers with nonzero isolated additive impulses, separated by more than $2r$ samples, with absolute amplitudes between $A_{\min}$ and $A_{\max}$. Assume there are no other additive artifacts. If
 \[
  A_{\min}>A_{\max}/(2r)+2B_r,
 \]
@@ -93,20 +93,20 @@ Exact recovery occurs if and only if $m=S$.
 Without separation, recall is at most $\min(1,m/S)$ for $S>0$. Precision is at most $\min(1,S/m)$ for $m>0$. Ties and fallback affect $m$. The theorem excludes blink masking and clustered artifacts.
 
 \subsection{Synthetic phase diagram}
-All bounded-noise simulations satisfying the sufficient conditions correctly localize the injected impulse without applying Stage 1. These simulations verify the predicted localization behavior under the assumed noise model but do not establish its validity for HABS.
+All bounded-noise simulations satisfying the sufficient conditions reject only the injected impulse without applying Stage 1. These simulations verify the predicted spike identification under the assumed noise model but do not establish its validity for HABS.
 \begin{figure}[H]\centering
 \includegraphics[width=.80\textwidth]{extension_phase.pdf}
-\caption{Left: analytic sufficient amplitude bounds and their lower envelope. Right: exact central-impulse localization with the midpoint cutoff, averaged over shared simulations. The dashed contour is the sufficient bound (success guaranteed strictly above it). Success below the contour is possible because the bound is sufficient, not necessary.}\label{fig:extension_phase}
+\caption{Left: analytic sufficient amplitude bounds and their lower envelope. Right: rejection of only the central impulse using the midpoint cutoff, averaged over shared simulations. The dashed contour is the sufficient bound (success guaranteed strictly above it). Success below the contour is possible because the bound is sufficient, not necessary.}\label{fig:extension_phase}
 \end{figure}
 
 \clearpage
-\subsection{Contamination prevalence}
+\subsection{Proportion of samples with artifacts}
 We compare Q3 and Q5 on isolated and clustered signed impulses in smooth noisy signals. We score finite eligible centers without applying Stage 1 and use the known injection sites as reference annotations.
 \begin{figure}[H]\centering
 \includegraphics[width=.91\textwidth]{extension_prevalence.pdf}
-\caption{Synthetic precision and recall versus injected prevalence, mean of 64 replicate ratios (undefined recall at zero prevalence). Prevalence positions are equally spaced categorical conditions. The dotted recall ceiling uses the actual five-point rejection count. The curves are specific to the controlled simulator. No natural-artifact labels are available.}\label{fig:extension_prevalence}
+\caption{Synthetic precision and recall versus injected artifact proportion, mean of 64 replicate ratios (undefined recall at zero injected artifacts). Artifact proportions are displayed as equally spaced categories. The dotted recall ceiling uses the actual five-point rejection count. The curves are specific to the controlled simulator. No natural-artifact labels are available.}\label{fig:extension_prevalence}
 \end{figure}
-Q5 achieves high detection performance for isolated spikes at low contamination prevalence. The number of permitted rejections limits recall, while clustered impulses can reduce separation between contaminated and uncontaminated scores. The simulated contamination proportions are experimental parameters rather than estimates of actual artifact prevalence.
+Q5 achieves high detection performance for isolated spikes at low artifact proportions. The number of permitted rejections limits recall, while clustered impulses can reduce separation between contaminated and uncontaminated scores. The simulated artifact proportions are experimental settings, not estimates of actual artifact rates.
 \twocolumn
 \section{Expanded tables and protocol}\label{sec:protocol}
 \subsection{Matched policies and five-point calibration}
@@ -199,7 +199,7 @@ Tests vary sampling rate, noise, random dropout, gaps and artifact shape. We dow
 \begin{figure}[H]\centering\includegraphics[width=.83\textwidth]{robustness.pdf}\caption{Corrected-mask robustness: (a) step detection under anti-aliased resampling, shaded pointwise BCa intervals, and (b) neighborhood eligibility after random dropout. The quantile is re-estimated after perturbation.}\end{figure}
 \clearpage
 \begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{amplitude_duration.pdf}\caption{Participant mean incremental event detection for positive steps and ramps on the corrected holdout dataset. Each cell has a common amplitude-duration condition. Each method recomputes its adaptive cutoff. The CSV grid also includes negative disturbances, impulses and one-cycle oscillations. Event detection is not recovery of the complete disturbed interval.}\end{figure}
-\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{noise_missingness.pdf}\caption{Retention relative to originally valid samples under Gaussian noise, independent random missingness and contiguous missing blocks. The common mask remains frozen.}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{noise_missingness.pdf}\caption{Retention relative to originally valid samples under Gaussian noise, independently missing samples and contiguous missing blocks. The common mask remains frozen.}\end{figure}
 \clearpage
 \section{Efficiency details}\label{sec:efficiency_details}
 \noindent Timing: Python 3.12.3, Linux x86-64, NumPy 2.4.6, pandas 3.0.1, SciPy 1.17.1, pyedflib 0.1.42, pymovements 0.28.0 and single-threaded OpenBLAS. Archived threadpoolctl: 3.8.0 (requirements: 3.6.0).
@@ -224,10 +224,10 @@ MAD 5 & 12.486 & 80.978 & 15.434 & 1.103 & [1.101, 1.105] & [1.100, 1.106]\\
 \bottomrule\end{tabular}
 \caption{Full-cohort runtime and memory panel (350 participants, 1,378 recordings). Peak denotes the median of the peak traced allocations for each recording. Process resident memory is not measured. Speedup is the participant-paired geometric mean of comparator time divided by \method{} time. Values above one favor \method. Pointwise BCa intervals and simultaneous bands are from the final uncertainty analysis. The self-comparison is constant and its BCa interval undefined.}\label{tab:efficiency_full}
 \end{table}
-Runtime is evaluated on the full nonpilot cohort, whereas the primary quality comparison is restricted to the holdout participants.
+Runtime is evaluated on all participants after excluding pilots, whereas the primary quality comparison is restricted to the holdout participants.
 \clearpage
 \section{Full neighborhood-size ablation (original blink mask)}\label{sec:grid}
-We compare score-based rankings using common eligible centers and identical numbers of rejected samples. Cases in which the target retention is unattainable are excluded. We report participant-level means.
+We compare score-based rankings using samples all compared methods can score and identical numbers of rejected samples. Cases in which the target retention is unattainable are excluded. We report participant-level means.
 \begin{table}[H]\centering\small\setlength{\tabcolsep}{6pt}
 \begin{tabular}{rrrrrrr}\toprule
 Target & Points & Coverage & 95\% BCa CI & Residual & 95\% BCa CI & Eligible\\
@@ -247,7 +247,7 @@ retention (\%) & $k$ & (\%) & (\%) & jumps/min & (jumps/min) & (\%)\\\midrule
 99 & 7 & 23.57 & [22.28, 24.97] & 229.93 & [219.96, 239.29] & 99.978 \\
 99 & 9 & 21.80 & [20.54, 23.14] & 233.80 & [223.84, 243.21] & 99.971 \\
 \bottomrule\end{tabular}
-\caption{Original-mask neighborhood comparison (350 participants, 4,000 bootstrap draws, pointwise BCa intervals). Eligibility is the finite-score fraction among mask-valid samples. Rejection uses common eligible centers. Bold marks the highest coverage at each retention level.}\label{tab:gridfull}
+\caption{Original-mask neighborhood comparison (350 participants, 4,000 bootstrap draws, pointwise BCa intervals). Eligibility is the finite-score fraction among mask-valid samples. Rejection uses samples all compared methods can score. Bold marks the highest coverage at each retention level.}\label{tab:gridfull}
 \end{table}
 \begin{figure}[H]\centering\includegraphics[width=.68\textwidth]{neighborhood_grid.pdf}
 \caption{Original-mask neighborhood grid. Left: jump coverage. Right: residual jump rate. Points are participant means with pointwise 95\% BCa intervals. Overlapping intervals do not determine paired significance.}\label{fig:gridfull}
@@ -260,7 +260,7 @@ The earlier three-score comparison uses pooled counts.
 97 & 54.574 & 46.240 & 28.732\\
 98 & 38.310 & 29.809 & 21.548\\
 99 & 18.227 & 13.602 & 12.400\\\bottomrule
-\end{tabular}\caption{Original-mask pooled jump coverage (\%), 350 participants, 2,750 recording-eyes at 97/98\% and 2,749 at 99\%.}\label{tab:historical_speed_size}\end{table}
+\end{tabular}\caption{Original-mask pooled jump coverage (\%), 350 participants, 2,750 eye recordings at 97/98\% and 2,749 at 99\%.}\label{tab:historical_speed_size}\end{table}
 
 \clearpage
 \twocolumn

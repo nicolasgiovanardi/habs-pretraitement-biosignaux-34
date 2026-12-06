@@ -32,7 +32,7 @@ Artifact & 440 & 8.92 & 45.46 & 285.63\\
 Video & 1,176 & 7.56 & 31.17 & 201.48\\
 Rest & 1,164 & 12.94 & 62.62 & 299.77\\\bottomrule
 \end{tabular}
-\caption{Recording-eye medians of the raw quality summaries in Fig.~\ref{fig:eda_quality}. The task panels differ in duration, rate and composition.}\label{tab:eda_quality}
+\caption{Medians across eye recordings of the raw quality summaries in Fig.~\ref{fig:eda_quality}. The task panels differ in duration, rate and composition.}\label{tab:eda_quality}
 \end{table}
 
 
@@ -48,7 +48,7 @@ Here $u_{e,0}$ is the normalized componentwise median axis. Gaze eccentricity is
 We compute Spearman correlations separately for each eye and recording of retained diameter with gaze, eccentricity, same-eye axis deflection and center displacement on paired finite rows. The original blink mask is used. Temporal dependence precludes independent sample-level tests.
 \begin{figure}[H]\centering
 \includegraphics[width=\linewidth]{eda_correlations.pdf}
-\caption{Signed Spearman correlations across recording-eyes. Point: median and segment: interquartile range. Opposite signs can cancel, so the signed median is not the median association magnitude.}\label{fig:eda_corr}
+\caption{Signed Spearman correlations across eye recordings. Point: median and segment: interquartile range. Opposite signs can cancel, so the signed median is not the median association magnitude.}\label{fig:eda_corr}
 \end{figure}
 \begin{table}[H]\centering\small\setlength{\tabcolsep}{5pt}
 \begin{tabular}{lrr}\toprule
@@ -59,11 +59,11 @@ Gaze eccentricity & -0.108 & 0.192\\
 Axis deflection & -0.133 & 0.215\\
 Center displacement & -0.185 & 0.267\\\bottomrule
 \end{tabular}
-\caption{Geometry correlations using the original blink mask (2,772 recording-eyes with defined correlations per row). Same-eye left and right feature summaries are combined.}\label{tab:eda_corr}
+\caption{Geometry correlations using the original blink mask (2,772 eye recordings with defined correlations per row). Same-eye left and right feature summaries are combined.}\label{tab:eda_corr}
 \end{table}
 Gaze-dependent measurement error is documented in controlled experiments~\cite{hayes2016}, but our correlations do not establish measurement error or causation.
 \subsubsection{Blocked regression}
-We compare ridge regressions of quadratic time with and without geometry using common finite rows, training-only scaling, five contiguous test folds and a 2-s training exclusion zone. We exclude recording-eyes with undefined relative MSE reductions.
+We compare ridge regressions of quadratic time with and without geometry using common finite rows, training-only scaling, five contiguous test folds and a 2-s training exclusion zone. We exclude eye recordings with undefined relative MSE reductions.
 See Fig.~\ref{fig:eda_gain}.
 \begin{table}[H]\centering\small\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{lrrr}\toprule
@@ -75,7 +75,7 @@ All & 2,772 & 2,403 & 30.97\%\\\bottomrule
 \end{tabular}
 \caption{Blocked-regression results using the original blink mask. The overall median is not an average of the three task medians.}\label{tab:eda_gain}
 \end{table}
-Including geometric variables reduces prediction error in most recording-eyes but increases it in some. Differences between tasks are descriptive and should not be interpreted causally.
+Including geometric variables reduces prediction error in most eye recordings but increases it in some. Differences between tasks are descriptive and should not be interpreted causally.
 
 Regression could remove genuine physiological variation~\cite{mathot2023methods}, so CLEAR uses geometry only for diagnostic analysis.
 \subsubsection{Spatial measurement effects}
@@ -87,7 +87,7 @@ We bin gaze on a $16\times16$ grid over the central coordinate range. Cells repo
 We pool observed and rejected counts over eight relative eccentricity bins (Fig.~\ref{fig:eda_gaze_rejection}). This historical association does not establish CLEAR's spatial performance.
 \newpage
 \subsection{Artifact-focused exploration}\label{sec:eda_artifact}
-Metadata give instruction intervals relative to segment onset, clipped to recorded data. These intervals do not annotate actual artifact onsets. Overlap with instruction intervals does not measure recall for actual blinks (Sec.~\ref{sec:journey}). We summarize within participants, then report medians and IQRs. Binocular differences use paired finite samples.
+Metadata give instruction intervals relative to segment onset, clipped to recorded data. These intervals do not annotate actual artifact start times. Overlap with instruction intervals does not measure recall for actual blinks (Sec.~\ref{sec:journey}). We summarize within participants, then report medians and IQRs. Binocular differences use paired finite samples.
 See Fig.~\ref{fig:eda_events}.
 \begin{table}[H]\centering\small\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{lrrr}\toprule
@@ -118,7 +118,7 @@ Swallow & 6.50 & 0.172 & 3.94\\\bottomrule
 \end{figure}
 
 \subsection{Exploratory gaze dependence after CLEAR}\label{sec:gaze_residual}
-The \href{https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/46099291550}{original HABS run} (\texttt{e5dc073}, CURATED video, including pilots) decimates to about 50 Hz and removes drift with a centered running median. Motivated by gaze-dependent pupil measurement error~\cite{hayes2016}, the original experiment fits quadratic gaze terms and an intercept on the first half, subtracts the estimated gaze term from the detrended second half, and measures descriptive test-half $R^2$.
+The \href{https://github.com/nicolasgiovanardi/habs-pretraitement-biosignaux-34/actions/runs/46099291550}{original HABS run} (\texttt{e5dc073}, CURATED video, including pilots) decimates to about 50 Hz and removes drift with a centered running median. Motivated by gaze-dependent pupil measurement error~\cite{hayes2016}, the original experiment fits quadratic gaze terms and an intercept on the first half, subtracts the estimated gaze term from the second half after slow drift removal, and measures descriptive test-half $R^2$.
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{6pt}
 \begin{tabular}{lrrrrr}\toprule
@@ -129,10 +129,10 @@ Roughness (mm) & 0.0423 & 0.0429 & 0.0432 & 0.0432 & 354\\
 Binocular correlation & 0.7719 & 0.7863 & 0.7749 & 0.7810 & 353\\
 \bottomrule
 \end{tabular}
-\caption{Exploratory post-CLEAR gaze association: original run (354 participants, 588 emotion-video recordings, 1,176 recording-eyes, with eight failed recordings). All metrics concern the detrended test half. Participant summaries average paired finite eyes within recording, then recordings within participant, and take medians across participants. Binocular correlation is counted once per recording. $n$ is the number of defined paired participants. These comparisons describe gaze dependence without estimating measurement accuracy.}\label{tab:gaze_residual}
+\caption{Exploratory post-CLEAR gaze association: original run (354 participants, 588 emotion-video recordings, 1,176 eye recordings, with eight failed recordings). All metrics concern the test half after slow drift removal. Participant summaries average paired finite eyes within recording, then recordings within participant, and take medians across participants. Binocular correlation is counted once per recording. $n$ is the number of defined paired participants. These comparisons describe gaze dependence without estimating measurement accuracy.}\label{tab:gaze_residual}
 \end{table}
 
-Weaker gaze dependence does not establish greater measurement accuracy. The 3.7\% median ratio of fitted-term variance to signal variance does not measure the actual change in signal variance. The original detrending filter uses samples from both sides of the training--test boundary. Evaluation uses detrended, decimated values. The revised protocol performs detrending separately on the training and test segments, corrects original retained samples and reports participant summaries and actual variance change. It has not been rerun on HABS. CLEAR remains rejection-only.
+Weaker gaze dependence does not establish greater measurement accuracy. The 3.7\% median ratio of fitted-term variance to signal variance does not measure the actual change in signal variance. The original drift-removal filter uses samples from both sides of the training--test boundary. Evaluation uses downsampled values after drift removal. The revised protocol removes slow drift separately on the training and test segments, corrects original retained samples and reports participant summaries and actual variance change. It has not been rerun on HABS. CLEAR remains rejection-only.
 
 \clearpage
 \twocolumn

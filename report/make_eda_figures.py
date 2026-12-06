@@ -33,7 +33,7 @@ t=read(S+'recordings.csv')
 fig,axs=plt.subplots(2,1,figsize=(3.25,2.45),layout='constrained')
 axs[0].hist(t.effective_rate_hz,bins=np.arange(75,205,5),color=TEAL,edgecolor='white',linewidth=.45)
 axs[0].axvline(200,color=GRAY,ls='--',lw=1,label='Nominal 200 Hz');axs[0].set(xlabel='Record-map effective rate (Hz)',ylabel='Recordings');axs[0].legend(frameon=False,loc='upper left')
-x=np.sort(t.timebase_grid_drift_s.to_numpy());axs[1].step(x,np.arange(1,len(x)+1)/len(x)*100,where='post',color=TEAL,lw=1.5);axs[1].set_xscale('log');axs[1].set(xlabel='Export-grid disagreement (s)',ylabel='Recordings (%)',ylim=(0,101));axs[1].grid(alpha=.18,which='major');save(fig,'eda_timing')
+x=np.sort(t.timebase_grid_drift_s.to_numpy());axs[1].step(x,np.arange(1,len(x)+1)/len(x)*100,where='post',color=TEAL,lw=1.5);axs[1].set_xscale('log');axs[1].set(xlabel='Reconstructed endpoint difference (s)',ylabel='Recordings (%)',ylim=(0,101));axs[1].grid(alpha=.18,which='major');save(fig,'eda_timing')
 # Signal quality: recording-eye medians and quartiles; no pooled sample quantiles.
 q=read(S+'quality.csv');raw=q[q.method.eq('raw')]
 fig,axs=plt.subplots(2,1,figsize=(3.25,2.35),layout='constrained')

@@ -48,7 +48,7 @@ def phase(data,out):
         ln,=a.plot(z.curvature_noise_ratio,z.bound_noise_ratio,"w--",linewidth=1.3)
         ln.set_path_effects([pe.Stroke(linewidth=2.6,foreground="#222222"),pe.Normal()])
         a.set(xlim=(0,3),ylim=(2,30),xlabel=r"$Mh^2/\eta$",ylabel=r"$A/\eta$",title=f"{k} points")
-    fig.colorbar(images[-1],ax=axs[:,1:],label="Midpoint localization success (%)",shrink=.94)
+    fig.colorbar(images[-1],ax=axs[:,1:],label="Spike-only rejection (%)",shrink=.94)
     fig.savefig(out/"extension_phase.pdf",bbox_inches="tight")
     plt.close(fig)
 
@@ -72,9 +72,15 @@ def prevalence(data,out):
                   xticks=range(len(vals)),xticklabels=[f"{100*v:g}" for v in vals])
             a.grid(axis="y",alpha=.2)
             if col==0:a.set_ylabel("Rate (%)")
-            if row==1:a.set_xlabel("Injected sample prevalence (%)")
+            if row==1:a.set_xlabel("Samples with injected artifacts (%)")
     handles,labels=axs[0,0].get_legend_handles_labels()
-    fig.legend(handles,labels,loc="outside lower center",ncol=3,frameon=False)
+    try:
+        fig.legend(handles,labels,loc="outside lower center",ncol=3,frameon=False)
+    except ValueError:
+        # Older Matplotlib versions do not support outside legend placement.
+        fig.set_layout_engine(None)
+        fig.subplots_adjust(left=.09,right=.98,bottom=.25,top=.94,hspace=.35,wspace=.12)
+        fig.legend(handles,labels,loc="lower center",bbox_to_anchor=(.5,.015),ncol=3,frameon=False)
     fig.savefig(out/"extension_prevalence.pdf",bbox_inches="tight")
     plt.close(fig)
 
@@ -103,7 +109,7 @@ def cohort(data,out):
     for k in (3,5,7,9):
         g=f[(f.panel=="stencil")&(f.method==f"curvature{k}")].sort_values("target")
         axs[1].plot(g.target,g.coverage_pct,marker=MARKERS[k],color=COLORS[k],label=f"{k} points")
-    axs[1].set(xlabel="Target retention (%)",ylabel="Jump coverage (%)",xticks=[97,98,99],title="Corrected stencil ablation")
+    axs[1].set(xlabel="Target retention (%)",ylabel="Jump coverage (%)",xticks=[97,98,99],title="Neighborhood size comparison")
     axs[1].legend(frameon=False)
     fig.savefig(out/"extension_matched.pdf",bbox_inches="tight");plt.close(fig)
     q=pd.read_csv(data/"quantile_summary.csv")

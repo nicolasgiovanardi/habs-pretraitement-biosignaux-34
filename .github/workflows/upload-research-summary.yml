@@ -65,16 +65,16 @@ jobs:
             --auth-mode login --overwrite --output none
           remote_sha="$(sha256sum "$RUNNER_TEMP/remote-verify.pdf" | cut -d' ' -f1)"
           [[ "$remote_sha" == "$local_sha" ]]
-          legacy_exists="$(az storage blob exists --account-name "$HABS_STORAGE" \\
-            --container-name "$HABS_KEY" --name "submissions/main.pdf" \\
+          legacy_exists="$(az storage blob exists --account-name "$HABS_STORAGE" \
+            --container-name "$HABS_KEY" --name "submissions/main.pdf" \
             --auth-mode login --query exists -o tsv)"
           if [[ "$legacy_exists" == "true" ]]; then
-            legacy_sha="$(az storage blob show --account-name "$HABS_STORAGE" \\
-              --container-name "$HABS_KEY" --name "submissions/main.pdf" \\
+            legacy_sha="$(az storage blob show --account-name "$HABS_STORAGE" \
+              --container-name "$HABS_KEY" --name "submissions/main.pdf" \
               --auth-mode login --query metadata.sha256 -o tsv)"
             if [[ "$legacy_sha" == "$local_sha" ]]; then
-              az storage blob delete --account-name "$HABS_STORAGE" \\
-                --container-name "$HABS_KEY" --name "submissions/main.pdf" \\
+              az storage blob delete --account-name "$HABS_STORAGE" \
+                --container-name "$HABS_KEY" --name "submissions/main.pdf" \
                 --auth-mode login --delete-snapshots include --output none
               echo "Removed the temporary misnamed copy after verifying the named summary."
             else

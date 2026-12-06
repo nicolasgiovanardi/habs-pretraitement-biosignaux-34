@@ -16,7 +16,7 @@ env:
   HABS_KEY: "eaa43267-d570-40eb-b451-62b2d4b09009"
   HABS_TENANT_ID: "6fc0e479-449c-4700-b89c-7c4848058e30"
   HABS_STORAGE: "sthabshackweu"
-  BLOB_NAME: "submissions/CLEAR_Research_Summary.pdf"
+  BLOB_NAME: "submissions/main.pdf"
 
 jobs:
   upload:
@@ -31,9 +31,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/summary"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern "CLEAR_Research_Summary.pdf" --dir "$RUNNER_TEMP/summary"
-          test -s "$RUNNER_TEMP/summary/CLEAR_Research_Summary.pdf"
-          sha256sum "$RUNNER_TEMP/summary/CLEAR_Research_Summary.pdf" | tee "$RUNNER_TEMP/local.sha"
+            --pattern "main.pdf" --dir "$RUNNER_TEMP/summary"
+          test -s "$RUNNER_TEMP/summary/main.pdf"
+          sha256sum "$RUNNER_TEMP/summary/main.pdf" | tee "$RUNNER_TEMP/local.sha"
 
       - uses: azure/login@v2
         with:
@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          file="$RUNNER_TEMP/summary/CLEAR_Research_Summary.pdf"
+          file="$RUNNER_TEMP/summary/main.pdf"
           local_sha="$(cut -d' ' -f1 "$RUNNER_TEMP/local.sha")"
           exists="$(az storage blob exists --account-name "$HABS_STORAGE" \
             --container-name "$HABS_KEY" --name "$BLOB_NAME" \
